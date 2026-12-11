@@ -84,6 +84,7 @@ export default function ReelsPage() {
       ) : authLoaded ? (
         <VideoFeed
           withAds
+          withInFeedAds
           activeTab={activeTab}
           onTabChange={selectTab}
           onScrollDirectionChange={direction => {
