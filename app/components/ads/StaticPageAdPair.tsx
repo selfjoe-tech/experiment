@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Mail } from "lucide-react";
 import { usePathname } from "next/navigation";
 import AdDismissButton from "@/app/components/ads/AdDismissButton";
+import SitewideAd from "@/app/components/ads/SitewideAd";
 import { XIcon } from "@/app/components/ui/ContactUs";
 
 /**
@@ -89,7 +90,7 @@ function StaticAd({
   return (
     <section
       aria-label={zone.title}
-      className={`w-[328px] shrink-0 snap-start overflow-hidden text-white ${compactOnMobile ? "w-[min(308px,calc(100vw-54px))] lg:w-[328px] lg:rounded-lg lg:border lg:border-white/10 lg:bg-[#111216] lg:p-2" : "rounded-lg border border-white/10 bg-[#111216] p-2"}`}
+      className={`shrink-0 snap-start overflow-hidden text-white ${compactOnMobile ? "w-[min(308px,calc(100vw-54px))] lg:w-[328px] lg:rounded-lg lg:border lg:border-white/10 lg:bg-[#111216] lg:p-2" : "w-[328px] rounded-lg border border-white/10 bg-[#111216] p-2"}`}
     >
       <div className={`mb-2 text-[10px] font-medium uppercase tracking-wider text-white/55 ${compactOnMobile ? "hidden lg:block" : ""}`}>
         Sponsored
@@ -130,40 +131,31 @@ export default function StaticPageAdPair({
   const [closed, setClosed] = useState(false);
   const pathname = usePathname();
   const showHomeLinks = pathname === "/";
+  const groupReels = pathname === "/reels" && compactOnMobile;
 
   // If no content is left on a non-home page, remove the ad section entirely.
-  if (closed && !showHomeLinks) return null;
+  if (closed && !showHomeLinks && !groupReels) return null;
 
   return (
     <aside
       aria-label="Sponsored advertisements"
-      className={`relative isolate z-0 w-full min-w-0 ${compactOnMobile ? "rounded-xl border border-white/15 bg-[#111216] p-2 shadow-xl lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none" : ""}`}
+      className={`relative isolate z-0 w-full min-w-0 ${compactOnMobile ? "rounded-xl border border-white/15 bg-[#111216] p-2 shadow-xl lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none" : ""} ${closed && groupReels ? "hidden lg:block" : ""}`}
     >
       {!closed && (
-        <>
-          <div className="mb-2 flex min-h-11 items-center justify-between gap-3">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-white/65">
-              Sponsored advertisements
-            </span>
-            <AdDismissButton
-              onClick={() => setClosed(true)}
-              label="Close all advertisements"
-            />
-          </div>
-
-          {/* The four original publisher zones are mounted at most once per page. */}
-          <div
-            className={`flex w-full flex-nowrap items-stretch gap-3 overflow-x-auto overscroll-x-contain pb-3 snap-x snap-mandatory [scrollbar-width:thin] ${compactOnMobile ? "rounded-md bg-black/20 lg:rounded-none lg:bg-transparent" : ""}`}
-          >
-            {ZONES.map((zone) => (
-              <StaticAd
-                key={zone.key}
-                zone={zone}
-                compactOnMobile={compactOnMobile}
-              />
-            ))}
-          </div>
-        </>
+        <div className="mb-2 flex min-h-11 items-center justify-between gap-3">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-white/65">
+            Sponsored advertisements
+          </span>
+          <AdDismissButton onClick={() => setClosed(true)} label="Close all advertisements"/>
+        </div>
+      )}
+      {(!closed || groupReels) && (
+        <div className={`flex w-full flex-nowrap items-stretch gap-3 overflow-x-auto overscroll-x-contain pb-3 snap-x snap-mandatory [scrollbar-width:thin] ${compactOnMobile ? "rounded-md bg-black/20 lg:rounded-none lg:bg-transparent" : ""} ${closed ? "hidden lg:contents" : ""}`}>
+          {groupReels && <SitewideAd reelsGroup/>}
+          {!closed && ZONES.map(zone => (
+            <StaticAd key={zone.key} zone={zone} compactOnMobile={compactOnMobile}/>
+          ))}
+        </div>
       )}
 
       {/* These links belong to the home page, not the shared ad placement. */}
