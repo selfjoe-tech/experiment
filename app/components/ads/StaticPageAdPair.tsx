@@ -89,14 +89,9 @@ function StaticAd({
   return (
     <section
       aria-label={zone.title}
-      className="
-        w-[328px] shrink-0 snap-start
-        overflow-hidden rounded-lg
-        border border-white/10
-        bg-[#111216] p-2 text-white
-      "
+      className={`w-[328px] shrink-0 snap-start overflow-hidden text-white ${compactOnMobile ? "w-[min(308px,calc(100vw-54px))] lg:w-[328px] lg:rounded-lg lg:border lg:border-white/10 lg:bg-[#111216] lg:p-2" : "rounded-lg border border-white/10 bg-[#111216] p-2"}`}
     >
-      <div className="mb-2 text-[10px] font-medium uppercase tracking-wider text-white/55">
+      <div className={`mb-2 text-[10px] font-medium uppercase tracking-wider text-white/55 ${compactOnMobile ? "hidden lg:block" : ""}`}>
         Sponsored
       </div>
 
@@ -142,7 +137,7 @@ export default function StaticPageAdPair({
   return (
     <aside
       aria-label="Sponsored advertisements"
-      className="relative isolate z-0 w-full min-w-0"
+      className={`relative isolate z-0 w-full min-w-0 ${compactOnMobile ? "rounded-xl border border-white/15 bg-[#111216] p-2 shadow-xl lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none" : ""}`}
     >
       {!closed && (
         <>
@@ -158,7 +153,7 @@ export default function StaticPageAdPair({
 
           {/* The four original publisher zones are mounted at most once per page. */}
           <div
-            className="flex w-full flex-nowrap items-stretch gap-3 overflow-x-auto overscroll-x-contain pb-3 snap-x snap-mandatory [scrollbar-width:thin]"
+            className={`flex w-full flex-nowrap items-stretch gap-3 overflow-x-auto overscroll-x-contain pb-3 snap-x snap-mandatory [scrollbar-width:thin] ${compactOnMobile ? "rounded-md bg-black/20 lg:rounded-none lg:bg-transparent" : ""}`}
           >
             {ZONES.map((zone) => (
               <StaticAd
