@@ -29,6 +29,7 @@ type Props = {
   initialVideo?: Video | null;
   withAds?: boolean;
   withInFeedAds?: boolean;
+  suspended?: boolean;
 };
 
 type FeedEntry =
@@ -65,6 +66,7 @@ export default function VideoFeed({
   initialVideo,
   withAds = false,
   withInFeedAds = false,
+  suspended = false,
 }: Props) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const lastScrollTop = useRef(0);
@@ -272,7 +274,7 @@ export default function VideoFeed({
 
   // The scroll index includes sponsored slides; ads never register media views.
   const activeEntry = feedEntries[currentIndex];
-  const activeVideo = activeEntry?.kind === "video" ? activeEntry.video : null;
+  const activeVideo = !suspended && activeEntry?.kind === "video" ? activeEntry.video : null;
   useEffect(() => {
     const v = activeVideo;
     if (!v) return;
@@ -367,10 +369,10 @@ export default function VideoFeed({
             <section key={entry.key}
               hidden={entry.kind === "ad" && entry.reserved}
               className={entry.kind === "ad" && entry.reserved ? "hidden" : `snap-center snap-always flex items-center justify-center w-full ${sectionHeightClass}`}>
-              {entry.kind === "ad" ? <ReelAdPlaceholder slot={entry.slot} enabled={!entry.reserved}/> : (
+              {entry.kind === "ad" ? <ReelAdPlaceholder slot={entry.slot} enabled={!entry.reserved && !suspended}/> : (
                 <VideoCard video={entry.video} fillContainer={withAds} onRequestFullscreen={() => openOverlayAtIndex(index)}
                   toggleMute={toggleMute} isMuted={isMuted}
-                  loadLevel={index === currentIndex ? "active" : "off"}
+                  loadLevel={!suspended && index === currentIndex ? "active" : "off"}
                   maximize={!maximize} changeMaxButton={() => setMaximize(prev => !prev)}/>
               )}
             </section>
