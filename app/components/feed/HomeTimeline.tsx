@@ -1,7 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import HomeFeedAdPlaceholder, { HOME_AD_SLOTS, HOME_POSTS_PER_AD } from "@/app/components/ads/HomeFeedAdPlaceholder";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import DesktopShell from "@/app/components/feed/layout/DesktopShell";
 import MobileChrome from "@/app/components/feed/layout/MobileChrome";
@@ -128,28 +127,10 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
               <a href="/auth/login" className="mt-6 inline-block rounded-lg bg-[#8ea4ff] px-5 py-2.5 text-sm font-semibold text-black">Log in</a>
             </div> : null}
             <div hidden={mode === "following" && !viewerId && viewerLoaded}>
-              {(() => {
-                // Render all reserved slots as siblings of posts, with stable
-                // keys. Pagination moves the existing placeholders rather
-                // than mounting a new slot inside a different post.
-                const nodes: ReactNode[] = [];
-                let nextSlot = 0;
-                posts.forEach((post, index) => {
-                  nodes.push(<PostCard key={`post-${post.id}`} post={post} viewerId={viewerId} prioritizeImage={index === 0}/>);
-                  if ((index + 1) % HOME_POSTS_PER_AD === 0 && nextSlot < HOME_AD_SLOTS.length) {
-                    const slot = HOME_AD_SLOTS[nextSlot++];
-                    nodes.push(<HomeFeedAdPlaceholder key={slot} slot={slot} enabled={!(mode === "following" && !viewerId && viewerLoaded)}/>);
-                  }
-                });
-                // The loading sentinel must precede unused inventory so
-                // pagination is not delayed by fifteen stacked placeholders.
-                nodes.push(<div key="feed-sentinel" ref={sentinel} className="h-4" aria-hidden="true"/>);
-                for (; nextSlot < HOME_AD_SLOTS.length; nextSlot++) {
-                  const slot = HOME_AD_SLOTS[nextSlot];
-                  nodes.push(<HomeFeedAdPlaceholder key={slot} slot={slot} enabled={false}/>);
-                }
-                return nodes;
-              })()}
+              {posts.map((post, index) => (
+                <PostCard key={post.id} post={post} viewerId={viewerId} prioritizeImage={index === 0}/>
+              ))}
+              <div ref={sentinel} className="h-4" aria-hidden="true"/>
               {loading && (posts.length === 0 ? <><PostSkeleton/><PostSkeleton/></> : <div className="flex justify-center py-8"><Loader2 className="animate-spin text-white/55" size={23}/></div>)}
               {!loading && error && <div className="flex flex-col items-center gap-3 py-12 text-center"><p className="text-sm text-white/55">{error}</p><button className="flex items-center gap-2 rounded-lg border border-white/15 px-4 py-2 text-sm" onClick={() => void loadMore(mode, session.current)}><RefreshCw size={16}/> Try again</button></div>}
               {!loading && !error && !more && posts.length === 0 && <div className="py-24 text-center"><h2 className="text-lg font-semibold">No posts yet</h2><p className="mt-2 text-sm text-white/50">{mode==="following"?"Follow creators to see their posts here.":"Explore the community or check back later."}</p><a href="/explore/gifs" className="mt-5 inline-block text-sm text-[#8ea4ff]">Explore posts</a></div>}
