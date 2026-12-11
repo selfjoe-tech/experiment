@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   Compass, Heart, Home, LogIn, Menu, PlusSquare, Search,
-  Clapperboard, CircleDollarSign, Bookmark, X, type LucideIcon,
+  Clapperboard, CircleDollarSign, Bookmark, X, ChevronRight, Download, Megaphone, type LucideIcon,
 } from "lucide-react";
 import { getUserProfileFromCookies } from "@/lib/actions/auth";
 import SearchOverlay from "@/app/components/search/SearchOverlay";
@@ -207,24 +207,79 @@ export function MobileNavigation({ hidden = false }: { hidden?: boolean }) {
       <SearchOverlay query={query} onQueryChange={setQuery}
         onItemSelected={() => { setSearchOpen(false); setQuery(""); }} />
     </div>}
-    {menuOpen && <div className="fixed inset-0 z-[100] text-white lg:hidden" role="dialog" aria-modal="true" aria-label="More options">
-      <button type="button" aria-label="Close menu" className="absolute inset-0 bg-black/75 backdrop-blur-sm" onClick={() => setMenuOpen(false)}/>
-      <div className="absolute inset-y-0 right-0 w-[min(360px,94vw)] overflow-y-auto overscroll-contain border-l border-white/10 bg-[#17181b] shadow-2xl">
-        <div className="sticky top-0 z-10 flex h-16 items-center justify-between border-b border-white/10 bg-[#17181b] px-5">
-          <h2 className="text-base font-semibold">More</h2>
-          <button type="button" aria-label="Close menu" onClick={() => setMenuOpen(false)} className="rounded-full p-2 hover:bg-white/10"><X size={23}/></button>
-        </div>
-        <div className="space-y-1 border-b border-white/10 p-4 text-sm">
-          {viewer.username ? <ProfileMenuContent/> : <>
-            <a href="/auth/login" onClick={() => setMenuOpen(false)} className="block rounded-lg px-4 py-3 hover:bg-white/10">Log in</a>
-            <a href="/explore/gifs" onClick={() => setMenuOpen(false)} className="block rounded-lg px-4 py-3 hover:bg-white/10">Explore</a>
-          </>}
-          <a href="/history" onClick={() => setMenuOpen(false)} className="block rounded-lg px-4 py-3 text-white/75 hover:bg-white/10">History: Liked &amp; bookmarked</a>
-          <a href="/download" onClick={() => setMenuOpen(false)} className="block rounded-lg px-4 py-3 text-white/75 hover:bg-white/10">Video downloader</a>
-          <a href="/ads" onClick={() => setMenuOpen(false)} className="block rounded-lg px-4 py-3 text-white/75 hover:bg-white/10">Advertise</a>
+    {menuOpen && (
+      <div className="fixed inset-0 z-[100] text-white lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu"
+        onKeyDown={event => { if (event.key === "Escape") setMenuOpen(false); }}>
+        <button type="button" aria-label="Close menu" className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setMenuOpen(false)}/>
+        <div className="absolute inset-y-0 right-0 flex w-[min(420px,100vw)] flex-col overflow-hidden border-l border-white/10 bg-[#0b0d10] shadow-2xl">
+          <header className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 pb-4 pt-[calc(16px+env(safe-area-inset-top))]">
+            <div>
+              <h2 className="text-xl font-semibold tracking-tight">Menu</h2>
+              <p className="mt-0.5 text-xs text-white/45">Explore and manage your account</p>
+            </div>
+            <button type="button" autoFocus aria-label="Close menu" onClick={() => setMenuOpen(false)} className="grid h-11 w-11 place-items-center rounded-full bg-white/[.06] hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-pink-500"><X size={22}/></button>
+          </header>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(24px+env(safe-area-inset-bottom))] pt-5">
+            <section aria-label="Account" className="mb-6">
+              <h3 className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-widest text-white/40">Account</h3>
+              {viewer.username ? (
+                <div className="rounded-2xl border border-white/10 bg-[#121419]"><ProfileMenuContent mobile/></div>
+              ) : (
+                <div className="rounded-2xl border border-white/10 bg-[#121419] p-4">
+                  <div className="flex items-center gap-3">
+                    <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/[.07] text-white/65"><LogIn size={21}/></div>
+                    <div><p className="text-sm font-semibold">Welcome to Goongram</p><p className="mt-1 text-xs text-white/45">Sign in to access your account.</p></div>
+                  </div>
+                  <div className="mt-4 grid grid-cols-2 gap-2">
+                    <a href="/auth/login" onClick={() => setMenuOpen(false)} className="rounded-xl bg-pink-500 px-3 py-3 text-center text-sm font-semibold text-white">Log in</a>
+                    <a href="/auth/signup" onClick={() => setMenuOpen(false)} className="rounded-xl border border-white/15 px-3 py-3 text-center text-sm font-medium text-white">Sign up</a>
+                  </div>
+                </div>
+              )}
+            </section>
+            <MobileMenuGroup title="Browse" pathname={pathname} onNavigate={() => setMenuOpen(false)}
+              items={[
+                { href: "/", icon: Home, label: "Home" },
+                { href: "/reels", icon: Clapperboard, label: "Reels" },
+                { href: "/explore/gifs", icon: Compass, label: "Explore" },
+                { href: "/history", icon: Bookmark, label: "History", detail: "Liked and bookmarked" },
+              ]}/>
+            <MobileMenuGroup title="More" pathname={pathname} onNavigate={() => setMenuOpen(false)}
+              items={[
+                { href: "/monetization", icon: CircleDollarSign, label: "Earn" },
+                { href: "/download", icon: Download, label: "Video downloader" },
+                { href: "/ads", icon: Megaphone, label: "Advertise" },
+              ]}/>
+          </div>
         </div>
       </div>
-    </div>}
+    )}
     <CreatePrompt open={createOpen} onClose={()=>setCreateOpen(false)} loggedIn={!!viewer.username}/>
   </>;
+}
+
+function MobileMenuGroup({ title, pathname, items, onNavigate }: {
+  title: string;
+  pathname: string;
+  items: Array<{ href: string; icon: LucideIcon; label: string; detail?: string }>;
+  onNavigate: () => void;
+}) {
+  return (
+    <section className="mb-6" aria-label={title}>
+      <h3 className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-widest text-white/40">{title}</h3>
+      <nav className="divide-y divide-white/[.06] overflow-hidden rounded-2xl border border-white/10 bg-[#121419]">
+        {items.map(({ href, icon: Icon, label, detail }) => {
+          const active = isActive(pathname, href) || (href === "/explore/gifs" && pathname.startsWith("/explore/")) || (href === "/monetization" && pathname.startsWith("/earn"));
+          return (
+            <a key={href} href={href} onClick={onNavigate} aria-current={active ? "page" : undefined}
+              className={`flex min-h-[56px] items-center gap-3 px-3 py-2.5 transition-colors ${active ? "bg-pink-500/[.09] text-pink-400" : "text-white/85 hover:bg-white/[.04]"}`}>
+              <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${active ? "bg-pink-500/15" : "bg-white/[.05] text-white/65"}`}><Icon size={19} strokeWidth={1.8}/></span>
+              <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{label}</span>{detail && <span className="mt-0.5 block text-xs text-white/40">{detail}</span>}</span>
+              <ChevronRight size={17} className="shrink-0 text-white/30"/>
+            </a>
+          );
+        })}
+      </nav>
+    </section>
+  );
 }
