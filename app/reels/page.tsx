@@ -79,20 +79,22 @@ export default function ReelsPage() {
       </div>
 
       <div className="relative h-full min-h-0">
-      {showForYouGate ? (
-        <ForYouLoginGate onBrowseTrending={() => selectTab("trending")}/>
-      ) : authLoaded ? (
-        <VideoFeed
-          withAds
-          withInFeedAds
-          activeTab={activeTab}
-          onTabChange={selectTab}
-          onScrollDirectionChange={direction => {
-            const hide = direction === "down";
-            setDesktopNavHidden(hide);
-            setMobileNavHidden(hide);
-          }}
-        />
+      {showForYouGate && <ForYouLoginGate onBrowseTrending={() => selectTab("trending")}/>}
+      {authLoaded ? (
+        <div hidden={showForYouGate} className="h-full min-h-0">
+          <VideoFeed
+            withAds
+            withInFeedAds
+            suspended={showForYouGate}
+            activeTab={showForYouGate ? "trending" : activeTab}
+            onTabChange={selectTab}
+            onScrollDirectionChange={direction => {
+              const hide = direction === "down";
+              setDesktopNavHidden(hide);
+              setMobileNavHidden(hide);
+            }}
+          />
+        </div>
       ) : (
         <div className="flex h-screen items-center justify-center lg:pl-[76px]">
           <div className="h-[72vh] w-full max-w-[430px] animate-pulse rounded-lg bg-white/[.04]"
