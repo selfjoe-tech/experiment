@@ -98,13 +98,13 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
 
   useEffect(() => {
     const element = sentinel.current;
-    if (!element || !more || !viewerLoaded) return;
+    if (!element || !more || !viewerLoaded || loading || error) return;
     const observer = new IntersectionObserver(entries => {
       if (entries[0]?.isIntersecting && !loadingRef.current) void loadMore(mode, session.current);
     }, { rootMargin: "950px" });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [mode, more, viewerLoaded, loadMore]);
+  }, [mode, more, viewerLoaded, loading, error, posts.length, loadMore]);
 
 
 
