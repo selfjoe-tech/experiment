@@ -783,7 +783,7 @@ useEffect(() => {
       </button>
 
       {/* Familiar vertical Reels actions, with a cleaner hierarchy. */}
-      <div className={`absolute right-2 z-30 flex flex-col items-center gap-4 text-white sm:right-4 ${fillContainer ? "bottom-[calc(210px+env(safe-area-inset-bottom))] lg:bottom-[143px]" : "bottom-[143px]"}`}>
+      <div className={`goongram-video-actions absolute right-2 z-30 flex flex-col items-center gap-4 text-white sm:right-4 ${fillContainer ? "bottom-[calc(210px+env(safe-area-inset-bottom))] lg:bottom-[143px]" : "bottom-[143px]"}`}>
         {!isSponsored && <div className="relative flex flex-col items-center">
           <IconCircleButton onClick={handleToggleLike} label={liked ? "Unlike" : "Like"} disabled={likeLoading}>
             <Heart className={`h-8 w-8 drop-shadow-md ${liked ? "fill-[#ff3159] text-[#ff3159]" : "text-white"}`} strokeWidth={1.9}/>
@@ -825,7 +825,7 @@ useEffect(() => {
       </div>
 
       {/* Creator and caption remain readable above the media gradient. */}
-      <div className={`absolute inset-x-3 z-30 space-y-3 pr-[72px] text-white sm:left-6 ${fillContainer ? "bottom-[calc(72px+env(safe-area-inset-bottom))] lg:bottom-3" : "bottom-3"}`}>
+      <div className={`goongram-video-caption absolute inset-x-3 z-30 space-y-3 pr-[72px] text-white sm:left-6 ${fillContainer ? "bottom-[calc(72px+env(safe-area-inset-bottom))] lg:bottom-3" : "bottom-3"}`}>
         <div className="flex flex-wrap items-center gap-2.5">
           <Link href={`/${encodeURIComponent(video.username)}`} className="flex min-w-0 items-center gap-2.5">
             <Image unoptimized src={video.avatar || "/avatar-placeholder.png"} width={36} height={36}
