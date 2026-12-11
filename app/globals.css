@@ -294,3 +294,14 @@ body::-webkit-scrollbar-thumb:hover,
   .goongram-bottom-banner { bottom: 0; }
   body:has(nav[aria-label="Main navigation"]) .goongram-bottom-banner { padding-left: 76px; }
 }
+
+/* Keep the Reel/watch playback controls above the reserved sticky banner.
+   The margin disappears as soon as the banner is dismissed. */
+body:has(.goongram-bottom-banner) { --goongram-banner-height: 64px; }
+@media (width >= 40rem) {
+  body:has(.goongram-bottom-banner) { --goongram-banner-height: 76px; }
+}
+body:has(.goongram-bottom-banner) .goongram-video-caption,
+body:has(.goongram-bottom-banner) .goongram-video-actions {
+  margin-bottom: var(--goongram-banner-height);
+}
