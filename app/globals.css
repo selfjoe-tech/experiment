@@ -297,11 +297,8 @@ body::-webkit-scrollbar-thumb:hover,
 
 /* Keep the Reel/watch playback controls above the reserved sticky banner.
    The margin disappears as soon as the banner is dismissed. */
-body:has(.goongram-bottom-banner) { --goongram-banner-height: 64px; }
-@media (width >= 40rem) {
-  body:has(.goongram-bottom-banner) { --goongram-banner-height: 76px; }
-}
-body:has(.goongram-bottom-banner) .goongram-video-caption,
-body:has(.goongram-bottom-banner) .goongram-video-actions {
+body:has(.goongram-bottom-banner[data-banner-open="true"]) { --goongram-banner-height: 184px; }
+body:has(.goongram-bottom-banner[data-banner-open="true"]) .goongram-video-caption,
+body:has(.goongram-bottom-banner[data-banner-open="true"]) .goongram-video-actions {
   margin-bottom: var(--goongram-banner-height);
 }
