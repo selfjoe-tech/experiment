@@ -5,7 +5,7 @@
  * using the network's supported integration.
  */
 export const HOME_AD_SLOT_LIMIT = 15;
-export const HOME_VIDEOS_PER_AD = 3;
+export const HOME_POSTS_PER_AD = 3;
 export const HOME_AD_SLOTS = Array.from(
   { length: HOME_AD_SLOT_LIMIT },
   (_, index) => `home-in-feed-${index + 1}`
