@@ -367,7 +367,7 @@ export default function VideoFeed({
             <section key={entry.key}
               hidden={entry.kind === "ad" && entry.reserved}
               className={entry.kind === "ad" && entry.reserved ? "hidden" : `snap-center snap-always flex items-center justify-center w-full ${sectionHeightClass}`}>
-              {entry.kind === "ad" ? <ReelAdPlaceholder slot={entry.slot}/> : (
+              {entry.kind === "ad" ? <ReelAdPlaceholder slot={entry.slot} enabled={!entry.reserved}/> : (
                 <VideoCard video={entry.video} fillContainer={withAds} onRequestFullscreen={() => openOverlayAtIndex(index)}
                   toggleMute={toggleMute} isMuted={isMuted}
                   loadLevel={index === currentIndex ? "active" : "off"}
