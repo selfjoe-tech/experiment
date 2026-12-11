@@ -286,7 +286,7 @@ body::-webkit-scrollbar-thumb:hover,
 /* Shared bottom banner: account and other standalone pages have no bottom nav. */
 .goongram-bottom-banner { bottom: env(safe-area-inset-bottom, 0px); }
 @media (width < 64rem) {
-  body:has(nav[aria-label="Mobile navigation"]) .goongram-bottom-banner {
+  body:has(nav[data-mobile-nav-visible="true"]) .goongram-bottom-banner {
     bottom: calc(61px + env(safe-area-inset-bottom, 0px));
   }
 }
