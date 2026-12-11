@@ -60,13 +60,7 @@ export default function AdBreakClient({ destination }: { destination: string }) 
               style={{ width: String(((WAIT_SECONDS - secondsLeft) / WAIT_SECONDS) * 100) + "%" }}
             />
           </div>
-          <a
-            href={destination}
-            data-skip-ad-break="true"
-            className="mt-5 inline-flex min-h-10 items-center rounded-lg border border-white/20 px-4 text-sm font-medium text-white/80 hover:bg-white/10 hover:text-white"
-          >
-            Continue now
-          </a>
+          
         </header>
 
         <section aria-label="Existing site advertisements" className="space-y-8">

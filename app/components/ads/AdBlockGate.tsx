@@ -92,7 +92,7 @@ function AdAccessCheck({ children }: { children: ReactNode }) {
           {state === "checking" ? (
             <div role="status" className="flex flex-col items-center gap-4 text-sm text-white/65">
               <span className="h-8 w-8 animate-spin rounded-full border-2 border-white/15 border-t-pink-500"/>
-              Checking advertising availability…
+              
             </div>
           ) : (
             <section role="alertdialog" aria-modal="true" aria-labelledby="adblock-title" aria-describedby="adblock-description" className="w-full max-w-[430px] rounded-2xl border border-white/10 bg-[#14151a] p-7 text-center shadow-2xl sm:p-10">

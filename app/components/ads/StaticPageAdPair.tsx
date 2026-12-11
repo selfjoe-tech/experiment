@@ -143,9 +143,7 @@ export default function StaticPageAdPair({
     >
       {!closed && (
         <div className="mb-2 flex min-h-11 items-center justify-between gap-3">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-white/65">
-            Sponsored advertisements
-          </span>
+          
           <AdDismissButton onClick={() => setClosed(true)} label="Close all advertisements"/>
         </div>
       )}
@@ -164,9 +162,6 @@ export default function StaticPageAdPair({
           aria-label="Follow and contact Goon Gram"
           className="mt-3 w-full min-w-0 border-t border-white/10 pt-3"
         >
-          <div className="mb-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-white/50">
-            Connect with us
-          </div>
           <div className="grid grid-cols-2 gap-2">
             <a
               href="https://x.com/gooongram"

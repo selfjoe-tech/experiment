@@ -215,13 +215,11 @@ export function MobileNavigation({ hidden = false }: { hidden?: boolean }) {
           <header className="flex shrink-0 items-center justify-between border-b border-white/10 px-5 pb-4 pt-[calc(16px+env(safe-area-inset-top))]">
             <div>
               <h2 className="text-xl font-semibold tracking-tight">Menu</h2>
-              <p className="mt-0.5 text-xs text-white/45">Explore and manage your account</p>
             </div>
             <button type="button" autoFocus aria-label="Close menu" onClick={() => setMenuOpen(false)} className="grid h-11 w-11 place-items-center rounded-full bg-white/[.06] hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-pink-500"><X size={22}/></button>
           </header>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(24px+env(safe-area-inset-bottom))] pt-5">
             <section aria-label="Account" className="mb-6">
-              <h3 className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-widest text-white/40">Account</h3>
               {viewer.username ? (
                 <div className="rounded-2xl border border-white/10 bg-[#121419]"><ProfileMenuContent mobile/></div>
               ) : (
@@ -237,14 +235,8 @@ export function MobileNavigation({ hidden = false }: { hidden?: boolean }) {
                 </div>
               )}
             </section>
-            <MobileMenuGroup title="Browse" pathname={pathname} onNavigate={() => setMenuOpen(false)}
-              items={[
-                { href: "/", icon: Home, label: "Home" },
-                { href: "/reels", icon: Clapperboard, label: "Reels" },
-                { href: "/explore/gifs", icon: Compass, label: "Explore" },
-                { href: "/history", icon: Bookmark, label: "History", detail: "Liked and bookmarked" },
-              ]}/>
-            <MobileMenuGroup title="More" pathname={pathname} onNavigate={() => setMenuOpen(false)}
+            
+            <MobileMenuGroup title="" pathname={pathname} onNavigate={() => setMenuOpen(false)}
               items={[
                 { href: "/monetization", icon: CircleDollarSign, label: "Earn" },
                 { href: "/download", icon: Download, label: "Video downloader" },
