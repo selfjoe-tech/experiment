@@ -282,3 +282,23 @@ body::-webkit-scrollbar-thumb:hover,
   .goon-feed-heart-burst, .goon-heart-particle, .goon-heart-halo { animation: none; }
   .goon-heart-particle, .goon-heart-halo { display: none; }
 }
+
+/* Shared bottom banner: account and other standalone pages have no bottom nav. */
+.goongram-bottom-banner { bottom: env(safe-area-inset-bottom, 0px); }
+@media (width < 64rem) {
+  body:has(nav[data-mobile-nav-visible="true"]) .goongram-bottom-banner {
+    bottom: calc(61px + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (width >= 64rem) {
+  .goongram-bottom-banner { bottom: 0; }
+  body:has(nav[aria-label="Main navigation"]) .goongram-bottom-banner { padding-left: 76px; }
+}
+
+/* Keep the Reel/watch playback controls above the reserved sticky banner.
+   The margin disappears as soon as the banner is dismissed. */
+body:has(.goongram-bottom-banner[data-banner-open="true"]) { --goongram-banner-height: 184px; }
+body:has(.goongram-bottom-banner[data-banner-open="true"]) .goongram-video-caption,
+body:has(.goongram-bottom-banner[data-banner-open="true"]) .goongram-video-actions {
+  margin-bottom: var(--goongram-banner-height);
+}

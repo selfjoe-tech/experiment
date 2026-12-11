@@ -202,7 +202,7 @@ export async function fetchHomePostById(id: number): Promise<HomePost | null> {
   const { data: row, error } = await supabase
     .from("media")
     .select(`
-      id, media_type, storage_path, title, description, created_at,
+      id, media_type, storage_path, thumbnail_path, title, description, created_at,
       width, height, duration_seconds, like_count, view_count, tags,
       owner:profiles!media_owner_id_fkey (
         id, username, avatar_url, verified

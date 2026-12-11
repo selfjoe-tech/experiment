@@ -60,7 +60,7 @@ function formatCount(n?: number | null): string {
   return num.toString();
 }
 
-export default function ProfileMenuContent() {
+export default function ProfileMenuContent({ mobile = false }: { mobile?: boolean } = {}) {
   const router = useRouter();
   const [username, setUsername] = useState("");
   const [verified, setVerified] = useState(false);
@@ -110,9 +110,9 @@ export default function ProfileMenuContent() {
   }, []);
 
   return (
-    <div className="p-4 space-y-4">
+    <div className={mobile ? "p-3 space-y-3" : "p-4 space-y-4"}>
       {/* header */}
-      <div className="flex items-center gap-3">
+      <div className={mobile ? "flex flex-wrap items-center gap-3" : "flex items-center gap-3"}>
         <Image
           className="h-10 w-10 rounded-full bg-white/10"
           src={avatar || "/avatar-placeholder.png"}
@@ -120,7 +120,7 @@ export default function ProfileMenuContent() {
           height={40}
           alt={`${username}'s avatar on Goon Gram` || "Goon Gram avatar"}
         />
-        <div className="min-w-0">
+        <div className={mobile ? "min-w-0 flex-1" : "min-w-0"}>
           <div className="font-semibold truncate flex items-center gap-2">
             {username || "Guest"}
             {verified && <VerifiedBadgeIcon />}
@@ -143,7 +143,7 @@ export default function ProfileMenuContent() {
 
         {!verified && (
           <button
-            className="ml-auto flex gap-2 items-center rounded-full px-4 py-2 text-sm font-semibold text-black"
+            className={mobile ? "flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-semibold text-black" : "ml-auto flex gap-2 items-center rounded-full px-4 py-2 text-sm font-semibold text-black"}
             onClick={() => router.push("/verify")}
             style={{ backgroundColor: ACCENT }}
           >
@@ -153,7 +153,7 @@ export default function ProfileMenuContent() {
         )}
       </div>
 
-      <div className="px-4 pt-3 pb-6 max-h-[70vh] overflow-y-auto [-webkit-overflow-scrolling:touch]">
+      <div className={mobile ? "pt-2" : "px-4 pt-3 pb-6 max-h-[70vh] overflow-y-auto [-webkit-overflow-scrolling:touch]"}>
         <div className="grid gap-2">
           <Row icon={User2} label="My Profile" href={`/${username}`} />
           <Row icon={FolderCog} label="Manage" href={`/${username}/manage`} />

@@ -26,6 +26,7 @@ type Props = {
   onScrollDirectionChange?: (direction: "up" | "down") => void;
   initialVideo?: Video | null;
   withAds?: boolean;
+  suspended?: boolean;
 };
 
 function clamp(n: number, min: number, max: number) {
@@ -38,6 +39,7 @@ export default function VideoFeed({
   onScrollDirectionChange,
   initialVideo,
   withAds = false,
+  suspended = false,
 }: Props) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const lastScrollTop = useRef(0);
@@ -241,9 +243,10 @@ export default function VideoFeed({
     });
   };
 
-  // Register view when something becomes ACTIVE (not when fetched)
+  // Register views only for the active creator video.
+  const activeVideo = suspended ? null : videos[currentIndex];
   useEffect(() => {
-    const v = videos[currentIndex];
+    const v = activeVideo;
     if (!v) return;
 
     const mediaId = v.mediaId;
@@ -252,7 +255,7 @@ export default function VideoFeed({
 
     viewedMediaIdsRef.current.add(mediaId);
     registerView(mediaId);
-  }, [currentIndex, videos]);
+  }, [activeVideo]);
 
   const isWatchMode = !!initialVideo;
 
@@ -332,15 +335,15 @@ export default function VideoFeed({
             </div>
           )}
 
-          {videos.map((video, index) =>
+          {videos.map((video, index) => (
             <section key={`media-${video.mediaId ?? video.id}`}
               className={`snap-center snap-always flex items-center justify-center w-full ${sectionHeightClass}`}>
               <VideoCard video={video} fillContainer={withAds} onRequestFullscreen={() => openOverlayAtIndex(index)}
                 toggleMute={toggleMute} isMuted={isMuted}
-                loadLevel={index === currentIndex ? "active" : "off"}
+                loadLevel={!suspended && index === currentIndex ? "active" : "off"}
                 maximize={!maximize} changeMaxButton={() => setMaximize(prev => !prev)}/>
             </section>
-          )}
+          ))}
         </main>
       </div>
     </>

@@ -74,24 +74,26 @@ export default function ReelsPage() {
 
       {/* Keep the existing ad zones outside the Reel scroller. An overlay rail
           cannot shorten the viewport when it is dismissed in development. */}
-      <div className="absolute inset-x-0 top-[115px] z-[35] lg:fixed lg:inset-x-auto lg:right-2 lg:top-[186px] lg:z-[5] lg:w-[328px]">
+      <div className="absolute inset-x-3 top-[115px] z-[35] lg:fixed lg:inset-x-auto lg:right-2 lg:top-[186px] lg:z-[5] lg:w-[328px]">
         <StaticPageAdPair compactOnMobile/>
       </div>
 
       <div className="relative h-full min-h-0">
-      {showForYouGate ? (
-        <ForYouLoginGate onBrowseTrending={() => selectTab("trending")}/>
-      ) : authLoaded ? (
-        <VideoFeed
-          withAds
-          activeTab={activeTab}
-          onTabChange={selectTab}
-          onScrollDirectionChange={direction => {
-            const hide = direction === "down";
-            setDesktopNavHidden(hide);
-            setMobileNavHidden(hide);
-          }}
-        />
+      {showForYouGate && <ForYouLoginGate onBrowseTrending={() => selectTab("trending")}/>}
+      {authLoaded ? (
+        <div hidden={showForYouGate} className="h-full min-h-0">
+          <VideoFeed
+            withAds
+            suspended={showForYouGate}
+            activeTab={showForYouGate ? "trending" : activeTab}
+            onTabChange={selectTab}
+            onScrollDirectionChange={direction => {
+              const hide = direction === "down";
+              setDesktopNavHidden(hide);
+              setMobileNavHidden(hide);
+            }}
+          />
+        </div>
       ) : (
         <div className="flex h-screen items-center justify-center lg:pl-[76px]">
           <div className="h-[72vh] w-full max-w-[430px] animate-pulse rounded-lg bg-white/[.04]"

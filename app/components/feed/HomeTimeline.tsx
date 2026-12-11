@@ -97,13 +97,13 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
 
   useEffect(() => {
     const element = sentinel.current;
-    if (!element || !more || !viewerLoaded) return;
+    if (!element || !more || !viewerLoaded || loading || error) return;
     const observer = new IntersectionObserver(entries => {
       if (entries[0]?.isIntersecting && !loadingRef.current) void loadMore(mode, session.current);
     }, { rootMargin: "950px" });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [mode, more, viewerLoaded, loadMore]);
+  }, [mode, more, viewerLoaded, loading, error, posts.length, loadMore]);
 
 
 
@@ -111,7 +111,7 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
     <DesktopShell/>
     <MobileChrome/>
     <div className="h-[58px] lg:hidden" aria-hidden="true"/>
-    <main className="min-h-screen pb-24 pt-0 lg:pl-[76px] lg:pr-4 lg:pt-0">
+    <main className="min-h-screen pb-[calc(255px+env(safe-area-inset-bottom))] pt-0 lg:pb-52 lg:pl-[76px] lg:pr-4 lg:pt-0">
       <div className="mx-auto flex w-full max-w-[1200px] flex-col items-center gap-4 px-0 pt-0 sm:px-6 lg:flex-row lg:items-start lg:justify-center lg:gap-6">
         <section className="order-2 min-w-0 w-full max-w-[480px] lg:order-1">
           <div className={`sticky top-[58px] z-30 border-b border-white/10 bg-[#0b0d10]/95 px-4 pb-2 pt-3 backdrop-blur-xl transition-all duration-300 sm:px-0 lg:top-0 ${hideFeedTabs ? "pointer-events-none -translate-y-full opacity-0" : "translate-y-0 opacity-100"}`}>
@@ -125,15 +125,17 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
             {mode==="following" && !viewerId && viewerLoaded ? <div className="py-24 text-center">
               <h2 className="text-lg font-semibold">See posts from people you follow</h2><p className="mt-2 text-sm text-white/50">Log in to view your following feed.</p>
               <a href="/auth/login" className="mt-6 inline-block rounded-lg bg-[#8ea4ff] px-5 py-2.5 text-sm font-semibold text-black">Log in</a>
-            </div> :
-            <>
-              {posts.map((post, index) => <PostCard post={post} viewerId={viewerId} key={post.id} prioritizeImage={index === 0}/>)}
+            </div> : null}
+            <div hidden={mode === "following" && !viewerId && viewerLoaded}>
+              {posts.map((post, index) => (
+                <PostCard key={post.id} post={post} viewerId={viewerId} prioritizeImage={index === 0}/>
+              ))}
+              <div ref={sentinel} className="h-4" aria-hidden="true"/>
               {loading && (posts.length === 0 ? <><PostSkeleton/><PostSkeleton/></> : <div className="flex justify-center py-8"><Loader2 className="animate-spin text-white/55" size={23}/></div>)}
               {!loading && error && <div className="flex flex-col items-center gap-3 py-12 text-center"><p className="text-sm text-white/55">{error}</p><button className="flex items-center gap-2 rounded-lg border border-white/15 px-4 py-2 text-sm" onClick={() => void loadMore(mode, session.current)}><RefreshCw size={16}/> Try again</button></div>}
               {!loading && !error && !more && posts.length === 0 && <div className="py-24 text-center"><h2 className="text-lg font-semibold">No posts yet</h2><p className="mt-2 text-sm text-white/50">{mode==="following"?"Follow creators to see their posts here.":"Explore the community or check back later."}</p><a href="/explore/gifs" className="mt-5 inline-block text-sm text-[#8ea4ff]">Explore posts</a></div>}
               {!loading && !error && !more && posts.length > 0 && <p className="py-10 text-center text-xs text-white/35">You're all caught up</p>}
-              <div ref={sentinel} className="h-4" aria-hidden="true"/>
-            </>}
+            </div>
           </div>
         </section>
         {/* Ads live beside the feed on desktop, in a swipeable row above it on mobile.
