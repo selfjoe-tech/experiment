@@ -5,10 +5,12 @@ import React, {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
 import VideoCard from "./VideoCard";
+import ReelAdPlaceholder, { REEL_AD_SLOTS, REELS_PER_AD } from "@/app/components/ads/ReelAdPlaceholder";
 import type { FeedTab, Video } from "./types";
 import {
   fetchTrendingVideosBatch,
@@ -26,7 +28,31 @@ type Props = {
   onScrollDirectionChange?: (direction: "up" | "down") => void;
   initialVideo?: Video | null;
   withAds?: boolean;
+  withInFeedAds?: boolean;
 };
+
+type FeedEntry =
+  | { kind: "video"; key: string; video: Video }
+  | { kind: "ad"; key: string; slot: string; reserved: boolean };
+
+function buildEntries(videos: Video[], enableAds: boolean): FeedEntry[] {
+  const entries: FeedEntry[] = [];
+  let nextSlot = 0;
+  videos.forEach((video, index) => {
+    entries.push({ kind: "video", key: `media-${video.mediaId ?? video.id}`, video });
+    if (enableAds && (index + 1) % REELS_PER_AD === 0 && nextSlot < REEL_AD_SLOTS.length) {
+      const slot = REEL_AD_SLOTS[nextSlot++];
+      entries.push({ kind: "ad", key: slot, slot, reserved: false });
+    }
+  });
+  if (enableAds) {
+    for (; nextSlot < REEL_AD_SLOTS.length; nextSlot++) {
+      const slot = REEL_AD_SLOTS[nextSlot];
+      entries.push({ kind: "ad", key: slot, slot, reserved: true });
+    }
+  }
+  return entries;
+}
 
 function clamp(n: number, min: number, max: number) {
   return Math.max(min, Math.min(max, n));
@@ -38,12 +64,15 @@ export default function VideoFeed({
   onScrollDirectionChange,
   initialVideo,
   withAds = false,
+  withInFeedAds = false,
 }: Props) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const lastScrollTop = useRef(0);
 
   const [maximize, setMaximize] = useState(true);
   const [videos, setVideos] = useState<Video[]>([]);
+  const feedEntries = useMemo(() => buildEntries(videos, withInFeedAds && !initialVideo), [videos, withInFeedAds, initialVideo]);
+  const visibleEntryCount = feedEntries.filter(entry => entry.kind === "video" || !entry.reserved).length;
 
   const [isMuted, setIsMuted] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -147,10 +176,10 @@ export default function VideoFeed({
   const [currentIndex, setCurrentIndex] = useState(0);
   const currentIndexRef = useRef(0);
 
-  const videosLenRef = useRef(0);
+  const visibleEntriesRef = useRef(0);
   useEffect(() => {
-    videosLenRef.current = videos.length;
-  }, [videos.length]);
+    visibleEntriesRef.current = visibleEntryCount;
+  }, [visibleEntryCount]);
 
   const rafTickingRef = useRef(false);
   const lastPrefetchLenRef = useRef<number>(0);
@@ -220,7 +249,7 @@ export default function VideoFeed({
       const h = cardH || el.clientHeight || window.innerHeight || 1;
 
       const absoluteIndex = Math.round(el.scrollTop / h);
-      const idx = clamp(absoluteIndex, 0, Math.max(0, videosLenRef.current - 1));
+      const idx = clamp(absoluteIndex, 0, Math.max(0, visibleEntriesRef.current - 1));
 
       if (idx !== currentIndexRef.current) {
         currentIndexRef.current = idx;
@@ -228,7 +257,7 @@ export default function VideoFeed({
       }
 
       // Prefetch when close to end
-      const len = videosLenRef.current;
+      const len = visibleEntriesRef.current;
       if (!loadingRef.current && hasMoreRef.current && len > 0) {
         const shouldPrefetch = absoluteIndex >= len - 1 - PREFETCH_AHEAD;
 
@@ -241,9 +270,11 @@ export default function VideoFeed({
     });
   };
 
-  // Register view when something becomes ACTIVE (not when fetched)
+  // The scroll index includes sponsored slides; ads never register media views.
+  const activeEntry = feedEntries[currentIndex];
+  const activeVideo = activeEntry?.kind === "video" ? activeEntry.video : null;
   useEffect(() => {
-    const v = videos[currentIndex];
+    const v = activeVideo;
     if (!v) return;
 
     const mediaId = v.mediaId;
@@ -252,7 +283,7 @@ export default function VideoFeed({
 
     viewedMediaIdsRef.current.add(mediaId);
     registerView(mediaId);
-  }, [currentIndex, videos]);
+  }, [activeVideo]);
 
   const isWatchMode = !!initialVideo;
 
@@ -332,15 +363,18 @@ export default function VideoFeed({
             </div>
           )}
 
-          {videos.map((video, index) =>
-            <section key={`media-${video.mediaId ?? video.id}`}
-              className={`snap-center snap-always flex items-center justify-center w-full ${sectionHeightClass}`}>
-              <VideoCard video={video} fillContainer={withAds} onRequestFullscreen={() => openOverlayAtIndex(index)}
-                toggleMute={toggleMute} isMuted={isMuted}
-                loadLevel={index === currentIndex ? "active" : "off"}
-                maximize={!maximize} changeMaxButton={() => setMaximize(prev => !prev)}/>
+          {feedEntries.map((entry, index) => (
+            <section key={entry.key}
+              hidden={entry.kind === "ad" && entry.reserved}
+              className={entry.kind === "ad" && entry.reserved ? "hidden" : `snap-center snap-always flex items-center justify-center w-full ${sectionHeightClass}`}>
+              {entry.kind === "ad" ? <ReelAdPlaceholder slot={entry.slot}/> : (
+                <VideoCard video={entry.video} fillContainer={withAds} onRequestFullscreen={() => openOverlayAtIndex(index)}
+                  toggleMute={toggleMute} isMuted={isMuted}
+                  loadLevel={index === currentIndex ? "active" : "off"}
+                  maximize={!maximize} changeMaxButton={() => setMaximize(prev => !prev)}/>
+              )}
             </section>
-          )}
+          ))}
         </main>
       </div>
     </>
