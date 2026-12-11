@@ -82,15 +82,11 @@ function AdAccessCheck({ children }: { children: ReactNode }) {
     setAttempt(value => value + 1);
   };
 
-  // Keep content in the initial server output for discovery, but prevent
-  // interaction and visibility during the check. Unmount on confirmed block.
+  // Mount publisher ads and media only after the check passes. Do not
+  // initialize advertising inventory in a hidden document subtree.
   return (
     <>
-      {state !== "blocked" && (
-        <div hidden={state !== "allowed"} inert={state !== "allowed"} aria-hidden={state !== "allowed"}>
-          {children}
-        </div>
-      )}
+      {state === "allowed" && children}
       {state !== "allowed" && (
         <div className="fixed inset-0 z-[250] grid place-items-center overflow-y-auto bg-[#08080b] p-5 text-white">
           {state === "checking" ? (
