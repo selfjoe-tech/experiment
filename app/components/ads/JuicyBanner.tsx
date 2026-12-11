@@ -20,12 +20,13 @@ export default function JuicyBanner({ zone, width, height, enabled = true }: Pro
   useEffect(() => {
     const wrapper = host.current;
     const node = target.current;
-    if (!enabled || !wrapper || !node) return;
+    if (!wrapper || !node) return;
+    if (!enabled) { wrapper.dataset.adStatus = "reserved"; return; }
 
     const debug = new URLSearchParams(window.location.search).has("adsDebug");
     const log = (status: string) => {
       wrapper.dataset.adStatus = status;
-      if (debug) console.info("[Goon Gram ads]", zone, status, window.location.pathname);
+      if (debug) console.info("[Goon Gram ads]", zone, status, { path: window.location.pathname, loader: document.documentElement.dataset.juicyLoader ?? "pending", queueLength: Array.isArray(window.adsbyjuicy) ? window.adsbyjuicy.length : null });
     };
 
     let observation: IntersectionObserver | undefined;
@@ -62,7 +63,7 @@ export default function JuicyBanner({ zone, width, height, enabled = true }: Pro
         mutation.observe(node, { childList: true, subtree: true });
         inspect();
         timeout = window.setTimeout(() => {
-          if (!node.childElementCount) log("no-markup-observed");
+          if (!node.childElementCount) log(document.documentElement.dataset.juicyLoader === "error" ? "vendor-script-error" : "no-markup-observed");
         }, 12000);
       } catch (error) {
         // No automatic retry: a vendor request may already have been sent.
@@ -74,17 +75,21 @@ export default function JuicyBanner({ zone, width, height, enabled = true }: Pro
     log("waiting-for-visibility");
     const observe = () => {
       if (!ageAllowed() || document.visibilityState !== "visible") return;
-      if (typeof IntersectionObserver === "undefined") {
-        const r = node.getBoundingClientRect();
-        if (r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight &&
-            r.right > 0 && r.left < window.innerWidth && node.getClientRects().length) request();
+      // Submit already-visible fixed placements synchronously, before waiting
+      // for the asynchronous observer and potentially the vendor loader.
+      const r = wrapper.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight &&
+          r.right > 0 && r.left < window.innerWidth && wrapper.getClientRects().length &&
+          wrapper.closest("[data-feed-ad-slot=sitewide-bottom-banner]")) {
+        request();
         return;
       }
+      if (typeof IntersectionObserver === "undefined") return;
       observation?.disconnect();
       observation = new IntersectionObserver(entries => {
         if (entries.some(entry => entry.isIntersecting && entry.intersectionRatio > 0)) request();
       });
-      observation.observe(node);
+      observation.observe(wrapper);
     };
     if (ageGate && !ageAllowed()) {
       ageObserver = new MutationObserver(() => {
@@ -93,6 +98,11 @@ export default function JuicyBanner({ zone, width, height, enabled = true }: Pro
       ageObserver.observe(ageGate, { attributes: true, attributeFilter: ["data-age-confirmed"] });
     }
     observe();
+    const onLoader = () => {
+      if (debug) console.info("[Goon Gram ads] loader event", zone, wrapper.dataset.adStatus);
+      if (document.documentElement.dataset.juicyLoader === "error" && submitted.has(zone) && !node.childElementCount) log("vendor-script-error");
+    };
+    window.addEventListener("goongram:juicy-loader", onLoader);
     document.addEventListener("visibilitychange", observe);
     return () => {
       observation?.disconnect();
@@ -100,6 +110,7 @@ export default function JuicyBanner({ zone, width, height, enabled = true }: Pro
       ageObserver?.disconnect();
       if (timeout !== undefined) window.clearTimeout(timeout);
       document.removeEventListener("visibilitychange", observe);
+      window.removeEventListener("goongram:juicy-loader", onLoader);
     };
   }, [zone, enabled]);
 
