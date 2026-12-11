@@ -30,9 +30,12 @@ export default function JuicyBanner({ zone, width, height, enabled = true }: Pro
 
     let observation: IntersectionObserver | undefined;
     let mutation: MutationObserver | undefined;
+    let ageObserver: MutationObserver | undefined;
+    const ageGate = node.closest<HTMLElement>("[data-age-confirmed]");
+    const ageAllowed = () => !ageGate || ageGate.dataset.ageConfirmed === "true";
     let timeout: number | undefined;
     const request = () => {
-      if (!node.isConnected || document.visibilityState !== "visible") return;
+      if (!node.isConnected || !ageAllowed() || document.visibilityState !== "visible") return;
       const prior = submitted.get(zone);
       if (prior) {
         if (prior !== node) log("duplicate-zone-skipped");
@@ -70,7 +73,7 @@ export default function JuicyBanner({ zone, width, height, enabled = true }: Pro
 
     log("waiting-for-visibility");
     const observe = () => {
-      if (document.visibilityState !== "visible") return;
+      if (!ageAllowed() || document.visibilityState !== "visible") return;
       if (typeof IntersectionObserver === "undefined") {
         const r = node.getBoundingClientRect();
         if (r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight &&
@@ -83,11 +86,18 @@ export default function JuicyBanner({ zone, width, height, enabled = true }: Pro
       });
       observation.observe(node);
     };
+    if (ageGate && !ageAllowed()) {
+      ageObserver = new MutationObserver(() => {
+        if (ageAllowed()) { ageObserver?.disconnect(); observe(); }
+      });
+      ageObserver.observe(ageGate, { attributes: true, attributeFilter: ["data-age-confirmed"] });
+    }
     observe();
     document.addEventListener("visibilitychange", observe);
     return () => {
       observation?.disconnect();
       mutation?.disconnect();
+      ageObserver?.disconnect();
       if (timeout !== undefined) window.clearTimeout(timeout);
       document.removeEventListener("visibilitychange", observe);
     };
