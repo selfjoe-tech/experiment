@@ -171,7 +171,7 @@ export function MobileNavigation({ hidden = false }: { hidden?: boolean }) {
         </a>
       </div>
     </header>
-    <nav aria-label="Mobile navigation" className={`fixed inset-x-0 bottom-0 z-40 flex h-[calc(61px+env(safe-area-inset-bottom))] items-start justify-around border-t border-white/10 bg-[#0b0d10]/95 pt-1.5 pb-[env(safe-area-inset-bottom)] text-white backdrop-blur-xl transition-transform duration-300 lg:hidden ${hidden?"translate-y-full":"translate-y-0"}`}>
+    <nav aria-label="Mobile navigation" data-mobile-nav-visible={!hidden} className={`fixed inset-x-0 bottom-0 z-40 flex h-[calc(61px+env(safe-area-inset-bottom))] items-start justify-around border-t border-white/10 bg-[#0b0d10]/95 pt-1.5 pb-[env(safe-area-inset-bottom)] text-white backdrop-blur-xl transition-transform duration-300 lg:hidden ${hidden?"translate-y-full":"translate-y-0"}`}>
       {tabs.map(({href,icon:Icon,label}) => {
         const selected = isActive(pathname,href) || (href === "/monetization" && pathname.startsWith("/earn"));
         return href === "#create" ?
