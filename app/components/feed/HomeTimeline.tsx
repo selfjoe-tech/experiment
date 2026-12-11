@@ -126,8 +126,8 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
             {mode==="following" && !viewerId && viewerLoaded ? <div className="py-24 text-center">
               <h2 className="text-lg font-semibold">See posts from people you follow</h2><p className="mt-2 text-sm text-white/50">Log in to view your following feed.</p>
               <a href="/auth/login" className="mt-6 inline-block rounded-lg bg-[#8ea4ff] px-5 py-2.5 text-sm font-semibold text-black">Log in</a>
-            </div> :
-            <>
+            </div> : null}
+            <div hidden={mode === "following" && !viewerId && viewerLoaded}>
               {(() => {
                 // Render all reserved slots as siblings of posts, with stable
                 // keys. Pagination moves the existing placeholders rather
@@ -138,7 +138,7 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
                   nodes.push(<PostCard key={`post-${post.id}`} post={post} viewerId={viewerId} prioritizeImage={index === 0}/>);
                   if ((index + 1) % HOME_POSTS_PER_AD === 0 && nextSlot < HOME_AD_SLOTS.length) {
                     const slot = HOME_AD_SLOTS[nextSlot++];
-                    nodes.push(<HomeFeedAdPlaceholder key={slot} slot={slot}/>);
+                    nodes.push(<HomeFeedAdPlaceholder key={slot} slot={slot} enabled={!(mode === "following" && !viewerId && viewerLoaded)}/>);
                   }
                 });
                 // The loading sentinel must precede unused inventory so
@@ -154,7 +154,7 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
               {!loading && error && <div className="flex flex-col items-center gap-3 py-12 text-center"><p className="text-sm text-white/55">{error}</p><button className="flex items-center gap-2 rounded-lg border border-white/15 px-4 py-2 text-sm" onClick={() => void loadMore(mode, session.current)}><RefreshCw size={16}/> Try again</button></div>}
               {!loading && !error && !more && posts.length === 0 && <div className="py-24 text-center"><h2 className="text-lg font-semibold">No posts yet</h2><p className="mt-2 text-sm text-white/50">{mode==="following"?"Follow creators to see their posts here.":"Explore the community or check back later."}</p><a href="/explore/gifs" className="mt-5 inline-block text-sm text-[#8ea4ff]">Explore posts</a></div>}
               {!loading && !error && !more && posts.length > 0 && <p className="py-10 text-center text-xs text-white/35">You're all caught up</p>}
-            </>}
+            </div>
           </div>
         </section>
         {/* Ads live beside the feed on desktop, in a swipeable row above it on mobile.
