@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import AdDismissButton from "@/app/components/ads/AdDismissButton";
 
 const ZONE = 1130842;
@@ -12,7 +13,13 @@ declare global {
   }
 }
 
-export default function SitewideAd() {
+export default function SitewideAd({ reelsGroup = false }: { reelsGroup?: boolean } = {}) {
+  const pathname = usePathname();
+  if ((pathname === "/reels") !== reelsGroup) return null;
+  return <SitewidePlacement reelsGroup={reelsGroup}/>;
+}
+
+function SitewidePlacement({ reelsGroup }: { reelsGroup: boolean }) {
   const requested = useRef(false);
   const [closed, setClosed] = useState(false);
 
@@ -53,24 +60,13 @@ export default function SitewideAd() {
   return (
     <aside
       aria-label="Sponsored advertisement"
-      className="
-        pointer-events-none fixed isolate
-        right-2 top-[68px] z-[45]
-        w-[137px] overflow-hidden
-        rounded-lg border border-white/10
-        bg-[#101115] p-[5px] shadow-lg
-        lg:right-4 lg:top-4
-      "
+      className={reelsGroup
+        ? "relative w-[125px] shrink-0 snap-start overflow-y-auto rounded-sm bg-white/[.025] text-white h-[96px] lg:pointer-events-none lg:fixed lg:top-4 lg:right-4 lg:z-[45] lg:h-auto lg:w-[137px] lg:overflow-hidden lg:rounded-lg lg:border lg:border-white/10 lg:bg-[#101115] lg:p-[5px] lg:shadow-lg"
+        : "pointer-events-none fixed isolate right-2 top-[68px] z-[45] w-[137px] overflow-hidden rounded-lg border border-white/10 bg-[#101115] p-[5px] shadow-lg lg:right-4 lg:top-4"}
     >
-      <div className="relative flex min-h-11 items-center justify-between gap-1 pb-1">
-        <span className="text-[9px] font-medium uppercase tracking-wide text-white/50">
-          Sponsored
-        </span>
-
-        <AdDismissButton
-          onClick={() => setClosed(true)}
-          label="Close floating advertisement"
-        />
+      <div className={`relative min-h-11 items-center justify-between gap-1 pb-1 ${reelsGroup ? "hidden lg:flex" : "flex"}`}>
+        <span className="text-[9px] font-medium uppercase tracking-wide text-white/50">Sponsored</span>
+        <AdDismissButton onClick={() => setClosed(true)} label="Close floating advertisement"/>
       </div>
 
       <ins
