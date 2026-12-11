@@ -6,6 +6,7 @@ import JuicyAdsLoader from "@/app/components/ads/JuicyAdsLoader";
 import AdDocumentNavigation from "@/app/components/ads/AdDocumentNavigation";
 import SitewideAd from "@/app/components/ads/SitewideAd";
 import AdultAgeGate from "@/app/components/age/AdultAgeGate";
+import AdBlockGate from "@/app/components/ads/AdBlockGate";
 
 
 const geistSans = Geist({
@@ -133,10 +134,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
         <SiteJsonLd />
         <AdultAgeGate>
-          <AdDocumentNavigation />
-          <JuicyAdsLoader />
-          <SitewideAd />
-          {children}
+          <AdBlockGate>
+            <AdDocumentNavigation />
+            <JuicyAdsLoader />
+            <SitewideAd />
+            {children}
+          </AdBlockGate>
         </AdultAgeGate>
       </body>
     </html>
