@@ -84,7 +84,6 @@ export default function ReelsPage() {
         <div hidden={showForYouGate} className="h-full min-h-0">
           <VideoFeed
             withAds
-            withInFeedAds
             suspended={showForYouGate}
             activeTab={showForYouGate ? "trending" : activeTab}
             onTabChange={selectTab}
