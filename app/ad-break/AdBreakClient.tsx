@@ -38,15 +38,11 @@ export default function AdBreakClient({ destination }: { destination: string }) 
     <div className="min-h-[100dvh] bg-[#0b0d10] pb-14 text-white">
       <main className="mx-auto w-full max-w-[1220px] px-4 pb-16 pt-16 sm:px-6 lg:px-10 lg:pt-20">
         <header className="mb-9 max-w-3xl">
-          <div className="mb-4 text-xs font-medium uppercase tracking-[0.14em] text-pink-300">
-            Sponsored message
-          </div>
+          
           <h1 className="text-3xl font-semibold tracking-[-0.045em] sm:text-5xl">
-            Continuing to your page
+            Continuing in ... {secondsLeft} {secondsLeft === 1 ? "second" : "seconds"}.
           </h1>
-          <p className="mt-3 text-sm leading-6 text-white/60">
-            You will be redirected automatically in {secondsLeft} {secondsLeft === 1 ? "second" : "seconds"}.
-          </p>
+          
           <div
             role="progressbar"
             aria-label="Redirect countdown"
