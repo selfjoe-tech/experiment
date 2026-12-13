@@ -14,7 +14,7 @@ export default function DownloadVideoButton({ sourceUrl, username, filename }: P
   const [ready, setReady] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null);
   const blobUrl = useRef<string | null>(null);
-  const outputName = filename.replace(/\.[^.]+$/, "") + "-wm.mp4";
+  const outputName = filename.replace(/\.[^.]+$/, "") + ".mp4";
 
   useEffect(() => () => {
     abort.current?.abort();
@@ -78,18 +78,17 @@ export default function DownloadVideoButton({ sourceUrl, username, filename }: P
       const file = new File(chunks, filename, { type: mime });
       chunks.length = 0;
       setProgress(25);
-      setLabel("Preparing watermark…");
+      setLabel("Preparing your download…");
       const { watermarkDownloadVideo } = await import("@/lib/client/uploadWatermark");
       const processed = await watermarkDownloadVideo(file, username, {
         signal,
-        onStage: setLabel,
         onProgress: ratio => setProgress(Math.min(99, 25 + Math.round(ratio * 74))),
       });
       signal.throwIfAborted();
       blobUrl.current = URL.createObjectURL(processed.file);
       setReady(blobUrl.current);
       setProgress(100);
-      setLabel("Watermarked video ready.");
+      setLabel("Your video is ready.");
       const anchor = document.createElement("a");
       anchor.href = blobUrl.current;
       anchor.download = outputName;
@@ -98,7 +97,10 @@ export default function DownloadVideoButton({ sourceUrl, username, filename }: P
       anchor.click();
       anchor.remove();
     } catch (cause) {
-      if (!signal.aborted) setError(cause instanceof Error ? cause.message : "Could not prepare the watermarked video.");
+      if (!signal.aborted) {
+        console.error("Video download preparation failed", cause);
+        setError("Unable to prepare your download.");
+      }
     } finally {
       if (abort.current === controller) {
         abort.current = null;
@@ -116,11 +118,11 @@ export default function DownloadVideoButton({ sourceUrl, username, filename }: P
     {loading && <div role="status" className="max-w-md space-y-2 text-xs text-white/65">
       <div className="flex items-center justify-between gap-2"><span>{label}</span>{progress !== null && <span>{progress}%</span>}</div>
       <progress max={100} value={progress ?? undefined} className="h-2 w-full accent-pink-500"/>
-      <p>Keep this page open while your device prepares the watermarked copy.</p>
+      <p>Keep this page open while your download is being prepared.</p>
       <button type="button" className="underline underline-offset-2" onClick={() => abort.current?.abort()}>Cancel</button>
     </div>}
-    {ready && <p role="status" className="text-xs text-white/65">Your watermarked video is ready. <a href={ready} download={outputName} className="underline underline-offset-2">Save again</a></p>}
-    <p className="text-[11px] leading-5 text-white/40">MP4 · goongram.com/{username}</p>
+    {ready && <p role="status" className="text-xs text-white/65">Your video is ready. <a href={ready} download={outputName} className="underline underline-offset-2">Save again</a></p>}
+    <p className="text-[11px] leading-5 text-white/40">MP4 video</p>
     {error && <div role="alert" className="max-w-md rounded-lg border border-rose-400/20 bg-rose-500/[.08] p-3 text-xs leading-5 text-rose-200">
       {error} Try again or use a device with more available memory.
     </div>}
