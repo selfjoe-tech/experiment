@@ -1,6 +1,7 @@
 // lib/actions/mediaFeed.ts
 "use client";
 
+import { rankFeed, type Affinity } from "@/lib/feedRanking";
 import { createClient } from "@/lib/supabase/client";
 
 const supabase = createClient();
@@ -102,263 +103,40 @@ export function buildPublicUrl(path: string): string {
  */
 export async function fetchTrendingVideosBatch(opts: {
   limit: number;
-  excludeIds?: number[]; // db IDs from media.id
+  excludeIds?: number[];
+  affinity?: Affinity;
 }): Promise<Video[]> {
-  const { limit, excludeIds = [] } = opts;
-
+  const { limit, excludeIds = [], affinity = {} } = opts;
   const preferences = await getEffectivePreferences();
-
-  // Bigger pool helps mixing work well
-  const OVERFETCH_MULTIPLIER = 12;
-  const overfetchLimit = Math.max(limit * OVERFETCH_MULTIPLIER, limit);
-
-  // "Fresh this week" definition
-  const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-  const cutoffIso = new Date(Date.now() - WEEK_MS).toISOString();
-
+  const poolSize = Math.max(28, limit * 10);
   const baseQuery = () => {
-    let q = supabase
-      .from("media")
-      .select(
-        `
-        id,
-        storage_path,
-        title,
-        description,
-        like_count,
-        view_count,
-        created_at,
-        tags,
-        audience,
-        owner:profiles!media_owner_id_fkey (
-          id,
-          username,
-          avatar_url,
-          verified
-        )
-      `
-      )
-      .eq("media_type", "video");
-
-    // apply audience preferences
-    if (preferences.length === 1) q = q.eq("audience", preferences[0]);
-    else q = q.in("audience", preferences);
-
-    // Avoid repeating media we've already shown this session
-    if (excludeIds.length > 0) {
-      q = q.not("id", "in", `(${excludeIds.join(",")})`);
-    }
-
+    let q = supabase.from("media").select(`
+      id, owner_id, storage_path, title, description, like_count, view_count, created_at, tags,
+      owner:profiles!media_owner_id_fkey(id, username, avatar_url, verified)
+    `).eq("media_type", "video").not("storage_path", "is", null);
+    q = preferences.length === 1 ? q.eq("audience", preferences[0]) : q.in("audience", preferences);
+    if (excludeIds.length) q = q.not("id", "in", `(${excludeIds.join(",")})`);
     return q;
   };
-
-  // Fetch two pools so "fresh this week" doesn't get drowned out by high-views ordering
-  const [hvRes, freshRes] = await Promise.all([
-    baseQuery()
-      .order("view_count", { ascending: false })
-      .order("created_at", { ascending: false })
-      .limit(overfetchLimit),
-    baseQuery()
-      .gte("created_at", cutoffIso)
-      .order("created_at", { ascending: false })
-      .limit(overfetchLimit),
-  ]);
-
-  if (hvRes.error) {
-    console.error("fetchTrendingVideosBatch(high-views) error", hvRes.error);
-    throw new Error(hvRes.error.message || "Failed to fetch videos");
-  }
-  if (freshRes.error) {
-    console.error("fetchTrendingVideosBatch(fresh) error", freshRes.error);
-    throw new Error(freshRes.error.message || "Failed to fetch videos");
-  }
-
-  const hvRows = (hvRes.data ?? []) as any[];
-  const freshRows = (freshRes.data ?? []) as any[];
-
-  // Merge + de-dupe
-  const byId = new Map<number, any>();
-  for (const r of hvRows) byId.set(Number(r.id), r);
-  for (const r of freshRows) byId.set(Number(r.id), r);
-  const rows = Array.from(byId.values());
-
-  if (rows.length === 0) return [];
-
-  // --- helpers ---
-  const shuffleInPlace = <T,>(arr: T[]) => {
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [arr[i], arr[j]] = [arr[j], arr[i]];
-    }
-    return arr;
-  };
-
-  const pickFromTopWindow = <T,>(ranked: T[], count: number, windowSize: number) => {
-    if (count <= 0 || ranked.length === 0) return { picked: [] as T[], remaining: ranked };
-    const w = Math.max(1, Math.min(windowSize, ranked.length));
-    const window = ranked.slice(0, w);
-    const rest = ranked.slice(w);
-
-    shuffleInPlace(window);
-    const picked = window.slice(0, Math.min(count, window.length));
-    const leftoverWindow = window.slice(picked.length);
-
-    return { picked, remaining: [...leftoverWindow, ...rest] };
-  };
-
-  // Smoothed like-rate so tiny samples don’t dominate
-  const engagementScore = (likes: number, views: number) => {
-    const priorRate = 0.03; // baseline like-rate prior (tweak if you want)
-    const k = 200; // prior strength (bigger = more smoothing)
-    return (likes + priorRate * k) / (views + k);
-  };
-
-  // --- buckets ---
-  const randomBucket: any[] = [];
-  const engagementRanked: { row: any; score: number }[] = [];
-  const freshBucket: any[] = [];
-
-  const now = Date.now();
-
-  for (const row of rows) {
-    const views = Number(row.view_count ?? 0);
-    const likes = Number(row.like_count ?? 0);
-
-    const createdMs = Date.parse(row.created_at ?? "");
-    const isFresh = Number.isFinite(createdMs) && now - createdMs <= WEEK_MS;
-    if (isFresh) freshBucket.push(row);
-
-    // Keep your original rule: views==0 OR likes==0 => random bucket
-    if (views <= 0 || likes <= 0) {
-      randomBucket.push(row);
-      continue;
-    }
-
-    engagementRanked.push({ row, score: engagementScore(likes, views) });
-  }
-
-  // Engagement ranking: higher is better
-  engagementRanked.sort((a, b) => b.score - a.score);
-  const engagementRows = engagementRanked.map((x) => x.row);
-
-  // High views ranking: from all rows
-  const highViewsRows = [...rows].sort(
-    (a, b) => Number(b.view_count ?? 0) - Number(a.view_count ?? 0)
-  );
-
-  // Fresh ranking: newest first, tie-break on engagement
-  const freshRowsRanked = [...freshBucket].sort((a, b) => {
-    const da = Date.parse(a.created_at ?? "");
-    const db = Date.parse(b.created_at ?? "");
-    if (Number.isFinite(db) && Number.isFinite(da) && db !== da) return db - da;
-
-    const va = Number(a.view_count ?? 0);
-    const la = Number(a.like_count ?? 0);
-    const vb = Number(b.view_count ?? 0);
-    const lb = Number(b.like_count ?? 0);
-    return engagementScore(lb, vb) - engagementScore(la, va);
-  });
-
-  // --- mix policy ---
-  // You asked for 25/25/25/25; with tiny limits (like 3) that can’t be exact per-batch.
-  // This mix is discovery-friendly; tweak freely:
-  const FRESH_SHARE = 0.30;
-  const ENG_SHARE = 0.30;
-  const VIEWS_SHARE = 0.25;
-  const RAND_SHARE = 0.15;
-
-  let freshCount = Math.round(limit * FRESH_SHARE);
-  let engCount = Math.round(limit * ENG_SHARE);
-  let viewsCount = Math.round(limit * VIEWS_SHARE);
-  let randCount = Math.max(0, limit - freshCount - engCount - viewsCount);
-
-  // fix rounding drift
-  const drift = limit - (freshCount + engCount + viewsCount + randCount);
-  if (drift !== 0) engCount += drift;
-
-  // unique picks
-  const picked: any[] = [];
-  const pickedIds = new Set<number>();
-
-  const pushUnique = (r: any) => {
-    const id = Number(r?.id);
-    if (!Number.isFinite(id)) return false;
-    if (pickedIds.has(id)) return false;
-    pickedIds.add(id);
-    picked.push(r);
-    return true;
-  };
-
-  // Windows: randomness inside the “top” of each ranked list
-  const win = Math.min(rows.length, Math.max(limit * 8, 50));
-
-  let freshRemaining = freshRowsRanked;
-  let engRemaining = engagementRows;
-  let viewsRemaining = highViewsRows;
-
-  // 1) Fresh
-  {
-    const { picked: fPicked, remaining } = pickFromTopWindow(freshRemaining, freshCount, win);
-    freshRemaining = remaining;
-    for (const r of fPicked) pushUnique(r);
-  }
-
-  // 2) Engagement
-  {
-    const { picked: ePicked, remaining } = pickFromTopWindow(engRemaining, engCount, win);
-    engRemaining = remaining;
-    for (const r of ePicked) pushUnique(r);
-  }
-
-  // 3) High views
-  {
-    const { picked: vPicked, remaining } = pickFromTopWindow(viewsRemaining, viewsCount, win);
-    viewsRemaining = remaining;
-    for (const r of vPicked) pushUnique(r);
-  }
-
-  // 4) Random bucket
-  shuffleInPlace(randomBucket);
-  for (const r of randomBucket) {
-    if (picked.length >= limit) break;
-    pushUnique(r);
-  }
-
-  // Fill if short
-  if (picked.length < limit) {
-    const tail = rows.filter((r) => !pickedIds.has(Number(r.id)));
-    shuffleInPlace(tail);
-    for (const r of tail) {
-      if (picked.length >= limit) break;
-      pushUnique(r);
-    }
-  }
-
-  const finalRows = picked.slice(0, limit);
-
-  // Map to your Video shape (unchanged)
-  return finalRows.map((row) => {
-    const publicUrl = buildPublicUrl(row.storage_path);
-    const tags: string[] = row.tags ?? [];
-
+  const requests = [
+    baseQuery().order("created_at", { ascending: false }).order("id", { ascending: false }).limit(poolSize),
+    baseQuery().order("like_count", { ascending: false, nullsFirst: false }).order("id", { ascending: false }).limit(poolSize),
+  ];
+  if (affinity.tags?.length) requests.push(baseQuery().overlaps("tags", affinity.tags).order("like_count", { ascending: false, nullsFirst: false }).limit(poolSize));
+  if (affinity.creators?.length) requests.push(baseQuery().in("owner_id", affinity.creators).order("created_at", { ascending: false }).limit(poolSize));
+  const results = await Promise.all(requests);
+  for (const result of results.slice(0, 2)) if (result.error) throw new Error(result.error.message);
+  return rankFeed(results.flatMap(result => result.error ? [] : result.data ?? []), limit, affinity).map(row => {
+    const owner = Array.isArray(row.owner) ? row.owner[0] : row.owner;
     return {
-      id: String(row.id),
-      mediaId: row.id as number,
-      src: publicUrl,
-      title: row.title,
-      description: row.description ?? "",
-      username: row.owner?.username ?? "unknown",
-      avatar: row.owner?.avatar_url ?? "/avatar-placeholder.png",
-      likes: row.like_count ?? 0,
-      views: row.view_count ?? 0,
-      hashtags: tags,
-      verified: row.owner?.verified,
-      ownerId: row.owner?.id,
+      id: String(row.id), mediaId: Number(row.id), src: buildPublicUrl(row.storage_path),
+      title: row.title ?? "", description: row.description ?? "", username: owner?.username ?? "unknown",
+      avatar: owner?.avatar_url ?? "/avatar-placeholder.png", likes: Number(row.like_count ?? 0),
+      views: Number(row.view_count ?? 0), hashtags: row.tags ?? [], verified: Boolean(owner?.verified),
+      ownerId: owner?.id,
     } satisfies Video;
   });
 }
-
-
 
 /**
  * Record a view for a video.
@@ -725,210 +503,23 @@ export async function fetchImageById(
   };
 }
 
-// Helper: map rows (used in For You feed)
+type ForYouParams = { limit: number; excludeIds?: number[] };
 
-function mapRowToVideo(row: any): Video {
-  const src = row.storage_path ? buildPublicUrl(row.storage_path) : "";
-  if (!src) {
-    // You can choose to filter these out
-    return null as any;
-  }
-
-  return {
-    id: row.id,
-    mediaId: row.id,
-    src,
-    type: "video",
-    views: row.view_count ?? 0,
-    likes: row.like_count ?? 0,
-    description: row.description ?? "",
-    hashtags: row.tags ?? [],
-    ownerId: row.owner_id,
-    username: row.owner?.username ?? "unknown",
-    avatar: row.owner?.avatar_url ?? "/avatar-placeholder.png",
-    likedByMe: row.likedByMe ?? false,
-    verified: row.owner?.verified ?? false
-  };
-}
-
-type ForYouParams = {
-  limit: number;
-  excludeIds?: number[];
-};
-
-export async function fetchForYouVideosBatch({
-  limit,
-  excludeIds = [],
-}: ForYouParams): Promise<Video[]> {
+export async function fetchForYouVideosBatch({ limit, excludeIds = [] }: ForYouParams): Promise<Video[]> {
   const userId = await getCurrentUserId();
-  const preferences = await getEffectivePreferences();
-
-  // If not logged in, just behave like trending (still filtered by preferences)
-  if (!userId) {
-    return fetchTrendingVideosBatch({ limit, excludeIds });
-  }
-
-  // 1) load rec tags
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("recs")
-    .eq("id", userId)
-    .maybeSingle();
-
-  if (profileError) {
-    console.error("fetchForYouVideosBatch profile error", profileError);
-    return fetchTrendingVideosBatch({ limit, excludeIds });
-  }
-
-  const recs: string[] = (profile?.recs ?? []).filter(Boolean);
-
-  // If they haven't liked anything yet → pure trending (still uses preferences)
-  if (!recs.length) {
-    return fetchTrendingVideosBatch({ limit, excludeIds });
-  }
-
-  // 2) get followees
-  const { data: followRows, error: followError } = await supabase
-    .from("follows")
-    .select("followee_id")
-    .eq("follower_id", userId);
-
-  if (followError) {
-    console.error("fetchForYouVideosBatch follows error", followError);
-  }
-
-  const followeeIds = (followRows ?? []).map((f) => f.followee_id);
-  const recommendedRows: any[] = [];
-  const excludeSet = new Set(excludeIds || []);
-
-  // 3) by tags overlap
-  {
-    let tagQuery = supabase
-      .from("media")
-      .select(
-        `
-        id,
-        owner_id,
-        media_type,
-        storage_path,
-        view_count,
-        like_count,
-        created_at,
-        description,
-        tags,
-        audience,
-        owner:profiles!media_owner_id_fkey(
-          id,
-          username,
-          avatar_url,
-          verified
-        )
-      `
-      )
-      .eq("media_type", "video")
-      .overlaps("tags", recs)
-      .order("view_count", { ascending: false })
-      .order("created_at", { ascending: false })
-      .limit(limit * 2);
-
-    // apply audience filter
-    if (preferences.length === 1) {
-      tagQuery = tagQuery.eq("audience", preferences[0]);
-    } else {
-      tagQuery = tagQuery.in("audience", preferences);
-    }
-
-    const { data: tagRows, error: tagError } = await tagQuery;
-
-    if (tagError) {
-      console.error("fetchForYouVideosBatch tags media error", tagError);
-    } else if (tagRows) {
-      recommendedRows.push(...tagRows);
-    }
-  }
-
-  // 4) by followees (creators they follow)
-  if (followeeIds.length) {
-    let followMediaQuery = supabase
-      .from("media")
-      .select(
-        `
-          id,
-          owner_id,
-          media_type,
-          storage_path,
-          view_count,
-          like_count,
-          created_at,
-          description,
-          tags,
-          audience,
-          owner:profiles!media_owner_id_fkey(
-            id,
-            username,
-            avatar_url,
-            verified
-          )
-        `
-      )
-      .eq("media_type", "video")
-      .in("owner_id", followeeIds)
-      .order("created_at", { ascending: false })
-      .limit(limit * 2);
-
-    // apply audience filter here as well
-    if (preferences.length === 1) {
-      followMediaQuery = followMediaQuery.eq("audience", preferences[0]);
-    } else {
-      followMediaQuery = followMediaQuery.in("audience", preferences);
-    }
-
-    const { data: followMediaRows, error: followMediaError } = await followMediaQuery;
-
-    if (followMediaError) {
-      console.error(
-        "fetchForYouVideosBatch follow media error",
-        followMediaError
-      );
-    } else if (followMediaRows) {
-      recommendedRows.push(...followMediaRows);
-    }
-  }
-
-  // 5) merge, de-dup by id, drop already-excluded, sort
-  const byId = new Map<number, any>();
-  for (const row of recommendedRows) {
-    if (!row || excludeSet.has(row.id)) continue;
-    if (!byId.has(row.id)) {
-      byId.set(row.id, row);
-    }
-  }
-
-  const merged = Array.from(byId.values());
-
-  if (!merged.length) {
-    // nothing from tags/follows → fallback to trending (still uses preferences)
-    return fetchTrendingVideosBatch({ limit, excludeIds });
-  }
-
-  merged.sort((a, b) => {
-    const av = a.view_count ?? 0;
-    const bv = b.view_count ?? 0;
-    if (bv !== av) return bv - av;
-    const at = a.created_at ? new Date(a.created_at).getTime() : 0;
-    const bt = b.created_at ? new Date(b.created_at).getTime() : 0;
-    return bt - at;
+  if (!userId) return fetchTrendingVideosBatch({ limit, excludeIds });
+  const [profile, follows] = await Promise.all([
+    supabase.from("profiles").select("recs").eq("id", userId).maybeSingle(),
+    supabase.from("follows").select("followee_id").eq("follower_id", userId),
+  ]);
+  return fetchTrendingVideosBatch({
+    limit, excludeIds,
+    affinity: {
+      tags: (profile.data?.recs ?? []).filter(Boolean).slice(0, 30),
+      creators: (follows.data ?? []).map(row => row.followee_id as string).slice(0, 100),
+    },
   });
-
-  const sliced = merged.slice(0, limit);
-
-  return sliced
-    .map(mapRowToVideo)
-    .filter((v) => v && v.src) as Video[];
 }
-
-
-
 
 // lib/actions/mediaFeed.ts
 export async function registerAdView(adId: string): Promise<void> {
