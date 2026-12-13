@@ -129,12 +129,6 @@ export default async function DownloadVideoPage({ params }: PageProps) {
                 </h1>
               </header>
 
-              <div className="mt-6 overflow-hidden rounded-xl border border-white/10 bg-black">
-                <video src={video.sourceUrl} controls controlsList="nodownload" playsInline preload="metadata"
-                  className="mx-auto block aspect-video max-h-[490px] w-full bg-black object-contain"
-                  aria-label={video.title}/>
-              </div>
-
               <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3 text-xs text-white/45">
                 <span className="inline-flex items-center gap-1.5"><Film size={14}/> Video</span>
                 {formatDuration(video.durationSeconds) &&
@@ -147,7 +141,7 @@ export default async function DownloadVideoPage({ params }: PageProps) {
               <section className="mt-7 border-t border-white/10 pt-7">
                 <h2 className="text-[17px] font-semibold tracking-tight">Download this video</h2>
                 <p className="mt-2 max-w-[530px] text-[13px] leading-6 text-white/50">
-                  Save a branded copy of this video. Your browser adds the creator’s Goongram watermark before saving the file. Keep this page open while it prepares your download.
+                  Click the button below to download this video. Keep this page open until your download is ready.
                 </p>
                 <div className="mt-5">
                   <DownloadVideoButton
