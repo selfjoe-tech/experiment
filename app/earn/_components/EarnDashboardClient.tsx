@@ -128,7 +128,7 @@ export default function EarnDashboardClient({ initial }: { initial: EarnDashboar
           <p className="mt-2 max-w-2xl text-[13px] leading-6 text-white/55">
             Only visits to your video's full <span className="font-mono text-white">goongram.com/watch/ID</span> page
             can earn. Send viewers this link, not your profile or the Reels preview.
-            An eligible video must be at least 30 seconds long, and the Watch-page ads must finish loading.
+            An eligible video must be at least 30 seconds long. Qualifying Watch-page loads count independently of ads.
           </p>
         </div>
         <a href="/monetization" className="shrink-0 text-xs font-semibold text-white/70 underline underline-offset-4 hover:text-white">
@@ -275,7 +275,7 @@ export default function EarnDashboardClient({ initial }: { initial: EarnDashboar
     </section>
 
     <p className="border-t border-white/10 py-6 text-xs leading-5 text-white/45">
-      Video visits earn only after qualifying ad-load checks and anti-abuse validation.
+      Video visits earn after the full Watch page loads and passes anti-abuse validation.
       Figures are estimates until reconciled with advertising reports.
       <a href="/monetization" className="ml-1 text-white/80 underline underline-offset-2">Read the monetization rules.</a>
     </p>
