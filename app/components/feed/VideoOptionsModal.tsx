@@ -27,6 +27,7 @@ type Props = {
   allowEmbed?: boolean;
   /** Disable download actions on discovery/feed cards; watch pages remain enabled. */
   allowDownload?: boolean;
+  initialMode?: "options" | "share" | "report-step1";
 };
 
 type Mode = "options" | "share" | "report-step1" | "report-step2" | "report-done";
@@ -76,11 +77,12 @@ export default function VideoOptionsModal({
   sharePath,
   allowEmbed = true,
   allowDownload = true,
+  initialMode = "options",
 }: Props) {
   const [origin, setOrigin] = useState("");
   const [copied, setCopied] = useState<"embed" | "share" | null>(null);
 
-  const [mode, setMode] = useState<Mode>("options");
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [selectedReason, setSelectedReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -100,7 +102,7 @@ export default function VideoOptionsModal({
   // Reset internal state whenever the modal opens/closes
   useEffect(() => {
     if (!open) {
-      setMode("options");
+      setMode(initialMode);
       setSelectedReason(null);
       setNote("");
       setCopied(null);
@@ -112,7 +114,7 @@ export default function VideoOptionsModal({
 
       setShowEmbedCode(false);
     }
-  }, [open]);
+  }, [open, initialMode]);
 
   // Reset share panel when entering share mode
   useEffect(() => {
@@ -403,7 +405,7 @@ export default function VideoOptionsModal({
               {/* Back */}
               <button
                 type="button"
-                onClick={() => setMode("options")}
+                onClick={() => initialMode === "options" ? setMode("options") : onClose()}
                 className="w-full h-10 rounded-full border border-white/20 text-xs font-semibold text-white/80 hover:bg-white/5 transition"
               >
                 Back
@@ -451,7 +453,7 @@ export default function VideoOptionsModal({
               <div className="flex gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setMode("options")}
+                  onClick={() => initialMode === "options" ? setMode("options") : onClose()}
                   className="flex-1 h-10 rounded-full border border-white/20 text-xs font-semibold text-white/80 hover:bg-white/5 transition"
                 >
                   Back

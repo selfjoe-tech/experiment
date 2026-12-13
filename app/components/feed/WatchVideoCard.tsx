@@ -18,6 +18,9 @@ import {
   VolumeX,
   Loader2,
   EllipsisIcon,
+  Download,
+  Share2,
+  MessageSquareWarning,
   MessageCircle,
   SendHorizonal,
   ArrowUpRightFromSquare,
@@ -108,6 +111,7 @@ type WatchVideoCardProps = {
   onClose?: () => void;
 
   className?: string;
+  actionsBelow?: boolean;
 };
 
 /* ============================================================
@@ -127,6 +131,7 @@ export default function WatchVideoCard({
   open,
   onClose,
   className = "",
+  actionsBelow = false,
 }: WatchVideoCardProps) {
   const isSponsored = variant === "sponsored";
 
@@ -211,6 +216,14 @@ export default function WatchVideoCard({
   const [expandedDesc, setExpandedDesc] = useState(false);
 
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [directMode, setDirectMode] = useState<"share" | "report-step1">("share");
+  const showBelow = actionsBelow && !isSponsored;
+  const [showViewsTooltip, setShowViewsTooltip] = useState(false);
+  useEffect(() => {
+    if (!showViewsTooltip) return;
+    const timer = window.setTimeout(() => setShowViewsTooltip(false), 2200);
+    return () => window.clearTimeout(timer);
+  }, [showViewsTooltip]);
 
   const [currentId, setCurrentId] = useState("");
   const [bookmarked, setBookmarked] = useState(false);
@@ -1070,12 +1083,13 @@ export default function WatchVideoCard({
      ========================================================== */
 
   return (
+    <>
     <div
       ref={cardRef}
       className={`
         relative
         w-full
-        h-full
+        ${showBelow && !maximize ? "" : "h-full"}
         min-h-0
         flex
         items-center
@@ -1085,7 +1099,7 @@ export default function WatchVideoCard({
         ring-1 ring-white/10
         overflow-hidden
         ${maximize ? "fixed inset-0 z-[9999]" : ""}
-        ${className}
+        ${showBelow && maximize ? "max-w-none max-h-none h-full rounded-none" : className}
       `}
     >
       {/* ======================================================
@@ -1208,13 +1222,9 @@ export default function WatchVideoCard({
       >
         {/* Views */}
 
-        <StatBubble
-          label={formatAbbrev(
-            video.views || 0
-          )}
-        >
+        {!showBelow && <StatBubble label={formatAbbrev(video.views || 0)}>
           <Eye className="h-7 w-7" />
-        </StatBubble>
+        </StatBubble>}
 
         {/* Fullscreen */}
 
@@ -1268,7 +1278,7 @@ export default function WatchVideoCard({
 
         {/* Like */}
 
-        {!isSponsored && (
+        {!isSponsored && !showBelow && (
           <div className="relative flex flex-col items-center gap-1">
             <IconCircleButton
               onClick={handleToggleLike}
@@ -1318,7 +1328,7 @@ export default function WatchVideoCard({
 
         {/* Comments */}
 
-        {!isSponsored && (
+        {!isSponsored && !showBelow && (
           <div className="flex flex-col items-center gap-1">
             <IconCircleButton
               onClick={() =>
@@ -1338,7 +1348,7 @@ export default function WatchVideoCard({
         )}
 
         {/* Save to History, independently of liking. */}
-        {!isSponsored && (
+        {!isSponsored && !showBelow && (
           <IconCircleButton
             label={bookmarked ? "Remove bookmark" : "Bookmark video"}
             onClick={() => void handleToggleBookmark()}
@@ -1350,7 +1360,7 @@ export default function WatchVideoCard({
 
         {/* More options */}
 
-        {!isSponsored && (
+        {!isSponsored && !showBelow && (
           <IconCircleButton
             label="More options"
             onClick={() =>
@@ -1652,6 +1662,8 @@ export default function WatchVideoCard({
       {!isSponsored && (
         <div className="z-[200]">
           <VideoOptionsModal
+            key={showBelow ? directMode : "options"}
+            initialMode={showBelow ? directMode : "options"}
             open={optionsOpen}
             onClose={() =>
               setOptionsOpen(false)
@@ -1692,6 +1704,42 @@ export default function WatchVideoCard({
         onCancelReply={cancelReply}
       />
     </div>
+    {showBelow && (
+      <div className="relative mx-auto mt-3 w-full max-w-[460px] lg:max-w-[700px]">
+        <div role="group" aria-label="Video actions" className="grid grid-cols-7 items-center gap-0.5 rounded-xl border border-white/10 bg-white/[.035] p-1.5">
+          <IconCircleButton label={liked ? "Unlike video" : "Like video"} pressed={liked} onClick={handleToggleLike} disabled={likeLoading} className="mx-auto !h-12 flex-col gap-0.5">
+            <Heart className={`h-6 w-6 ${liked ? "fill-red-500 text-red-500" : ""}`}/>
+            <span className="text-[10px] leading-none tabular-nums">{formatAbbrev(likes || 0)}</span>
+          </IconCircleButton>
+          <div className="relative mx-auto">
+            <IconCircleButton label="Number of views" onClick={() => setShowViewsTooltip(value => !value)} className="!h-12 flex-col gap-0.5">
+              <Eye className="h-6 w-6"/>
+              <span className="text-[10px] leading-none tabular-nums">{formatAbbrev(video.views || 0)}</span>
+            </IconCircleButton>
+            {showViewsTooltip && <span role="tooltip" className="absolute bottom-full left-1/2 z-40 mb-2 -translate-x-1/2 whitespace-nowrap rounded-md border border-white/15 bg-[#222] px-3 py-2 text-xs shadow-lg">Number of views</span>}
+          </div>
+          <IconCircleButton label="Comments" onClick={() => setCommentsOpen(true)} className="mx-auto">
+            <MessageCircle className="h-6 w-6"/>
+          </IconCircleButton>
+          <IconCircleButton label={bookmarked ? "Remove bookmark" : "Save video"} pressed={bookmarked} onClick={() => void handleToggleBookmark()} disabled={bookmarkLoading} className="mx-auto">
+            <Bookmark className={`h-6 w-6 ${bookmarked ? "fill-white" : ""}`}/>
+          </IconCircleButton>
+          {Number.isSafeInteger(mediaIdNum) && mediaIdNum > 0 ? (
+            <a href={`/download/${mediaIdNum}`} aria-label="Download video" title="Download video" className="mx-auto flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-black/80 focus-visible:outline-2 focus-visible:outline-pink-500">
+              <Download className="h-6 w-6"/>
+            </a>
+          ) : <IconCircleButton label="Download video" disabled onClick={() => {}} className="mx-auto"><Download className="h-6 w-6"/></IconCircleButton>}
+          <IconCircleButton label="Share video" onClick={() => { setDirectMode("share"); setOptionsOpen(true); }} className="mx-auto">
+            <Share2 className="h-6 w-6"/>
+          </IconCircleButton>
+          <IconCircleButton label="Report video" onClick={() => { setDirectMode("report-step1"); setOptionsOpen(true); }} className="mx-auto">
+            <MessageSquareWarning className="h-6 w-6"/>
+          </IconCircleButton>
+        </div>
+        {showLikeAuthTooltip && <p role="status" className="mt-2 text-center text-xs text-white/70">Log in to like videos</p>}
+      </div>
+    )}
+    </>
   );
 }
 
@@ -1705,6 +1753,7 @@ type IconCircleButtonProps = {
   label?: string;
   className?: string;
   disabled?: boolean;
+  pressed?: boolean;
 };
 
 function IconCircleButton({
@@ -1713,17 +1762,21 @@ function IconCircleButton({
   label,
   className = "",
   disabled = false,
+  pressed,
 }: IconCircleButtonProps) {
   return (
     <button
       type="button"
       aria-label={label}
+      title={label}
+      aria-pressed={pressed}
       onClick={disabled ? undefined : onClick}
       disabled={disabled}
       className={`
         flex
         h-10
         w-10
+        max-w-full
         cursor-pointer
         items-center
         justify-center
