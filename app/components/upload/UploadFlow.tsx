@@ -3,6 +3,7 @@
 
 import * as React from "react";
 import { Button } from "@/components/ui/button";
+import WhileYouWait from "./WhileYouWait";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -514,6 +515,7 @@ export default function UploadFlow(props: Props) {
         {busy ? <Loader className="animate-spin" /> : "Submit"}
       </Button>
     </div>
+    {busy && <WhileYouWait />}
   </div>
 )}
 
