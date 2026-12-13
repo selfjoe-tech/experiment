@@ -218,6 +218,12 @@ export default function WatchVideoCard({
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [directMode, setDirectMode] = useState<"share" | "report-step1">("share");
   const showBelow = actionsBelow && !isSponsored;
+  const [showViewsTooltip, setShowViewsTooltip] = useState(false);
+  useEffect(() => {
+    if (!showViewsTooltip) return;
+    const timer = window.setTimeout(() => setShowViewsTooltip(false), 2200);
+    return () => window.clearTimeout(timer);
+  }, [showViewsTooltip]);
 
   const [currentId, setCurrentId] = useState("");
   const [bookmarked, setBookmarked] = useState(false);
@@ -1216,13 +1222,9 @@ export default function WatchVideoCard({
       >
         {/* Views */}
 
-        <StatBubble
-          label={formatAbbrev(
-            video.views || 0
-          )}
-        >
+        {!showBelow && <StatBubble label={formatAbbrev(video.views || 0)}>
           <Eye className="h-7 w-7" />
-        </StatBubble>
+        </StatBubble>}
 
         {/* Fullscreen */}
 
@@ -1704,10 +1706,18 @@ export default function WatchVideoCard({
     </div>
     {showBelow && (
       <div className="relative mx-auto mt-3 w-full max-w-[460px] lg:max-w-[700px]">
-        <div role="group" aria-label="Video actions" className="grid grid-cols-6 items-center gap-1 rounded-xl border border-white/10 bg-white/[.035] p-1.5">
-          <IconCircleButton label={liked ? "Unlike video" : "Like video"} pressed={liked} onClick={handleToggleLike} disabled={likeLoading} className="mx-auto">
+        <div role="group" aria-label="Video actions" className="grid grid-cols-7 items-center gap-0.5 rounded-xl border border-white/10 bg-white/[.035] p-1.5">
+          <IconCircleButton label={liked ? "Unlike video" : "Like video"} pressed={liked} onClick={handleToggleLike} disabled={likeLoading} className="mx-auto !h-12 flex-col gap-0.5">
             <Heart className={`h-6 w-6 ${liked ? "fill-red-500 text-red-500" : ""}`}/>
+            <span className="text-[10px] leading-none tabular-nums">{formatAbbrev(likes || 0)}</span>
           </IconCircleButton>
+          <div className="relative mx-auto">
+            <IconCircleButton label="Number of views" onClick={() => setShowViewsTooltip(value => !value)} className="!h-12 flex-col gap-0.5">
+              <Eye className="h-6 w-6"/>
+              <span className="text-[10px] leading-none tabular-nums">{formatAbbrev(video.views || 0)}</span>
+            </IconCircleButton>
+            {showViewsTooltip && <span role="tooltip" className="absolute bottom-full left-1/2 z-40 mb-2 -translate-x-1/2 whitespace-nowrap rounded-md border border-white/15 bg-[#222] px-3 py-2 text-xs shadow-lg">Number of views</span>}
+          </div>
           <IconCircleButton label="Comments" onClick={() => setCommentsOpen(true)} className="mx-auto">
             <MessageCircle className="h-6 w-6"/>
           </IconCircleButton>
@@ -1766,6 +1776,7 @@ function IconCircleButton({
         flex
         h-10
         w-10
+        max-w-full
         cursor-pointer
         items-center
         justify-center
