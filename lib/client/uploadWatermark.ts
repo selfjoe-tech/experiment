@@ -1,6 +1,7 @@
 "use client";
 
 import type { FFmpeg } from "@ffmpeg/ffmpeg-upload";
+import { trySmartWatermark } from "./smartWatermark";
 
 const ASSETS = "/upload-ffmpeg";
 const LIMIT = 100 * 1024 * 1024;
@@ -108,11 +109,17 @@ export async function watermarkUploadVideo(
   const report = opts.onProgress;
   let phase = 0;
   let last = 0;
+  let smartActive = false;
+  let fallbackStart = 0;
+  const reportMonotonic = (ratio: number) => {
+    if (Number.isFinite(ratio) && ratio > last) { last = ratio; report?.(ratio); }
+  };
   ff.on("progress", ({ time }) => {
+    if (smartActive) return;
     const fraction = Math.max(0, Math.min(0.99, time / 1000000 / info.duration));
     // Progress is based on encoded media time, not a timer.
-    const ratio = phase ? 0.72 + fraction * 0.27 : fraction * 0.72;
-    if (Number.isFinite(ratio) && ratio > last) { last = ratio; report?.(ratio); }
+    const ratio = phase ? 0.72 + fraction * 0.27 : fallbackStart + fraction * (0.72 - fallbackStart);
+    reportMonotonic(ratio);
   });
   try {
     opts.onStage?.("Loading video encoder…");
@@ -131,7 +138,23 @@ export async function watermarkUploadVideo(
         audio = typeof probe === "string" ? probe.trim() : "";
       }
     } catch { /* Unknown audio codec: encode compatible AAC instead. */ }
-    const enable = watermarkIntervals(info.duration).map(([a,b]) => "between(t," + a.toFixed(6) + "," + b.toFixed(6) + ")").join("+");
+    const windows = watermarkIntervals(info.duration);
+    smartActive = true;
+    const smart = await trySmartWatermark(ff, input, info.duration, info.width, info.height, windows, audio, LIMIT, opts.onStage,
+      ratio => reportMonotonic(ratio * 0.65));
+    smartActive = false;
+    if (smart) {
+      const result = new File([new Uint8Array(smart)], file.name.replace(/\.[^.]+$/, "") + "-wm.mp4", { type: "video/mp4" });
+      try {
+        const verified = await metadata(result);
+        if (Math.abs(verified.duration - info.duration) < 0.1 && verified.width === info.width && verified.height === info.height) {
+          reportMonotonic(1);
+          return { file: result, duration: verified.duration };
+        }
+      } catch { /* Browser rejected spliced MP4: use ordinary H.264 encode. */ }
+    }
+    fallbackStart = Math.min(last, 0.65);
+    const enable = windows.map(([a,b]) => "between(t," + a.toFixed(6) + "," + b.toFixed(6) + ")").join("+");
     const filter = "[0:v:0]pad=ceil(iw/2)*2:ceil(ih/2)*2[base];[base][1:v]overlay=(W-w)/2:(H-h)/2:enable='" + enable + "'[v]";
     const common = ["-i", input, "-i", "watermark.png", "-filter_complex", filter, "-map", "[v]", "-map", "0:a:0?", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-movflags", "+faststart"];
     const encode = async (extra: string[], copyAudio: boolean) => {
@@ -141,13 +164,13 @@ export async function watermarkUploadVideo(
       if (typeof bytes === "string" || bytes.byteLength === 0) throw new Error("Encoder returned no video.");
       return bytes;
     };
-    opts.onStage?.("Adding watermark…");
+    opts.onStage?.("Adding watermark (compatible encoding)…");
     let bytes = await encode(["-crf", "24"], audio === "aac");
     if (bytes.byteLength > LIMIT) {
       // Reserve room for AAC and MP4 overhead. One bounded-size retry.
       phase = 1;
       opts.onStage?.("Compressing to fit 100 MB…");
-      report?.(0.72);
+      reportMonotonic(0.72);
       bytes = new Uint8Array(0);
       await ff.deleteFile("output.mp4");
       const bitsPerSecond = Math.floor(LIMIT * 8 * 0.92 / info.duration) - 96000;
@@ -156,7 +179,7 @@ export async function watermarkUploadVideo(
     }
     if (bytes.byteLength > LIMIT) throw new Error("The processed video still exceeds 100 MB. Please compress your original video and retry.");
     const output = new File([new Uint8Array(bytes)], file.name.replace(/\.[^.]+$/, "") + "-wm.mp4", { type: "video/mp4" });
-    report?.(1);
+    reportMonotonic(1);
     return { file: output, duration: info.duration };
   } finally {
     ff.terminate();
