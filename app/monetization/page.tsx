@@ -8,7 +8,7 @@ import { CREATOR_RATE_PER_1000 } from "@/lib/creator-monetization-rates";
 
 export const metadata: Metadata = {
   title: "Creator monetization",
-  description: "How Goongram creators earn from eligible video watch links, including rates, ad-loaded views and manual PayPal payouts.",
+  description: "How Goongram creators earn from eligible video watch links, including rates, eligible page loads and manual PayPal payouts.",
   alternates: { canonical: "https://goongram.com/monetization" },
   openGraph: {
     title: "Creator monetization | Goongram",
@@ -140,7 +140,7 @@ export default async function MonetizationInfoPage() {
             <ul className="mt-4 space-y-3 text-sm leading-6 text-white/65">
               <li>A video that lasts at least 30 seconds</li>
               <li>A visit to that video's individual <span className="font-mono text-white">/watch/ID</span> page</li>
-              <li>A completed ad-load signal that passes our traffic checks</li>
+              <li>A successfully loaded Watch page that passes our traffic checks</li>
             </ul>
           </div>
           <div>
@@ -148,7 +148,7 @@ export default async function MonetizationInfoPage() {
             <ul className="mt-4 space-y-3 text-sm leading-6 text-white/65">
               <li>Profile visits, image views or short videos</li>
               <li>Reels and Explore previews without opening the full Watch page</li>
-              <li>Blocked, incomplete, duplicate or suspicious activity</li>
+              <li>Incomplete, duplicate, self-generated or suspicious visits</li>
             </ul>
           </div>
         </section>
@@ -192,7 +192,7 @@ export default async function MonetizationInfoPage() {
             </details>
             <details className="group py-5">
               <summary className="cursor-pointer list-none text-sm font-semibold">Does a page load always earn?</summary>
-              <p className="mt-3 max-w-2xl text-sm leading-6 text-white/55">No. Ads may not fill, may be blocked or may fail to finish loading. Duplicate and suspicious visits are excluded. Earnings are provisional until reconciled with ad-network reporting.</p>
+              <p className="mt-3 max-w-2xl text-sm leading-6 text-white/55">No. Duplicate, self-generated and suspicious visits are excluded. Eligible Watch-page visits can earn even if ads do not load. Creator earnings are based on qualifying page loads, not confirmed ad impressions.</p>
             </details>
             <details className="group py-5">
               <summary className="cursor-pointer list-none text-sm font-semibold">Can I earn before saving my PayPal email?</summary>
