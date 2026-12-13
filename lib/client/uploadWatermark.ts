@@ -148,10 +148,11 @@ export async function watermarkUploadVideo(
       phase = 1;
       opts.onStage?.("Compressing to fit 100 MB…");
       report?.(0.72);
+      bytes = new Uint8Array(0);
       await ff.deleteFile("output.mp4");
       const bitsPerSecond = Math.floor(LIMIT * 8 * 0.92 / info.duration) - 96000;
       const kbps = Math.max(16, Math.floor(bitsPerSecond / 1000));
-      bytes = await encode(["-b:v", kbps + "k", "-maxrate", kbps + "k", "-bufsize", (kbps * 2) + "k"], false);
+      bytes = await encode(["-preset", "veryfast", "-b:v", kbps + "k", "-maxrate", kbps + "k", "-bufsize", (kbps * 2) + "k"], false);
     }
     if (bytes.byteLength > LIMIT) throw new Error("The processed video still exceeds 100 MB. Please compress your original video and retry.");
     const output = new File([new Uint8Array(bytes)], file.name.replace(/\.[^.]+$/, "") + "-wm.mp4", { type: "video/mp4" });
