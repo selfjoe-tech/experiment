@@ -90,6 +90,7 @@ function StaticAd({
   return (
     <section
       aria-label={zone.title}
+      data-publisher-zone={zone.id}
       className={`shrink-0 snap-start overflow-hidden text-white ${compactOnMobile ? "w-[min(308px,calc(100vw-54px))] lg:w-[328px] lg:rounded-lg lg:border lg:border-white/10 lg:bg-[#111216] lg:p-2" : "w-[328px] rounded-lg border border-white/10 bg-[#111216] p-2"}`}
     >
       <div className={`mb-2 text-[10px] font-medium uppercase tracking-wider text-white/55 ${compactOnMobile ? "hidden lg:block" : ""}`}>
