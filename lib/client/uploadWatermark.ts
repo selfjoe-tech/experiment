@@ -5,7 +5,8 @@ import { trySmartWatermark, watermarkIntervals } from "./smartWatermark";
 export { watermarkIntervals } from "./smartWatermark";
 
 const ASSETS = "/upload-ffmpeg";
-const LIMIT = 100 * 1024 * 1024;
+export const MAX_WATERMARK_DOWNLOAD_BYTES = 200 * 1024 * 1024;
+const LIMIT = MAX_WATERMARK_DOWNLOAD_BYTES;
 type Wrapper = { FFmpeg: new () => FFmpeg };
 let wrapperPromise: Promise<Wrapper> | undefined;
 
@@ -84,14 +85,18 @@ async function metadata(file: File): Promise<Metadata> {
   }
 }
 
-export async function watermarkUploadVideo(
+export async function watermarkDownloadVideo(
   file: File, username: string,
-  opts: { onProgress?: (ratio: number) => void; onStage?: (stage: string) => void } = {}
+  opts: { onProgress?: (ratio: number) => void; onStage?: (stage: string) => void; signal?: AbortSignal } = {}
 ): Promise<{ file: File; duration: number }> {
-  if (file.size > LIMIT) throw new Error("Videos must be 100 MB or smaller.");
+  opts.signal?.throwIfAborted();
+  if (file.size > LIMIT) throw new Error("This video exceeds the 200 MB browser processing limit.");
   const info = await metadata(file);
   const { FFmpeg } = await loadWrapper();
+  opts.signal?.throwIfAborted();
   const ff = new FFmpeg();
+  const cancel = () => ff.terminate();
+  opts.signal?.addEventListener("abort", cancel, { once: true });
   const report = opts.onProgress;
   let phase = 0;
   let last = 0;
@@ -129,6 +134,7 @@ export async function watermarkUploadVideo(
     const smart = await trySmartWatermark(ff, input, info.duration, info.width, info.height, windows, audio, LIMIT, opts.onStage,
       ratio => reportMonotonic(ratio * 0.65));
     smartActive = false;
+    opts.signal?.throwIfAborted();
     if (smart) {
       const result = new File([new Uint8Array(smart)], file.name.replace(/\.[^.]+$/, "") + "-wm.mp4", { type: "video/mp4" });
       try {
@@ -152,10 +158,11 @@ export async function watermarkUploadVideo(
     };
     opts.onStage?.("Adding watermark (compatible encoding)…");
     let bytes = await encode(["-crf", "24"], audio === "aac");
+    opts.signal?.throwIfAborted();
     if (bytes.byteLength > LIMIT) {
       // Reserve room for AAC and MP4 overhead. One bounded-size retry.
       phase = 1;
-      opts.onStage?.("Compressing to fit 100 MB…");
+      opts.onStage?.("Compressing to fit 200 MB…");
       reportMonotonic(0.72);
       bytes = new Uint8Array(0);
       await ff.deleteFile("output.mp4");
@@ -163,11 +170,12 @@ export async function watermarkUploadVideo(
       const kbps = Math.max(16, Math.floor(bitsPerSecond / 1000));
       bytes = await encode(["-preset", "veryfast", "-b:v", kbps + "k", "-maxrate", kbps + "k", "-bufsize", (kbps * 2) + "k"], false);
     }
-    if (bytes.byteLength > LIMIT) throw new Error("The processed video still exceeds 100 MB. Please compress your original video and retry.");
+    if (bytes.byteLength > LIMIT) throw new Error("The processed video still exceeds 200 MB. This device cannot prepare a copy within the browser download limit.");
     const output = new File([new Uint8Array(bytes)], file.name.replace(/\.[^.]+$/, "") + "-wm.mp4", { type: "video/mp4" });
     reportMonotonic(1);
     return { file: output, duration: info.duration };
   } finally {
+    opts.signal?.removeEventListener("abort", cancel);
     ff.terminate();
   }
 }

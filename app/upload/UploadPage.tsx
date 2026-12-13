@@ -25,9 +25,6 @@ import {
 } from "@/lib/client/mediaUploads";
 
 
-// import {
-//   watermarkVideoFile,
-// } from "@/lib/client/watermarkVideo";
 
 
 const ACCENT = "pink";
@@ -77,8 +74,7 @@ export default function UploadPage() {
     kind: "video" | "images",
     work: (controls: {
       onUploadProgress: (percent: number) => void;
-      onStageChange: (stage: "preparing" | "uploading" | "saving" | "watermarking") => void;
-      onWatermarkStatus: (label: string) => void;
+      onStageChange: (stage: "preparing" | "uploading" | "saving") => void;
     }) => Promise<void>,
   ) => {
     if (activeUploadRef.current) {
@@ -98,11 +94,9 @@ export default function UploadPage() {
           const safe = Math.max(0, Math.min(99, Math.round(percent)));
           setProgress((current) => Math.max(current, safe));
         },
-        onWatermarkStatus: label => setProgressLabel(label),
         onStageChange: (stage) => {
           setProgressLabel(
             stage === "preparing" ? "Preparing upload…" :
-            stage === "watermarking" ? "Adding watermark…" :
             stage === "uploading" ? `Uploading ${subject}…` : `Saving ${subject}…`,
           );
         },
