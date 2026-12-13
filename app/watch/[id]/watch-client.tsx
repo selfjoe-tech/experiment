@@ -190,11 +190,11 @@ export default function WatchClient({ mediaId, startAtSeconds = 0 }: { mediaId: 
             </div>
             {loading ? <div className="mx-auto aspect-[9/16] w-full max-w-[460px] animate-pulse rounded-[22px] bg-white/[.055] lg:aspect-auto lg:h-[min(74dvh,720px)] lg:max-w-[700px]" aria-label="Loading video" /> :
               error || !video ? <div className="mx-auto flex aspect-[9/16] w-full max-w-[460px] items-center justify-center rounded-[22px] border border-white/10 bg-black px-6 text-center text-sm text-white/50 lg:aspect-auto lg:h-[min(74dvh,720px)] lg:max-w-[700px]">{error || "Video not found."}</div> :
-              <div className="relative mx-auto aspect-[9/16] w-full max-w-[460px] overflow-hidden rounded-[22px] border border-white/10 bg-black shadow-[0_20px_90px_rgba(0,0,0,.55)] lg:aspect-auto lg:h-[min(74dvh,720px)] lg:max-w-[700px]">
-                <WatchVideoCard key={video.mediaId} video={video}
+              <WatchVideoCard key={video.mediaId} video={video}
+                  actionsBelow
+                  className="mx-auto aspect-[9/16] max-w-[460px] border border-white/10 shadow-[0_20px_90px_rgba(0,0,0,.55)] lg:aspect-auto lg:h-[min(74dvh,720px)] lg:max-w-[700px]"
                   startAtSeconds={startAtSeconds}
-                  isMuted={muted} toggleMute={() => setMuted(value => !value)}/>
-              </div>}
+                  isMuted={muted} toggleMute={() => setMuted(value => !value)}/>}
           </section>
           {/* Same established sponsor zones; unrelated to player playback. */}
           <div className="relative isolate z-0 min-w-0 border-t border-white/10 pt-6 lg:border-t-0 lg:pt-[178px]">
