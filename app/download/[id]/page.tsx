@@ -20,7 +20,6 @@ type DownloadVideo = {
   username: string;
   avatarUrl: string | null;
   sourceUrl: string;
-  directDownloadUrl: string | null;
   filename: string;
   durationSeconds: number | null;
 };
@@ -45,19 +44,15 @@ async function getVideo(id: number): Promise<DownloadVideo | null> {
     .eq("id", id).eq("media_type", "video").maybeSingle();
   if (error || !data?.storage_path) return null;
 
-  const owner = data.owner as unknown as { username?: string | null; avatar_url?: string | null } | null;
+  const owner = (Array.isArray(data.owner) ? data.owner[0] : data.owner) as { username?: string | null; avatar_url?: string | null } | null;
   const username = owner?.username || "creator";
   const title = (data.title || "").trim() ||
     (data.description || "").trim().slice(0, 110) ||
     `Video by @${username}`;
   const filename = safeFilename(title, id, data.storage_path);
-  const directUrl = /^https:\/\//i.test(data.storage_path)
-    ? null
-    : client.storage.from("media").getPublicUrl(data.storage_path, { download: filename }).data.publicUrl;
-
-  const sourceUrl = directUrl
-    ? client.storage.from("media").getPublicUrl(data.storage_path).data.publicUrl
-    : data.storage_path;
+  const sourceUrl = /^https:\/\//i.test(data.storage_path)
+    ? data.storage_path
+    : client.storage.from("media").getPublicUrl(data.storage_path).data.publicUrl;
 
   // Media rows may hold a full R2 URL. Only expose HTTPS media sources.
   if (!sourceUrl || !/^https:\/\//i.test(sourceUrl)) return null;
@@ -69,7 +64,6 @@ async function getVideo(id: number): Promise<DownloadVideo | null> {
     username,
     avatarUrl: owner?.avatar_url || null,
     sourceUrl,
-    directDownloadUrl: directUrl,
     filename,
     durationSeconds: data.duration_seconds == null ? null : Number(data.duration_seconds),
   };
@@ -136,7 +130,7 @@ export default async function DownloadVideoPage({ params }: PageProps) {
               </header>
 
               <div className="mt-6 overflow-hidden rounded-xl border border-white/10 bg-black">
-                <video src={video.sourceUrl} controls playsInline preload="metadata"
+                <video src={video.sourceUrl} controls controlsList="nodownload" playsInline preload="metadata"
                   className="mx-auto block aspect-video max-h-[490px] w-full bg-black object-contain"
                   aria-label={video.title}/>
               </div>
@@ -153,12 +147,12 @@ export default async function DownloadVideoPage({ params }: PageProps) {
               <section className="mt-7 border-t border-white/10 pt-7">
                 <h2 className="text-[17px] font-semibold tracking-tight">Download this video</h2>
                 <p className="mt-2 max-w-[530px] text-[13px] leading-6 text-white/50">
-                  Save the original uploaded video to your device. Your download begins when you select the button below.
+                  Save a branded copy of this video. Your browser adds the creator’s Goongram watermark before saving the file. Keep this page open while it prepares your download.
                 </p>
                 <div className="mt-5">
                   <DownloadVideoButton
                     sourceUrl={video.sourceUrl}
-                    directDownloadUrl={video.directDownloadUrl}
+                    username={video.username}
                     filename={video.filename}/>
                 </div>
               </section>
