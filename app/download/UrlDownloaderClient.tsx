@@ -336,7 +336,7 @@ export default function UrlDownloaderClient() {
             </span>
             <h2 className="mt-2 break-words text-[18px] font-semibold leading-7 tracking-tight text-white">{title}</h2>
             <p className="mt-2 text-xs leading-5 text-white/50">
-              {target.kind === "goongram" ? "Open the video's download page to save a watermarked copy."
+              {target.kind === "goongram" ? "Open the video's download page to save the video."
                 : target.kind === "direct" ? "Original quality. File bytes are fetched by your browser, not by Goongram's servers."
                 : "Choose an available video quality. Media availability depends on the source."}
             </p>
