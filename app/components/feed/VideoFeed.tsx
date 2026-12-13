@@ -61,7 +61,7 @@ export default function VideoFeed({
 
   // Track fetched media to avoid duplicates.
   const seenIdsRef = useRef<Set<number>>(new Set());
-  const forYouBatchCountRef = useRef(0);
+  const feedGeneration = useRef(0);
 
   // view tracking (so scrolling back doesn’t spam views)
   const viewedMediaIdsRef = useRef<Set<number>>(new Set());
@@ -160,6 +160,7 @@ export default function VideoFeed({
   const loadMore = useCallback(async () => {
     if (loadingRef.current || !hasMoreRef.current) return;
 
+    const generation = feedGeneration.current;
     loadingRef.current = true;
     setLoading(true);
     setFeedError(null);
@@ -167,20 +168,11 @@ export default function VideoFeed({
     try {
       const excludeIds = Array.from(seenIdsRef.current);
 
-      let batch: Video[] = [];
+      const batch = activeTab === "forYou"
+        ? await fetchForYouVideosBatch({ limit: BATCH_SIZE, excludeIds })
+        : await fetchTrendingVideosBatch({ limit: BATCH_SIZE, excludeIds });
 
-      if (activeTab === "forYou") {
-        const count = forYouBatchCountRef.current;
-        batch =
-          count > 0 && count % 4 === 0
-            ? await fetchTrendingVideosBatch({ limit: BATCH_SIZE, excludeIds })
-            : await fetchForYouVideosBatch({ limit: BATCH_SIZE, excludeIds });
-
-        forYouBatchCountRef.current = count + 1;
-      } else {
-        batch = await fetchTrendingVideosBatch({ limit: BATCH_SIZE, excludeIds });
-      }
-
+      if (generation !== feedGeneration.current) return;
       if (!batch || batch.length === 0) {
         hasMoreRef.current = false;
         setHasMore(false);
@@ -188,18 +180,21 @@ export default function VideoFeed({
       }
 
       // Only creator videos. Sponsored feed cards are disabled.
-      const mediaOnly = batch.filter(v => !(v as any)?._isAd);
+      const mediaOnly = batch.filter(v => !v._isAd && (typeof v.mediaId !== "number" || !seenIdsRef.current.has(v.mediaId)));
       for (const video of mediaOnly) {
         if (typeof video.mediaId === "number") seenIdsRef.current.add(video.mediaId);
       }
       setVideos(prev => [...prev, ...mediaOnly]);
     } catch (err: any) {
+      if (generation !== feedGeneration.current) return;
       console.error("loadMore feed error", err);
       setFeedError(err?.message ?? "Failed to load videos.");
     } finally {
-      setLoading(false);
-      setInitialLoaded(true);
-      loadingRef.current = false;
+      if (generation === feedGeneration.current) {
+        setLoading(false);
+        setInitialLoaded(true);
+        loadingRef.current = false;
+      }
     }
   }, [activeTab]);
 
@@ -272,7 +267,8 @@ export default function VideoFeed({
     seenIdsRef.current.clear();
     viewedMediaIdsRef.current.clear();
 
-    forYouBatchCountRef.current = 0;
+    feedGeneration.current += 1;
+    loadingRef.current = false;
 
     lastScrollTop.current = 0;
     currentIndexRef.current = 0;
@@ -288,6 +284,8 @@ export default function VideoFeed({
   useEffect(() => {
     if (!isWatchMode || !initialVideo) return;
 
+    feedGeneration.current += 1;
+    loadingRef.current = false;
     setVideos([initialVideo]);
     setHasMore(true);
     hasMoreRef.current = true;
