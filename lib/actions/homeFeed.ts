@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/client";
 import { getUserPreferencesFromCookies } from "@/lib/actions/auth";
+import { rankFeed } from "@/lib/feedRanking";
 import { normalizePreferences } from "@/lib/actions/mediaFeed";
 
 const supabase = createClient();
@@ -52,13 +53,14 @@ export async function fetchHomeFeedBatch(options: {
   mode: HomeFeedMode;
   page: number;
   limit?: number;
+  excludeIds?: number[];
 }): Promise<HomePost[]> {
-  const { mode, page, limit = 8 } = options;
+  const { mode, page, limit = 8, excludeIds = [] } = options;
   const userId = await viewerId();
 
   if (mode === "following" && !userId) return [];
 
-  let query = supabase
+  const baseQuery = () => supabase
     .from("media")
     .select(`
       id, media_type, storage_path, thumbnail_path, title, description, created_at,
@@ -70,6 +72,8 @@ export async function fetchHomeFeedBatch(options: {
     .in("media_type", ["image", "video"])
     .not("storage_path", "is", null);
 
+  let query = baseQuery();
+  let preferences: string[] = [];
   if (mode === "following") {
     const { data: follows, error: followError } = await supabase
       .from("follows")
@@ -82,8 +86,7 @@ export async function fetchHomeFeedBatch(options: {
     query = query.in("owner_id", ids);
   } else {
     // Reuse the same audience preferences as the original reels feed.
-    let preferences: string[] = [];
-    if (userId) {
+    {
       try {
         preferences = normalizePreferences(
           await getUserPreferencesFromCookies()
@@ -99,12 +102,26 @@ export async function fetchHomeFeedBatch(options: {
       : query.in("audience", preferences);
   }
 
-  const { data, error } = await query
-    .order("created_at", { ascending: false })
-    .order("id", { ascending: false })
-    .range(page * limit, page * limit + limit - 1);
-
-  if (error) throw new Error(error.message);
+  let data;
+  if (mode === "following") {
+    const result = await query.order("created_at", { ascending: false })
+      .order("id", { ascending: false }).range(page * limit, page * limit + limit - 1);
+    if (result.error) throw new Error(result.error.message);
+    data = result.data;
+  } else {
+    const eligible = () => {
+      let q = preferences.length === 1 ? baseQuery().eq("audience", preferences[0])
+        : baseQuery().in("audience", preferences);
+      if (excludeIds.length) q = q.not("id", "in", `(${excludeIds.join(",")})`);
+      return q;
+    };
+    const pools = await Promise.all([
+      eligible().order("created_at", { ascending: false }).order("id", { ascending: false }).limit(28),
+      eligible().order("like_count", { ascending: false, nullsFirst: false }).order("id", { ascending: false }).limit(28),
+    ]);
+    for (const result of pools) if (result.error) throw new Error(result.error.message);
+    data = rankFeed(pools.flatMap(result => result.data ?? []), limit);
+  }
 
   const rows = (data ?? []) as unknown as Array<{
     id: number;
