@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { watermarkIntervals } from "../lib/client/uploadWatermark.ts";
-import { planSmartSegments } from "../lib/client/smartWatermark.ts";
+import { watermarkIntervals, planSmartSegments } from "../lib/client/smartWatermark.ts";
 
 test("three five-second intervals around the beginning, midpoint and end", () => {
   assert.deepEqual(watermarkIntervals(60), [[0,5],[27.5,32.5],[55,60]]);
