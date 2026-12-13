@@ -3,7 +3,7 @@ import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 type NodemailerMessage = {
-  from: string;
+  from: string | { name: string; address: string };
   to: string;
   subject: string;
   text: string;
@@ -97,15 +97,16 @@ async function sendMessage(to: string, otp: string) {
   const host = process.env.SMTP_HOST;
   const port = Number(process.env.SMTP_PORT || 587);
   const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASSWORD;
-  const from = process.env.SMTP_FROM;
+  const pass = process.env.SMTP_PASS;
+  const fromEmail = process.env.SMTP_FROM_EMAIL;
+  const fromName = process.env.SMTP_FROM_NAME?.trim();
 
-  if (!host || !Number.isInteger(port) || port <= 0 || !from) {
-    throw new Error("SMTP_HOST, SMTP_PORT and SMTP_FROM must be configured.");
+  if (!host || !Number.isInteger(port) || port <= 0 || !fromEmail) {
+    throw new Error("SMTP_HOST, SMTP_PORT and SMTP_FROM_EMAIL must be configured.");
   }
 
   if (Boolean(user) !== Boolean(pass)) {
-    throw new Error("SMTP_USER and SMTP_PASSWORD must either both be set or both be empty.");
+    throw new Error("SMTP_USER and SMTP_PASS must either both be set or both be empty.");
   }
 
   const transporter = nodemailer.createTransport({
@@ -120,7 +121,7 @@ async function sendMessage(to: string, otp: string) {
 
   const message = buildRecoveryEmail(otp);
   await transporter.sendMail({
-    from,
+    from: fromName ? { name: fromName, address: fromEmail } : fromEmail,
     to,
     ...message,
   });
