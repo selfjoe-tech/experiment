@@ -178,6 +178,21 @@ export default function UrlDownloaderClient() {
       setError("Enter a Goongram video link, an X or Redgifs post URL, or a direct HTTPS video-file link.");
       return;
     }
+    if (parsed.kind === "direct" && new URL(parsed.url).hostname === "media.goongram.com") {
+      setStatus("inspecting");
+      try {
+        const { createClient } = await import("@/lib/supabase/client");
+        const source = new URL(parsed.url);
+        source.search = ""; source.hash = "";
+        const { data, error } = await createClient().from("media").select("id")
+          .eq("media_type", "video").eq("storage_path", source.toString()).maybeSingle();
+        if (error || !data?.id) throw new Error("Please use the Goongram watch or download page link for this video.");
+        setTarget({ kind: "goongram", id: Number(data.id), url: "https://goongram.com/download/" + data.id });
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : "Could not locate this Goongram video.");
+      } finally { setStatus("idle"); }
+      return;
+    }
     if (parsed.kind !== "social") {
       setTarget(parsed);
       return;
@@ -321,7 +336,7 @@ export default function UrlDownloaderClient() {
             </span>
             <h2 className="mt-2 break-words text-[18px] font-semibold leading-7 tracking-tight text-white">{title}</h2>
             <p className="mt-2 text-xs leading-5 text-white/50">
-              {target.kind === "goongram" ? "Open the video's download page to save the original file."
+              {target.kind === "goongram" ? "Open the video's download page to save a watermarked copy."
                 : target.kind === "direct" ? "Original quality. File bytes are fetched by your browser, not by Goongram's servers."
                 : "Choose an available video quality. Media availability depends on the source."}
             </p>
