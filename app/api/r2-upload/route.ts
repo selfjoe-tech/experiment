@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
 
     const key = (contentType.startsWith("video/") ? "videos" : "images") +
       "/" + user.id + "/" + crypto.randomUUID() + "." + extension;
-    const signedUrl = presignR2({ key, method: "PUT", contentType, expires: 1800 });
+    const signedUrl = presignR2({ key, method: "PUT", contentType, expires: contentType.startsWith("video/") ? 1800 : 300 });
     const publicUrl = r2PublicUrl(key);
     return NextResponse.json({ signedUrl, publicUrl, key, contentType }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
