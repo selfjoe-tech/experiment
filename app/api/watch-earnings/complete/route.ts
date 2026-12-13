@@ -28,6 +28,7 @@ export async function POST(request: Request) {
       p_network_hash: identity.networkHash, p_zone: PAYABLE_AD_ZONES[0],
     });
     if (error) throw error;
+    console.info("[watch earnings] completion", { counted: data === true });
     return NextResponse.json({ ok: true, counted: data === true }, {
       headers: { "Cache-Control": "no-store" },
     });
