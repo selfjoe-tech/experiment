@@ -71,8 +71,7 @@ async function requireCurrentUserId(): Promise<string> {
 
 type ProgressOptions = {
   onUploadProgress?: (pct: number) => void;
-  onStageChange?: (stage: "preparing" | "uploading" | "saving" | "watermarking") => void;
-  onWatermarkStatus?: (label: string) => void;
+  onStageChange?: (stage: "preparing" | "uploading" | "saving") => void;
 };
 
 /** Direct Cloudflare R2 browser upload with actual byte progress. */
@@ -130,21 +129,11 @@ export async function uploadTrimmedVideo(
   opts?.onUploadProgress?.(0);
 
   const ownerId = await requireCurrentUserId();
-  const { data: profile, error } = await supabase.from("profiles").select("username").eq("id", ownerId).maybeSingle();
-  if (error || !profile?.username?.trim()) throw new Error("Could not load your username for the watermark.");
-  opts?.onStageChange?.("watermarking");
-  const { watermarkUploadVideo } = await import("@/lib/client/uploadWatermark");
-  const processed = await watermarkUploadVideo(clip.file, profile.username.trim(), {
-    onProgress: ratio => opts?.onUploadProgress?.(Math.round(ratio * 65)),
-    onStage: label => opts?.onWatermarkStatus?.(label),
-  });
-  const storagePath = await uploadToStorage(processed.file, {
-    onStageChange: stage => {
-      if (stage !== "preparing") opts?.onStageChange?.(stage);
-    },
-    onUploadProgress: pct => opts?.onUploadProgress?.(65 + Math.round(pct * 0.34)),
-  });
-  const durationSeconds = processed.duration;
+  const storagePath = await uploadToStorage(clip.file, opts);
+  const durationSeconds =
+    typeof opts?.durationSeconds === "number"
+      ? opts.durationSeconds
+      : Math.max(0, clip.end - clip.start);
 
   const row = await insertMediaRow({
     ownerId,
