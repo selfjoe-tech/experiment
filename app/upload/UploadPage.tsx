@@ -32,8 +32,8 @@ import {
 
 const ACCENT = "pink";
 
-const MAX_VIDEO_SIZE_BYTES = 50 * 1024 * 1024;
-const MAX_VIDEO_SIZE_MB = 50;
+const MAX_VIDEO_SIZE_BYTES = 100 * 1024 * 1024;
+const MAX_VIDEO_SIZE_MB = 100;
 
 type PostFlow =
   | { kind: "video"; clip: ClipSelection }
@@ -77,7 +77,8 @@ export default function UploadPage() {
     kind: "video" | "images",
     work: (controls: {
       onUploadProgress: (percent: number) => void;
-      onStageChange: (stage: "preparing" | "uploading" | "saving") => void;
+      onStageChange: (stage: "preparing" | "uploading" | "saving" | "watermarking") => void;
+      onWatermarkStatus: (label: string) => void;
     }) => Promise<void>,
   ) => {
     if (activeUploadRef.current) {
@@ -97,9 +98,11 @@ export default function UploadPage() {
           const safe = Math.max(0, Math.min(99, Math.round(percent)));
           setProgress((current) => Math.max(current, safe));
         },
+        onWatermarkStatus: label => setProgressLabel(label),
         onStageChange: (stage) => {
           setProgressLabel(
             stage === "preparing" ? "Preparing upload…" :
+            stage === "watermarking" ? "Adding watermark…" :
             stage === "uploading" ? `Uploading ${subject}…` : `Saving ${subject}…`,
           );
         },

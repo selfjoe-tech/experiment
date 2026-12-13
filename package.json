@@ -3,8 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "node scripts/prepare-upload-ffmpeg.mjs && next dev",
+    "build": "node scripts/prepare-upload-ffmpeg.mjs && next build",
     "start": "next start",
     "lint": "eslint"
   },
@@ -40,7 +40,8 @@
     "sonner": "^2.0.7",
     "tailwind-merge": "^3.4.0",
     "uuid": "^13.0.0",
-    "vaul": "^1.1.2"
+    "vaul": "^1.1.2",
+    "@ffmpeg/ffmpeg-upload": "npm:@ffmpeg/ffmpeg@0.12.15"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

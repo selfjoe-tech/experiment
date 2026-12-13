@@ -2,7 +2,7 @@
 
 /**
  * Direct-to-R2 upload; never send the file through Vercel.
- * Signed URL is scoped to a single path and MIME type for five minutes.
+ * Signed URL is scoped to a single path and MIME type for thirty minutes for videos, five for images.
  */
 export async function uploadFileToR2(
   file: File,
@@ -29,7 +29,7 @@ export async function uploadFileToR2(
   await new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("PUT", payload.signedUrl!, true);
-    xhr.timeout = 300000;
+    xhr.timeout = file.type.startsWith("video/") ? 1800000 : 300000;
     xhr.setRequestHeader("Content-Type", payload.contentType!);
     xhr.upload.onprogress = event => {
       if (event.lengthComputable && event.total > 0) {

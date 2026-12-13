@@ -28,12 +28,12 @@ export async function POST(request: NextRequest) {
     if (!extension || !Number.isSafeInteger(size) || size < 1) {
       return NextResponse.json({ error: "Unsupported file type or size." }, { status: 400 });
     }
-    const limit = contentType.startsWith("video/") ? 50 * 1024 * 1024 : 20 * 1024 * 1024;
+    const limit = contentType.startsWith("video/") ? 100 * 1024 * 1024 : 20 * 1024 * 1024;
     if (size > limit) return NextResponse.json({ error: "File exceeds allowed size." }, { status: 413 });
 
     const key = (contentType.startsWith("video/") ? "videos" : "images") +
       "/" + user.id + "/" + crypto.randomUUID() + "." + extension;
-    const signedUrl = presignR2({ key, method: "PUT", contentType, expires: 300 });
+    const signedUrl = presignR2({ key, method: "PUT", contentType, expires: contentType.startsWith("video/") ? 1800 : 300 });
     const publicUrl = r2PublicUrl(key);
     return NextResponse.json({ signedUrl, publicUrl, key, contentType }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
