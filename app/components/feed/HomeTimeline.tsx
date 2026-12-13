@@ -32,6 +32,7 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
   const [error, setError] = useState<string | null>(null);
   const sentinel = useRef<HTMLDivElement>(null);
   const page = useRef(initial ? 1 : 0);
+  const seen = useRef(new Set(initial?.posts.map(post => post.id) ?? []));
   const skipFirstLoad = useRef(Boolean(initial));
   const loadingRef = useRef(false);
   const moreRef = useRef(initial ? initial.posts.length === 7 : true);
@@ -53,9 +54,11 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
     setError(null);
     const currentPage = page.current;
     try {
-      const batch = await fetchHomeFeedBatch({ mode: feedMode, page: currentPage, limit: 7 });
+      const batch = await fetchHomeFeedBatch({ mode: feedMode, page: currentPage, limit: 7, excludeIds: Array.from(seen.current) });
       if (token !== session.current) return;
-      setPosts(previous => [...previous, ...batch]);
+      const unique = batch.filter(post => !seen.current.has(post.id));
+      unique.forEach(post => seen.current.add(post.id));
+      setPosts(previous => [...previous, ...unique]);
       page.current += 1;
       moreRef.current = batch.length === 7;
       setMore(moreRef.current);
@@ -80,6 +83,7 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
     session.current += 1;
     const token = session.current;
     page.current = 0;
+    seen.current.clear();
     loadingRef.current = false;
     moreRef.current = true;
     setMore(true);
