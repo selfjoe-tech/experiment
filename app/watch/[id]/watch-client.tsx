@@ -7,7 +7,7 @@ import { fetchVideoById, fetchWatchSuggestions, registerView } from "@/lib/actio
 import WatchVideoCard from "@/app/components/feed/WatchVideoCard";
 import WatchDesktopShell from "@/app/components/feed/layout/WatchDesktopShell";
 import WatchMobileChrome from "@/app/components/feed/layout/WatchMobileChrome";
-import WatchMonetizedAds from "@/app/components/ads/WatchMonetizedAds";
+import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
 import { VerifiedBadgeIcon } from "@/app/components/icons/VerifiedBadgeIcon";
 
 const INITIAL_SUGGESTIONS = 6;
@@ -175,6 +175,40 @@ export default function WatchClient({ mediaId, startAtSeconds = 0 }: { mediaId: 
     return () => { active = false; };
   }, [mediaId]);
 
+  // Credit the loaded individual watch page, independently of advertising.
+  useEffect(() => {
+    if (loading || error || !video || Number(video.mediaId) !== mediaId) return;
+    let active = true;
+    let sent = false;
+    let timer: number | undefined;
+    let retries = 0;
+    const record = async () => {
+      if (!active || sent || document.visibilityState !== "visible") return;
+      sent = true;
+      try {
+        const response = await fetch("/api/watch-earnings/page-load", {
+          method: "POST", credentials: "same-origin", keepalive: true,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mediaId }),
+        });
+        if (response.status >= 500) throw new Error("Temporary tracking failure");
+      } catch {
+        if (active && retries++ < 2) {
+          sent = false;
+          timer = window.setTimeout(() => { void record(); }, 1500 * retries);
+        }
+      }
+    };
+    const onVisible = () => { void record(); };
+    document.addEventListener("visibilitychange", onVisible);
+    void record();
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", onVisible);
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [mediaId, video, loading, error]);
+
   return <div className="min-h-screen overflow-x-hidden bg-[#0b0d10] text-white">
     <WatchDesktopShell />
     <WatchMobileChrome />
@@ -198,7 +232,7 @@ export default function WatchClient({ mediaId, startAtSeconds = 0 }: { mediaId: 
           </section>
           {/* Same established sponsor zones; unrelated to player playback. */}
           <div className="relative isolate z-0 min-w-0 border-t border-white/10 pt-6 lg:border-t-0 lg:pt-[178px]">
-            <WatchMonetizedAds key={mediaId} mediaId={mediaId} />
+            <StaticPageAdPair key={mediaId} />
           </div>
         </div>
         {Number.isSafeInteger(mediaId) && mediaId > 0 && <WatchRecommendations mediaId={mediaId}/>}
