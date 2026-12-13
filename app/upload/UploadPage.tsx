@@ -32,8 +32,8 @@ import {
 
 const ACCENT = "pink";
 
-const MAX_VIDEO_SIZE_BYTES = 50 * 1024 * 1024;
-const MAX_VIDEO_SIZE_MB = 50;
+const MAX_VIDEO_SIZE_BYTES = 100 * 1024 * 1024;
+const MAX_VIDEO_SIZE_MB = 100;
 
 type PostFlow =
   | { kind: "video"; clip: ClipSelection }
