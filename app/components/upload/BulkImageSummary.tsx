@@ -4,6 +4,7 @@ import * as React from "react";
 import Image from "next/image";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import WhileYouWait from "./WhileYouWait";
 import { ChevronLeft, Check } from "lucide-react";
 
 const ACCENT = "pink";
@@ -203,6 +204,8 @@ export default function BulkImageSummary({ files, onBack, onFinished, uploadFn }
               </li>
             ))}
           </ul>
+
+          {!allDone && items.length > 0 && <WhileYouWait />}
 
           {allDone && (
             <div className="pt-4">
