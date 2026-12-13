@@ -2,6 +2,7 @@ import "server-only";
 
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
+import { rankFeed } from "@/lib/feedRanking";
 import type { HomePost } from "@/lib/actions/homeFeed";
 
 const PAGE_SIZE = 7;
@@ -44,24 +45,23 @@ export async function getHomeInitialFeed(): Promise<{
     }
     if (!preferences.length) preferences = ["straight"];
 
-    let query = db.from("media").select(
+    const baseQuery = () => db.from("media").select(
       "id,media_type,storage_path,thumbnail_path,title,description,created_at,width,height," +
       "duration_seconds,like_count,view_count,tags," +
       "owner:profiles!media_owner_id_fkey(id,username,avatar_url,verified)"
     ).in("media_type", ["image", "video"])
       .not("storage_path", "is", null);
 
-    query = preferences.length === 1
-      ? query.eq("audience", preferences[0])
-      : query.in("audience", preferences);
+    const query = () => preferences.length === 1
+      ? baseQuery().eq("audience", preferences[0])
+      : baseQuery().in("audience", preferences);
 
-    const { data, error } = await query
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .limit(PAGE_SIZE);
-    if (error) throw error;
-
-    const rows = data ?? [];
+    const pools = await Promise.all([
+      query().order("created_at", { ascending: false }).order("id", { ascending: false }).limit(28),
+      query().order("like_count", { ascending: false, nullsFirst: false }).order("id", { ascending: false }).limit(28),
+    ]);
+    for (const result of pools) if (result.error) throw result.error;
+    const rows = rankFeed(pools.flatMap(result => result.data ?? []), PAGE_SIZE);
     let liked = new Set<number>();
     if (viewerId && rows.length) {
       const ids = rows.map(r => Number(r.id));
