@@ -1093,7 +1093,7 @@ export default function WatchVideoCard({
         ring-1 ring-white/10
         overflow-hidden
         ${maximize ? "fixed inset-0 z-[9999]" : ""}
-        ${className}
+        ${showBelow && maximize ? "max-w-none max-h-none h-full rounded-none" : className}
       `}
     >
       {/* ======================================================
