@@ -22,7 +22,7 @@ function pageContainsPublisherAds(pathname: string): boolean {
 // A navigation ad break is only eligible on normal content links. Keep it
 // infrequent and separate from authentication, uploads and account actions.
 const AD_BREAK_PATH = "/ad-break";
-const AD_BREAK_CHANCE = 0.25;
+const AD_BREAK_CHANCE = 0.50;
 const AD_BREAK_COOLDOWN_MS = 10 * 60 * 1000;
 const AD_BREAK_LAST_SHOWN_KEY = "goongram:last-navigation-ad-break:v1";
 
