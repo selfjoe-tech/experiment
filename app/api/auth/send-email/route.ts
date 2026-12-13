@@ -28,7 +28,7 @@ export async function POST(request: Request) {
 
   try {
     await sendAuthHookEmail(payload);
-    return new Response(null, { status: 200 });
+    return Response.json({}, { status: 200 });
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Unknown email delivery error";
