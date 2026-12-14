@@ -12,6 +12,7 @@ import {
 import { getUserIdFromCookies } from "@/lib/actions/auth";
 import { useAutoHideHeader } from "@/app/hooks/useAutoHideHeader";
 import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
+import PwaInstallBanner from "@/app/components/pwa/PwaInstallBanner";
 
 function PostSkeleton() {
   return <div className="animate-pulse space-y-3 border-b border-white/10 py-4">
@@ -125,6 +126,7 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
             </div>
           </div>
 
+          <PwaInstallBanner/>
           <div className="space-y-0 px-3 sm:px-0">
             {mode==="following" && !viewerId && viewerLoaded ? <div className="py-24 text-center">
               <h2 className="text-lg font-semibold">See posts from people you follow</h2><p className="mt-2 text-sm text-white/50">Log in to view your following feed.</p>

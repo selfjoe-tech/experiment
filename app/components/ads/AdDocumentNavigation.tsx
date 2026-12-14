@@ -14,7 +14,7 @@ import { usePathname } from "next/navigation";
  * This intentionally trades SPA navigation for reliable ad initialization.
  */
 function pageContainsPublisherAds(pathname: string): boolean {
-  const withoutAds = /^\/(?:api|_next|admin|auth|embed|earn|edit-profile|verify|upload|watermark|watermark-lab|preferences)(?:\/|$)/;
+  const withoutAds = /^\/(?:api|_next|admin|auth|app|embed|earn|edit-profile|verify|upload|watermark|watermark-lab|preferences)(?:\/|$)/;
   return !withoutAds.test(pathname);
 }
 

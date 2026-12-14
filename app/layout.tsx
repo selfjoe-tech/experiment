@@ -8,6 +8,7 @@ import SitewideAd from "@/app/components/ads/SitewideAd";
 import AdultAgeGate from "@/app/components/age/AdultAgeGate";
 import AdBlockGate from "@/app/components/ads/AdBlockGate";
 import BottomAdBanner from "@/app/components/ads/BottomAdBanner";
+import PwaProvider from "@/app/components/pwa/PwaProvider";
 
 
 const geistSans = Geist({
@@ -102,6 +103,8 @@ export async function generateMetadata(): Promise<Metadata> {
       images: [DEFAULT_OG_IMAGE],
     },
 
+    appleWebApp: { capable: true, title: "Goongram", statusBarStyle: "default" },
+    icons: { apple: [{ url: "/pwa-icons/180.png", sizes: "180x180", type: "image/png" }] },
     applicationName: SITE_NAME,
     creator: SITE_NAME,
   };
@@ -134,6 +137,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
 
         <SiteJsonLd />
+        <PwaProvider>
         <AdultAgeGate>
           <AdBlockGate>
             <AdDocumentNavigation />
@@ -143,6 +147,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <BottomAdBanner/>
           </AdBlockGate>
         </AdultAgeGate>
+        </PwaProvider>
       </body>
     </html>
   );

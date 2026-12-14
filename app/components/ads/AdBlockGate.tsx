@@ -8,7 +8,7 @@ type GateState = "checking" | "blocked" | "allowed";
 
 // Keep essential account, legal and upload operations accessible even when
 // the publisher's advertising is unavailable.
-const EXEMPT = /^\/(?:api|_next|admin|auth|upload|verify|edit-profile|earn|preferences|privacy|terms|contact|ads|logout|reset-password)(?:\/|$)/;
+const EXEMPT = /^\/(?:api|_next|admin|auth|app|upload|verify|edit-profile|earn|preferences|privacy|terms|contact|ads|logout|reset-password)(?:\/|$)/;
 
 function cosmeticProbe(): boolean {
   const control = document.createElement("div");
