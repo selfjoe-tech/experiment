@@ -10,6 +10,7 @@ import {
 import { getUserProfileFromCookies } from "@/lib/actions/auth";
 import SearchOverlay from "@/app/components/search/SearchOverlay";
 import ProfileMenuContent from "@/app/components/profile/ProfileMenuContent";
+import { usePwa } from "@/app/components/pwa/PwaProvider";
 
 type Viewer = { username: string | null; avatarUrl: string | null };
 const EMPTY_VIEWER: Viewer = { username: null, avatarUrl: null };
@@ -35,6 +36,7 @@ const NAV: Array<{ label: string; href: string; icon: LucideIcon }> = [
   { label: "Earn", href: "/monetization", icon: CircleDollarSign },
   { label: "History", href: "/history", icon: Bookmark },
   { label: "Create", href: "#create", icon: PlusSquare },
+  { label: "Download App", href: "/app", icon: Download },
 ];
 
 function isActive(pathname: string, href: string) {
@@ -48,6 +50,7 @@ function Avatar({ src, size = 27 }: { src?: string | null; size?: number }) {
 
 export function DesktopNavigation() {
   const pathname = usePathname();
+  const { installed } = usePwa();
   const viewer = useViewer();
   const [searchOpen, setSearchOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -69,7 +72,7 @@ export function DesktopNavigation() {
         <Image unoptimized src="/icons/logo7.png" width={42} height={42} alt="" aria-hidden="true" className={`h-10 w-10 object-contain ${navExpanded ? "hidden" : "block"}`} />
       </a>
       <nav className="flex flex-1 flex-col gap-1" aria-label="Main navigation">
-        {NAV.map(({ label, href, icon: Icon }) => {
+        {NAV.filter(item => !installed || item.href !== "/app").map(({ label, href, icon: Icon }) => {
           const selected = isActive(pathname, href) || (href === "/monetization" && pathname.startsWith("/earn"));
           const onClick = href === "#search" ? () => setSearchOpen(true) :
                           href === "#create" ? () => setCreateOpen(true) : undefined;
@@ -142,6 +145,7 @@ function CreatePrompt({open,onClose,loggedIn}:{open:boolean;onClose:()=>void;log
 
 export function MobileNavigation({ hidden = false }: { hidden?: boolean }) {
   const pathname = usePathname();
+  const { installed } = usePwa();
   const viewer = useViewer();
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -239,6 +243,7 @@ export function MobileNavigation({ hidden = false }: { hidden?: boolean }) {
             <MobileMenuGroup title="" pathname={pathname} onNavigate={() => setMenuOpen(false)}
               items={[
                 { href: "/monetization", icon: CircleDollarSign, label: "Earn" },
+                ...(!installed ? [{ href: "/app", icon: Download, label: "Download App", detail: "Install Goongram on your phone" }] : []),
                 { href: "/download", icon: Download, label: "Video downloader" },
                 { href: "/ads", icon: Megaphone, label: "Advertise" },
               ]}/>

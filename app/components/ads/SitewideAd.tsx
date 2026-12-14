@@ -15,7 +15,7 @@ declare global {
 
 export default function SitewideAd({ reelsGroup = false }: { reelsGroup?: boolean } = {}) {
   const pathname = usePathname();
-  if ((pathname === "/reels") !== reelsGroup) return null;
+  if (pathname === "/app" || (pathname === "/reels") !== reelsGroup) return null;
   return <SitewidePlacement reelsGroup={reelsGroup}/>;
 }
 

@@ -10,6 +10,7 @@ export default function BottomAdBanner() {
   const pathname = usePathname();
   const [closedPath, setClosedPath] = useState<string | null>(null);
   const closed = closedPath === pathname;
+  if (pathname === "/app") return null;
   // Preserve the same vendor node on client-side routes; a new document
   // naturally receives a fresh zone. Closing never initiates a new request.
   return (
