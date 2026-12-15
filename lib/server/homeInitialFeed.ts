@@ -2,7 +2,8 @@ import "server-only";
 
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
-import { rankFeed } from "@/lib/feedRanking";
+import { rankHome, HOME_CONFIG } from "@/lib/homeRanking";
+import { loadHomeAffinity } from "@/lib/homeAffinityQuery";
 import type { HomePost } from "@/lib/actions/homeFeed";
 
 const PAGE_SIZE = 7;
@@ -56,12 +57,14 @@ export async function getHomeInitialFeed(): Promise<{
       ? baseQuery().eq("audience", preferences[0])
       : baseQuery().in("audience", preferences);
 
-    const pools = await Promise.all([
-      query().order("created_at", { ascending: false }).order("id", { ascending: false }).limit(28),
-      query().order("like_count", { ascending: false, nullsFirst: false }).order("id", { ascending: false }).limit(28),
-    ]);
-    for (const result of pools) if (result.error) throw result.error;
-    const rows = rankFeed(pools.flatMap(result => result.data ?? []), PAGE_SIZE);
+    const affinity=await loadHomeAffinity(db,viewerId);
+    const cutoff=new Date(Date.now()-HOME_CONFIG.maxAgeDays*86400000).toISOString();
+    const queries=[query().order("created_at",{ascending:false}).order("id",{ascending:false}).limit(HOME_CONFIG.recentPool),query().gte("created_at",cutoff).order("like_count",{ascending:false,nullsFirst:false}).limit(14)];
+    if(affinity.topTags.length)queries.push(query().gte("created_at",cutoff).overlaps("tags",affinity.topTags).order("created_at",{ascending:false}).limit(HOME_CONFIG.affinityPool));
+    if(affinity.topCreators.length)queries.push(query().gte("created_at",cutoff).in("owner_id",affinity.topCreators).order("created_at",{ascending:false}).limit(HOME_CONFIG.affinityPool));
+    const pools=await Promise.all(queries);
+    if(pools[0].error)throw pools[0].error;
+    const rows=rankHome(pools.flatMap(r=>r.error?[]:r.data||[]),PAGE_SIZE,affinity);
     let liked = new Set<number>();
     if (viewerId && rows.length) {
       const ids = rows.map(r => Number(r.id));

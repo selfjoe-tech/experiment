@@ -2,7 +2,9 @@
 
 import { createClient } from "@/lib/supabase/client";
 import { getUserPreferencesFromCookies } from "@/lib/actions/auth";
-import { rankFeed } from "@/lib/feedRanking";
+import { rankHome, HOME_CONFIG } from "@/lib/homeRanking";
+import { loadHomeAffinity } from "@/lib/homeAffinityQuery";
+import { readInterests } from "@/lib/client/homeInterests";
 import { normalizePreferences } from "@/lib/actions/mediaFeed";
 
 const supabase = createClient();
@@ -115,12 +117,15 @@ export async function fetchHomeFeedBatch(options: {
       if (excludeIds.length) q = q.not("id", "in", `(${excludeIds.join(",")})`);
       return q;
     };
-    const pools = await Promise.all([
-      eligible().order("created_at", { ascending: false }).order("id", { ascending: false }).limit(28),
-      eligible().order("like_count", { ascending: false, nullsFirst: false }).order("id", { ascending: false }).limit(28),
-    ]);
-    for (const result of pools) if (result.error) throw new Error(result.error.message);
-    data = rankFeed(pools.flatMap(result => result.data ?? []), limit);
+    const affinity = await loadHomeAffinity(supabase,userId,readInterests(userId));
+    const cutoff=new Date(Date.now()-HOME_CONFIG.maxAgeDays*86400000).toISOString();
+    const queries=[eligible().order("created_at",{ascending:false}).order("id",{ascending:false}).limit(HOME_CONFIG.recentPool),
+      eligible().gte("created_at",cutoff).order("like_count",{ascending:false,nullsFirst:false}).limit(14)];
+    if(affinity.topTags.length)queries.push(eligible().gte("created_at",cutoff).overlaps("tags",affinity.topTags).order("created_at",{ascending:false}).limit(HOME_CONFIG.affinityPool));
+    if(affinity.topCreators.length)queries.push(eligible().gte("created_at",cutoff).in("owner_id",affinity.topCreators).order("created_at",{ascending:false}).limit(HOME_CONFIG.affinityPool));
+    const pools=await Promise.all(queries);
+    if(pools[0].error)throw new Error(pools[0].error.message);
+    data=rankHome(pools.flatMap(r=>r.error?[]:r.data||[]),limit,affinity);
   }
 
   const rows = (data ?? []) as unknown as Array<{

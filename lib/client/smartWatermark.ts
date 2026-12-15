@@ -4,18 +4,7 @@ type Window = [number, number];
 
 export function watermarkIntervals(duration: number): [number, number][] {
   if (!Number.isFinite(duration) || duration <= 0) throw new Error("Invalid video duration.");
-  const ranges: [number, number][] = [
-    [0, Math.min(5, duration)],
-    [Math.max(0, duration / 2 - 2.5), Math.min(duration, duration / 2 + 2.5)],
-    [Math.max(0, duration - 5), duration],
-  ];
-  const merged: [number, number][] = [];
-  for (const range of ranges) {
-    const last = merged[merged.length - 1];
-    if (last && range[0] <= last[1]) last[1] = Math.max(last[1], range[1]);
-    else merged.push([...range]);
-  }
-  return merged;
+  return [[Math.max(0,duration/2-2.5),Math.min(duration,duration/2+2.5)]];
 }
 
 export type Segment = { start: number; end: number; encode: boolean };
