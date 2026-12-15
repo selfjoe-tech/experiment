@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
     }
     const table = isAd ? "ads" : "media";
     const { data: row, error: readError } = await supabase
-      .from(table).select("id,storage_path,owner_id").eq("id", id).eq("owner_id", user.id).maybeSingle();
+      .from(table).select(isAd ? "id,storage_path,owner_id" : "id,storage_path,owner_id,thumbnail_path").eq("id", id).eq("owner_id", user.id).maybeSingle();
     if (readError || !row) return NextResponse.json({ error: "Media not found." }, { status: 404 });
 
     const { error: deleteError } = await supabase.from(table).delete()
@@ -36,6 +36,12 @@ export async function POST(request: NextRequest) {
       } catch (error) {
         console.error("Media deleted; storage cleanup requires retry", error);
         cleanupWarning = "Media removed. Storage cleanup will require an administrator.";
+      }
+    }
+    if (!isAd && "thumbnail_path" in row && typeof row.thumbnail_path === "string") {
+      const key = r2KeyFromPublicUrl(row.thumbnail_path);
+      if (key?.startsWith("thumbnails/" + user.id + "/" + id + "-")) {
+        try { await deleteR2Object(key); } catch { cleanupWarning = "Media removed. Thumbnail cleanup requires an administrator."; }
       }
     }
     return NextResponse.json({ ok: true, warning: cleanupWarning }, { headers: { "Cache-Control": "no-store" } });

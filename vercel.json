@@ -3,6 +3,10 @@
     {
       "path": "/api/seo/dispatch",
       "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/seo/thumbnails",
+      "schedule": "0 5 * * *"
     }
   ]
 }

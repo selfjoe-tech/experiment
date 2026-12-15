@@ -810,6 +810,7 @@ useEffect(() => {
         </div>}
         {!isSponsored && <IconCircleButton onClick={() => setOptionsOpen(true)} label="More options"><EllipsisIcon className="h-7 w-7" strokeWidth={2}/></IconCircleButton>}
 
+        {toggleMute && <IconCircleButton onClick={toggleMute} label={isMuted ? "Unmute video" : "Mute video"}>{isMuted ? <VolumeX className="h-7 w-7" strokeWidth={1.9}/> : <Volume2 className="h-7 w-7" strokeWidth={1.9}/>}</IconCircleButton>}
         {!isSponsored && showFullscreenButton && onRequestFullscreen && <IconCircleButton onClick={() => { onRequestFullscreen(); changeMaxButton?.(); }} label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}>{fullscreen ? <Minimize2 className="h-7 w-7" strokeWidth={1.9}/> : <Maximize2 className="h-7 w-7" strokeWidth={1.9}/>}</IconCircleButton>}
       </div>
 
@@ -874,7 +875,6 @@ useEffect(() => {
           videoUrl={video.src}
           allowDownload={false}
           extraActions={<div className="space-y-1">
-            {toggleMute && <button type="button" onClick={()=>{toggleMute();setOptionsOpen(false);}} className="flex w-full items-center gap-3 rounded-lg px-3 py-3 hover:bg-white/5">{isMuted?<VolumeX size={18}/>:<Volume2 size={18}/>} {isMuted?"Unmute":"Mute"}</button>}
             {video.ownerId && video.ownerId!==currentId && <button type="button" onClick={handleFollowClick} disabled={followLoading} className="flex w-full items-center gap-3 rounded-lg px-3 py-3 hover:bg-white/5">{isFollowing?"Unfollow creator":"Follow creator"}</button>}
           </div>}
         />

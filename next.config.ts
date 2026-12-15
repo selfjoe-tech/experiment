@@ -15,6 +15,7 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["ffmpeg-static", "nodemailer"],
   outputFileTracingIncludes: {
     "/api/trim-video": ["./node_modules/ffmpeg-static/**"],
+    "/api/seo/thumbnails": ["./node_modules/ffmpeg-static/**"],
   },
   eslint: {
     ignoreDuringBuilds: true,

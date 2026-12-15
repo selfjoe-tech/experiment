@@ -372,3 +372,11 @@ body:has(.reels-page) .goongram-bottom-banner > div { max-height: min(184px,22dv
  .reels-card .reels-caption { bottom: 52px; right: 8px; }
  .reels-card .reels-description,.reels-card .reels-stats { display: none; }
 }
+
+/* Six playback actions must remain reachable on compact Reels cards. */
+@container (max-height: 330px) {
+ .reels-card .reels-actions { flex-direction: row; right: 6px; bottom: 5px; max-width: calc(100% - 12px); gap: 0; }
+ .reels-card .reels-actions button { width: 34px; height: 34px; }
+ .reels-card .reels-caption { bottom: 57px; right: 8px; }
+ .reels-card .reels-description,.reels-card .reels-stats { display: none; }
+}
