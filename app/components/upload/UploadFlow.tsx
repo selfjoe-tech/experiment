@@ -198,7 +198,7 @@ export default function UploadFlow(props: Props) {
     if (pending) return pending;
 
     setFailedTags(previous => {
-      if (!previous[slug]) return previous;
+      if (!Object.prototype.hasOwnProperty.call(previous, slug)) return previous;
       const next = { ...previous };
       delete next[slug];
       return next;
@@ -256,7 +256,7 @@ export default function UploadFlow(props: Props) {
     setTags(next);
   };
 
-  const selectedFailed = tags.filter(t => failedTags[slugify(t)]);
+  const selectedFailed = tags.filter(t => Object.prototype.hasOwnProperty.call(failedTags, slugify(t)));
   const canNextFromTags = tags.length >= 3 && tags.length <= 10;
 
   const submit = async () => {
