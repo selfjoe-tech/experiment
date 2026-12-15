@@ -1,7 +1,7 @@
 "use client";
 import { useEffect,type RefObject } from "react";
 import { noteInterest } from "@/lib/client/homeInterests";
-export function useRecommendationWatchTime(ref:RefObject<HTMLVideoElement|null>,viewer:string|null,id:number,active:boolean,preview=false){
+export function useRecommendationWatchTime(ref:RefObject<HTMLVideoElement|null>,viewer:string|null,id:number,active:boolean,preview=false,mediaKey?:string){
  useEffect(()=>{
  const v=ref.current;if(!active||!viewer||!v||!Number.isSafeInteger(id)||id<=0)return;
  let time=v.currentTime,wall=performance.now(),pending=0,total=0,visible=false;
@@ -14,5 +14,5 @@ export function useRecommendationWatchTime(ref:RefObject<HTMLVideoElement|null>,
  v.addEventListener("timeupdate",update);for(const e of ["pause","seeking","ended","playing"])v.addEventListener(e,stop);
  document.addEventListener("visibilitychange",stop);window.addEventListener("pagehide",stop);
  return()=>{flush();obs.disconnect();v.removeEventListener("timeupdate",update);for(const e of ["pause","seeking","ended","playing"])v.removeEventListener(e,stop);document.removeEventListener("visibilitychange",stop);window.removeEventListener("pagehide",stop);};
- },[ref,viewer,id,active,preview]);
+ },[ref,viewer,id,active,preview,mediaKey]);
 }

@@ -82,7 +82,7 @@ export default function UploadPage() {
   }, []);
 
   const runUploadOnPage = async (
-    kind: "video" | "images",
+    kind: "video" | "images" | "carousel",
     work: (controls: {
       onUploadProgress: (percent: number) => void;
       onStageChange: (stage: "preparing" | "uploading" | "saving") => void;
@@ -98,7 +98,7 @@ export default function UploadPage() {
     setProcessingError(null);
     setProgressLabel("Preparing upload…");
 
-    const subject = kind === "video" ? "video" : "images";
+    const subject = kind === "video" ? "video" : kind === "carousel" ? "carousel" : "image";
     try {
       await work({
         onUploadProgress: (percent) => {
@@ -359,7 +359,7 @@ export default function UploadPage() {
       processingLabel={progressLabel}
       onSubmit={async formValues => {
         const files = [...postFlow.images.files];
-        await runUploadOnPage("images", async (controls) => {
+        await runUploadOnPage(files.length>1?"carousel":"images", async (controls) => {
           const form={description:formValues.description,audience:formValues.audience,tags:formValues.tags??[]};
           if(files.length>1)await uploadCarousel(files,form,controls);
           else await uploadSingleImage(files[0],form,controls);

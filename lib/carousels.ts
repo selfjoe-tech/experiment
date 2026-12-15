@@ -7,7 +7,7 @@ export function parseCarouselItems(value:unknown):CarouselItem[]{
  const output:CarouselItem[]=[];
  for(const item of value){
   if(!item||!["image","video"].includes(item.type)||typeof item.src!=="string")return [];
-  try{const u=new URL(item.src);if(u.origin!=="https://media.goongram.com"||u.search||u.hash||!u.pathname.startsWith(item.type==="video"?"/videos/":"/images/"))return [];}catch{return [];}
+  try{const u=new URL(item.src);if(u.origin!=="https://media.goongram.com"||u.username||u.password||u.search||u.hash||!u.pathname.startsWith(item.type==="video"?"/videos/":"/images/"))return [];}catch{return [];}
   if(output.some(row=>row.src===item.src))return [];
   output.push({type:item.type,src:item.src});
  }

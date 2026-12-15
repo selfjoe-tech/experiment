@@ -9,7 +9,7 @@ export default function HomeCarousel({items,visible,viewerId,id,onLike}:{items:C
  const item=items[index]||items[0];
  const clear=()=>{if(timer.current)clearTimeout(timer.current);timer.current=null;lastTap.current=0;};
  useEffect(()=>{clear();return clear;},[index]);
- useRecommendationWatchTime(videoRef,viewerId,id,visible&&item?.type==="video",false);
+ useRecommendationWatchTime(videoRef,viewerId,id,visible&&item?.type==="video",false,item?.src);
  const change=(next:number)=>{clear();setPlaying(false);setIndex(Math.max(0,Math.min(items.length-1,next)));};
  const toggle=()=>{const v=videoRef.current;if(v){if(v.paused)void v.play().catch(()=>{});else v.pause();}};
  const tap=()=>{const now=Date.now();if(now-lastTap.current<320){clear();onLike();return;}lastTap.current=now;if(item?.type==="video")timer.current=setTimeout(()=>{clear();toggle();},320);};

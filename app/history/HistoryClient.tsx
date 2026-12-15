@@ -230,8 +230,8 @@ export default function HistoryClient({ initialTab }: { initialTab: HistoryTab }
                   {items.map((post) => (
                     <article key={post.id} className="group relative aspect-[4/5] min-w-0 overflow-hidden rounded-xl border border-white/[.08] bg-[#17181e]">
                       <a
-                        href={post.type === "video" ? `/watch/${post.id}` : `/image/${post.id}`}
-                        aria-label={post.type === "video" ? `Watch video by @${post.username}` : `View image by @${post.username}`}
+                        href={post.type === "video" ? `/watch/${post.id}` : post.type==="carousel"?`/carousel/${post.id}`:`/image/${post.id}`}
+                        aria-label={`View ${post.type} by @${post.username}`}
                         className="absolute inset-0 block outline-none focus-visible:ring-2 focus-visible:ring-pink-400"
                       >
                         {post.type === "video" ? (
@@ -242,7 +242,7 @@ export default function HistoryClient({ initialTab }: { initialTab: HistoryTab }
                             hoverPlay
                           />
                         ) : (
-                          <LazyImage src={post.src} alt={post.title || post.description || "Saved image"}
+                          post.type==="carousel"&&post.carouselItems?.[0]?.type==="video"?<div className="grid h-full place-items-center text-white/70">Carousel · {post.carouselItems.length} items</div>:<LazyImage src={post.src} alt={post.title || post.description || "Saved image"}
                             className="h-full w-full object-cover"/>
                         )}
                         <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/15"/>
@@ -288,9 +288,9 @@ export default function HistoryClient({ initialTab }: { initialTab: HistoryTab }
                   {tab === "liked" ? <Heart size={30} className="text-white/25"/> : <Bookmark size={30} className="text-white/25"/>}
                   <p className="text-base font-semibold text-white/80">Nothing here yet</p>
                   <p className="text-sm text-white/45">{emptyText}</p>
-                  <a href={mediaType === "video" ? "/reels" : "/explore/images"}
+                  <a href={mediaType === "video" ? "/reels" : mediaType==="carousel"?"/":"/explore/images"}
                     className="mt-3 inline-flex h-10 items-center rounded-lg border border-white/20 px-5 text-xs font-semibold text-white hover:bg-white/10">
-                    Explore {mediaType === "video" ? "videos" : "images"}
+                    Explore {mediaType === "video" ? "videos" : mediaType==="carousel"?"posts":"images"}
                   </a>
                 </div>
               )}
