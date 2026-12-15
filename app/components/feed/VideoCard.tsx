@@ -824,7 +824,8 @@ useEffect(() => {
 
       {/* Creator and caption remain readable above the media gradient. */}
       <div className={`goongram-video-caption reels-caption pointer-events-none absolute inset-x-3 z-30 space-y-3 pr-[72px] text-white sm:left-6 ${fillContainer ? "bottom-[calc(72px+env(safe-area-inset-bottom))] lg:bottom-3" : "bottom-3"}`}>
-        <div className="reels-creator flex flex-wrap items-center gap-2.5">
+        <div className="reels-creator flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 max-w-full items-center gap-2">
           <Link href={`/${encodeURIComponent(video.username)}`} className="flex min-w-0 items-center gap-2.5">
             <Image unoptimized src={video.avatar || "/avatar-placeholder.png"} width={36} height={36}
               alt="" className="h-9 w-9 shrink-0 rounded-full border-2 border-white/80 object-cover shadow-md"/>
@@ -839,6 +840,7 @@ useEffect(() => {
               {isFollowing ? "Following" : "Follow"}
             </button>
           )}
+          </div>
           {!isSponsored && Number.isSafeInteger(mediaIdNum) && mediaIdNum > 0 && (
             <Link href={`/watch/${mediaIdNum}`} onClick={()=>noteInterest(currentId,mediaIdNum,"open")} aria-label="Watch full video" className="reels-watch-link inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-white/20 sm:text-xs">
               Watch full video <ArrowUpRight size={13} aria-hidden="true"/>

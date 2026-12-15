@@ -126,11 +126,6 @@ export default function VideoOptionsModal({
     }
   }, [open, initialMode]);
 
-  // Reset share panel when entering share mode
-  useEffect(() => {
-    if (mode !== "share") return;
-    setShowEmbedCode(false);
-  }, [mode]);
 
   if (!open) return null;
 
@@ -240,12 +235,12 @@ export default function VideoOptionsModal({
           {mode === "options" && reels && (
             <div className="px-4 pb-5">
               <div className="grid grid-cols-2 gap-3 pb-4">
-                <button type="button" onClick={() => setMode("share")} className="flex min-h-[86px] flex-col items-center justify-center gap-2 rounded-2xl bg-white/[.07] px-2 py-3 text-[13px] font-medium transition hover:bg-white/[.12] focus-visible:outline-2 focus-visible:outline-white"><Share2 size={24} strokeWidth={1.7}/>Share</button>
+                <button type="button" onClick={() => { setShowEmbedCode(false); setMode("share"); }} className="flex min-h-[86px] flex-col items-center justify-center gap-2 rounded-2xl bg-white/[.07] px-2 py-3 text-[13px] font-medium transition hover:bg-white/[.12] focus-visible:outline-2 focus-visible:outline-white"><Share2 size={24} strokeWidth={1.7}/>Share</button>
                 <button type="button" onClick={() => void copyText(shareUrl,"share")} className="flex min-h-[86px] flex-col items-center justify-center gap-2 rounded-2xl bg-white/[.07] px-2 py-3 text-[13px] font-medium transition hover:bg-white/[.12] focus-visible:outline-2 focus-visible:outline-white">{copied==="share"?<Check size={24} strokeWidth={1.7}/>:<Link2 size={24} strokeWidth={1.7}/>}<span aria-live="polite">{copied==="share"?"Copied":"Copy link"}</span></button>
               </div>
               <div className="border-t border-white/10 pt-1">
                 {extraActions}
-                {allowEmbed && <button type="button" onClick={()=>setMode("share")} className={rowClass}><span className="flex items-center gap-3"><Code2 size={23} strokeWidth={1.7}/>Embed</span><ChevronRight size={17} className="text-white/40"/></button>}
+                {allowEmbed && <button type="button" onClick={()=>{setShowEmbedCode(true);setMode("share");}} className={rowClass}><span className="flex items-center gap-3"><Code2 size={23} strokeWidth={1.7}/>Embed</span><ChevronRight size={17} className="text-white/40"/></button>}
                 {allowDownload && (videoDownloadHref ? <a href={videoDownloadHref} onClick={onClose} className={rowClass}><span className="flex items-center gap-3"><Download size={23} strokeWidth={1.7}/>Download video</span></a> : videoUrl ? <button type="button" onClick={handleDownload} disabled={dlLoading} className={rowClass}><span className="flex items-center gap-3"><Download size={23} strokeWidth={1.7}/>{dlLoading?"Downloading…":"Download image"}</span></button> : null)}
                 {dlError && <p role="alert" className="px-2 text-xs text-red-400">{dlError}</p>}
                 <button type="button" onClick={()=>setMode("report-step1")} className={rowClass+" text-[#ff5065]"}><span className="flex items-center gap-3"><Flag size={23} strokeWidth={1.7}/>Report</span><ChevronRight size={17} className="text-white/40"/></button>
@@ -258,7 +253,7 @@ export default function VideoOptionsModal({
               {/* Share -> opens the Share screen (instead of copying) */}
               <button
                 type="button"
-                onClick={() => setMode("share")}
+                onClick={() => { setShowEmbedCode(false); setMode("share"); }}
                 className="w-full flex items-center justify-between rounded-xl border border-white/10 px-3 py-2.5 hover:bg-white/5 transition"
               >
                 <div className="flex items-center gap-2">
