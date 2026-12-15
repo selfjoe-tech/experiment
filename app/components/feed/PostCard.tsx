@@ -171,8 +171,13 @@ export default function PostCard({ post, viewerId, prioritizeImage = false }: { 
     else video.pause();
   };
   const clickVideo = () => {
-    if (clickTimer.current) clearTimeout(clickTimer.current);
-    clickTimer.current = setTimeout(toggleVideoPlayback, 220);
+    if (clickTimer.current) {
+      clearTimeout(clickTimer.current);
+      clickTimer.current = null;
+      void toggleLike(true);
+      return;
+    }
+    clickTimer.current = setTimeout(() => { clickTimer.current = null; toggleVideoPlayback(); }, 320);
   };
   const doubleClickVideo = () => {
     if (clickTimer.current) clearTimeout(clickTimer.current);
@@ -281,7 +286,7 @@ export default function PostCard({ post, viewerId, prioritizeImage = false }: { 
       {canFollow && !following && <button type="button" onClick={toggleFollow} disabled={followBusy} className="pr-2 text-xs font-semibold text-[#8ea4ff] hover:text-white">{followBusy ? "..." : "Follow"}</button>}
     </header>}
 
-    <div ref={mediaRef} className={`relative flex aspect-[4/5] max-h-[650px] w-full items-center justify-center overflow-hidden rounded-md ${post.type === "image" ? "mt-2 bg-[#090a0c]" : "bg-black"}`} onDoubleClick={doubleClickVideo}>
+    <div ref={mediaRef} className={`relative flex aspect-[4/5] max-h-[650px] w-full items-center justify-center overflow-hidden rounded-md ${post.type === "image" ? "mt-2 bg-[#090a0c]" : "bg-black"}`} onDoubleClick={post.type === "image" ? doubleClickVideo : undefined}>
       {post.type === "video" ?
         ((nearby || visible) ? <video ref={videoRef} src={visible ? post.src : undefined} poster={poster} loop playsInline muted={muted} preload={visible ? "metadata" : "none"}
           onLoadedMetadata={event => {
@@ -290,10 +295,10 @@ export default function PostCard({ post, viewerId, prioritizeImage = false }: { 
           }}
           onTimeUpdate={timeUpdate}
           onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
-          onClick={clickVideo}
           className="absolute inset-0 h-full w-full cursor-pointer object-cover" aria-label={post.title || "Video post"} /> : <div aria-hidden="true" className="absolute inset-0 bg-[#101114]"/>) :
         <Image src={post.src} alt={post.title || "Image post"} fill sizes="(max-width: 640px) 100vw, 520px" priority={prioritizeImage} className="object-contain" />}
       {post.type === "video" && <>
+        <button type="button" onClick={clickVideo} aria-label={playing ? "Pause video; double click to like" : "Play video; double click to like"} className="absolute inset-0 z-[5] touch-manipulation cursor-pointer bg-transparent focus-visible:outline-2 focus-visible:outline-white"/>
         {/* Creator information and original runtime sit ON the video, not outside it. */}
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-28 bg-gradient-to-b from-black/65 via-black/20 to-transparent" aria-hidden="true" />
         <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 px-3 pt-3 sm:px-4 sm:pt-4">

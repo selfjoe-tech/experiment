@@ -34,6 +34,11 @@ export function rankHome<T extends RankingRow>(rows:T[],limit:number,a=buildAffi
  for(let i=0;i<size;i++){
   const within=(days:number)=>pool.filter(p=>p.age<=days);
   let eligible=i===0&&within(HOME_CONFIG.firstDays).length?within(HOME_CONFIG.firstDays):i<fresh&&within(HOME_CONFIG.freshDays).length?within(HOME_CONFIG.freshDays):within(HOME_CONFIG.maxAgeDays).length?within(HOME_CONFIG.maxAgeDays):pool;
+  // Reserve one discovery slot for an eligible photo, when the batch has room.
+  if(i===Math.min(size-1,3)&&!out.some(r=>(r as RankingRow & {media_type?:string}).media_type==="image")){
+   const photos=pool.filter(p=>(p.r as RankingRow & {media_type?:string}).media_type==="image");
+   if(photos.length)eligible=photos;
+  }
   const prev=out.length?owner(out[out.length-1]):"";const diverse=eligible.filter(p=>!prev||owner(p.r)!==prev);if(diverse.length)eligible=diverse;
   const explore=i===fresh;const p=eligible.map(p=>({p,s:(explore?Math.min(4,p.score):p.score)+random()*(explore?4:0.6)-(counts.get(owner(p.r))||0)*1.4})).sort((x,y)=>y.s-x.s)[0].p;
   out.push(p.r);counts.set(owner(p.r),(counts.get(owner(p.r))||0)+1);pool.splice(pool.indexOf(p),1);

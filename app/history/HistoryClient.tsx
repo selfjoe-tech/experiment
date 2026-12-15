@@ -1,4 +1,5 @@
 "use client";
+import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Bookmark, ChevronDown, Heart, Image as ImageIcon, LoaderCircle, Play, Video } from "lucide-react";
@@ -308,6 +309,7 @@ export default function HistoryClient({ initialTab }: { initialTab: HistoryTab }
             </>
           )}
         </section>
+      <div className="mt-8 min-w-0 border-t border-white/10 pt-5"><StaticPageAdPair/></div>
       </main>
     </div>
   );

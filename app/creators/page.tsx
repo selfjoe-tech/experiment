@@ -1,3 +1,4 @@
+import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import DesktopShell from "@/app/components/feed/layout/DesktopShell";
@@ -50,6 +51,7 @@ export default async function CreatorsDirectory({searchParams}:Props){
       className="text-white/80 hover:underline">Previous</a>:<span/>}
     {profiles.length===limit&&<a href={`/creators?page=${page+1}`} className="text-white/80 hover:underline">Next page</a>}
    </nav>
-  </main>
+  <div className="mt-8 min-w-0 border-t border-white/10 pt-5"><StaticPageAdPair/></div>
+      </main>
  </div>;
 }
