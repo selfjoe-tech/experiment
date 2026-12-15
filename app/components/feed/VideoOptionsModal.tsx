@@ -1,8 +1,12 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
   X as XIcon,
+  ChevronLeft,
+  ChevronRight,
+  Flag,
   Share2,
   Code2,
   MessageSquareWarning,
@@ -29,6 +33,7 @@ type Props = {
   allowDownload?: boolean;
   initialMode?: "options" | "share" | "report-step1";
   extraActions?: React.ReactNode;
+  presentation?: "default" | "reels";
 };
 
 type Mode = "options" | "share" | "report-step1" | "report-step2" | "report-done";
@@ -80,7 +85,10 @@ export default function VideoOptionsModal({
   allowDownload = true,
   initialMode = "options",
   extraActions,
+  presentation = "default",
 }: Props) {
+  const reels = presentation === "reels";
+  const openerRef = useRef<HTMLElement | null>(null);
   const [origin, setOrigin] = useState("");
   const [copied, setCopied] = useState<"embed" | "share" | null>(null);
 
@@ -118,11 +126,6 @@ export default function VideoOptionsModal({
     }
   }, [open, initialMode]);
 
-  // Reset share panel when entering share mode
-  useEffect(() => {
-    if (mode !== "share") return;
-    setShowEmbedCode(false);
-  }, [mode]);
 
   if (!open) return null;
 
@@ -201,44 +204,56 @@ export default function VideoOptionsModal({
   const baseCardClass =
     "w-full max-w-[440px] rounded-2xl bg-[#15161a] border border-white/10 text-sm text-white shadow-[0_30px_110px_rgba(0,0,0,.8)] overflow-hidden";
 
-  const rowClass =
-    "w-full flex items-center justify-between rounded-lg border-b border-white/[.07] px-3 py-4 text-left hover:bg-white/[.05] transition";
+  const rowClass = reels
+    ? "flex min-h-12 w-full items-center justify-between px-2 py-3 text-left transition hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-white"
+    : "w-full flex items-center justify-between rounded-lg border-b border-white/[.07] px-3 py-4 text-left hover:bg-white/[.05] transition";
 
   const iconBubble = "inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/[.07]";
 
-  return (
-    <Portal>
-      <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/80 px-3 backdrop-blur-sm">
-        <div className={baseCardClass}>
-          
-
-          <div className="flex items-center justify-between px-5 pt-4 pb-2">
-            <h2 className="text-base font-semibold">
-              {mode === "share"
-                ? "Share"
-                : mode.startsWith("report")
-                ? "Report Content"
-                : "Options"}
-            </h2>
-
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-full p-2 transition hover:bg-white/10"
-              aria-label="Close"
-            >
-              <XIcon className="h-4 w-4" />
+  const title = mode === "share" ? "Share" : mode.startsWith("report") ? "Report" : "Options";
+  const back = () => {
+    if (mode === "report-step2") setMode("report-step1");
+    else if (initialMode === "options") setMode("options");
+    else onClose();
+  };
+  const content = <>
+          {reels && <div aria-hidden="true" className="mx-auto mt-3 h-1 w-10 shrink-0 rounded-full bg-white/25 sm:hidden"/>}
+          <div className={reels ? "relative flex min-h-14 shrink-0 items-center justify-center px-12" : "flex items-center justify-between px-5 pt-4 pb-2"}>
+            {reels && mode !== "options" && mode !== "report-done" && <button type="button" onClick={back}
+              aria-label="Back" className="absolute left-3 grid h-10 w-10 place-items-center rounded-full hover:bg-white/5">
+              <ChevronLeft size={24}/>
+            </button>}
+            {reels ? <DialogPrimitive.Title className="text-[15px] font-semibold tracking-tight">{title}</DialogPrimitive.Title>
+              : <h2 className="text-base font-semibold">{title}</h2>}
+            <button type="button" onClick={onClose} aria-label="Close"
+              className={reels ? "absolute right-3 grid h-10 w-10 place-items-center rounded-full hover:bg-white/5" : "rounded-full p-2 transition hover:bg-white/10"}>
+              <XIcon className={reels ? "h-5 w-5" : "h-4 w-4"}/>
             </button>
           </div>
-
+          <div className={reels ? "min-h-0 overflow-y-auto overscroll-contain" : ""}>
           {/* ===================== OPTIONS ===================== */}
-          {mode === "options" && (
+          {mode === "options" && reels && (
+            <div className="px-4 pb-5">
+              <div className="grid grid-cols-2 gap-3 pb-4">
+                <button type="button" onClick={() => { setShowEmbedCode(false); setMode("share"); }} className="flex min-h-[86px] flex-col items-center justify-center gap-2 rounded-2xl bg-white/[.07] px-2 py-3 text-[13px] font-medium transition hover:bg-white/[.12] focus-visible:outline-2 focus-visible:outline-white"><Share2 size={24} strokeWidth={1.7}/>Share</button>
+                <button type="button" onClick={() => void copyText(shareUrl,"share")} className="flex min-h-[86px] flex-col items-center justify-center gap-2 rounded-2xl bg-white/[.07] px-2 py-3 text-[13px] font-medium transition hover:bg-white/[.12] focus-visible:outline-2 focus-visible:outline-white">{copied==="share"?<Check size={24} strokeWidth={1.7}/>:<Link2 size={24} strokeWidth={1.7}/>}<span aria-live="polite">{copied==="share"?"Copied":"Copy link"}</span></button>
+              </div>
+              <div className="border-t border-white/10 pt-1">
+                {extraActions}
+                {allowEmbed && <button type="button" onClick={()=>{setShowEmbedCode(true);setMode("share");}} className={rowClass}><span className="flex items-center gap-3"><Code2 size={23} strokeWidth={1.7}/>Embed</span><ChevronRight size={17} className="text-white/40"/></button>}
+                {allowDownload && (videoDownloadHref ? <a href={videoDownloadHref} onClick={onClose} className={rowClass}><span className="flex items-center gap-3"><Download size={23} strokeWidth={1.7}/>Download video</span></a> : videoUrl ? <button type="button" onClick={handleDownload} disabled={dlLoading} className={rowClass}><span className="flex items-center gap-3"><Download size={23} strokeWidth={1.7}/>{dlLoading?"Downloading…":"Download image"}</span></button> : null)}
+                {dlError && <p role="alert" className="px-2 text-xs text-red-400">{dlError}</p>}
+                <button type="button" onClick={()=>setMode("report-step1")} className={rowClass+" text-[#ff5065]"}><span className="flex items-center gap-3"><Flag size={23} strokeWidth={1.7}/>Report</span><ChevronRight size={17} className="text-white/40"/></button>
+              </div>
+            </div>
+          )}
+          {mode === "options" && !reels && (
             <div className="px-5 pb-5 space-y-2 max-h-[65dvh] overflow-y-auto">
               {extraActions}
               {/* Share -> opens the Share screen (instead of copying) */}
               <button
                 type="button"
-                onClick={() => setMode("share")}
+                onClick={() => { setShowEmbedCode(false); setMode("share"); }}
                 className="w-full flex items-center justify-between rounded-xl border border-white/10 px-3 py-2.5 hover:bg-white/5 transition"
               >
                 <div className="flex items-center gap-2">
@@ -406,13 +421,13 @@ export default function VideoOptionsModal({
               </div>
 
               {/* Back */}
-              <button
+              {!reels && <button
                 type="button"
                 onClick={() => initialMode === "options" ? setMode("options") : onClose()}
                 className="w-full h-10 rounded-full border border-white/20 text-xs font-semibold text-white/80 hover:bg-white/5 transition"
               >
                 Back
-              </button>
+              </button>}
 
               {/* (optional) show URL for debugging */}
               
@@ -526,7 +541,27 @@ export default function VideoOptionsModal({
               </button>
             </div>
           )}
-        </div>
+          </div>
+  </>;
+
+  if (reels) return (
+    <DialogPrimitive.Root open={open} onOpenChange={value => { if (!value) onClose(); }}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="fixed inset-0 z-[240] bg-black/65 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none"/>
+        <DialogPrimitive.Content
+          aria-describedby={undefined}
+          onOpenAutoFocus={() => { openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; }}
+          onCloseAutoFocus={event => { if(openerRef.current?.isConnected){event.preventDefault();openerRef.current.focus();} }}
+          className="fixed inset-x-0 bottom-0 z-[241] flex max-h-[min(82dvh,640px)] w-full flex-col overflow-hidden rounded-t-[22px] bg-[#262626] pb-[env(safe-area-inset-bottom,0px)] text-sm text-white outline-none data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom-4 motion-reduce:animate-none sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[400px] sm:max-w-[calc(100%-2rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:pb-0 sm:data-[state=open]:slide-in-from-bottom-0">
+          {content}
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+  return (
+    <Portal>
+      <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/80 px-3 backdrop-blur-sm">
+        <div className={baseCardClass}>{content}</div>
       </div>
     </Portal>
   );
