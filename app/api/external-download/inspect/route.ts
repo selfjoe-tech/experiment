@@ -16,7 +16,9 @@ async function inspect(input: unknown) {
   } catch (error) {
     const status = error instanceof ExtractorError ? error.status : 502;
     const message = error instanceof ExtractorError ? error.message : "Video extraction is currently unavailable.";
-    return NextResponse.json({ error: message }, {
+    const code = error instanceof ExtractorError ? error.code : "INTERNAL_ERROR";
+    console.warn("[external-download/inspect] lookup failed", { code, status, upstreamStatus: error instanceof ExtractorError ? error.upstreamStatus ?? null : null });
+    return NextResponse.json({ error: message, code }, {
       status,
       headers: { "Cache-Control": "no-store" },
     });
