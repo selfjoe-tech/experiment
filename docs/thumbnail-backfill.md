@@ -1,0 +1,7 @@
+# Permanent video thumbnails and sitemap maintenance
+
+The new public-video thumbnail endpoint extracts a small JPEG at ~1 second on the server from the existing owner-scoped public R2 object. New eligible uploads send only a media ID. No new mobile decoder, no database migration, and no extra dependencies. Existing posters are not overwritten. Temporary files are removed and inputs are capped at 100 MiB. If processing fails, the video remains available.
+
+Daily Vercel cron uses the existing CRON_SECRET and processes at most two missing thumbnails. For the existing backlog, after the production deployment has passed checks, run `node --env-file=.env.local scripts/backfill-video-thumbnails.mjs 65` from the repository root with your existing secure CRON_SECRET configured locally. Each request is bounded; the cursor advances past failures. Do not commit or print credentials. Review failed IDs and rerun as needed. Server usage is subject to existing Vercel/R2 quotas.
+
+Verify the sitemap index and static XML, including /explore/videos and /app. Test with a neutral sample video: verify the public JPEG, media.thumbnail_path, Home poster, watch page VideoObject metadata, and video sitemap thumbnail_loc. Check deletion cleanup. Verify old /explore/gifs redirects. Resubmit https://goongram.com/sitemap.xml in the verified Google Search Console property after deployment. Indexing is not guaranteed.

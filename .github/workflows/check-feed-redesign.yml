@@ -61,5 +61,7 @@ jobs:
           fi
       - name: Validate Python downloader syntax
         run: python3 -m py_compile services/video-downloader/app.py
+      - name: Validate canonical sitemap routes
+        run: node --experimental-strip-types --test tests/sitemapRoutes.test.mjs
       - name: Production build
         run: npm run build

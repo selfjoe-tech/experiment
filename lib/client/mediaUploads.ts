@@ -146,6 +146,11 @@ export async function uploadTrimmedVideo(
     tags: form.tags ?? [],
   });
 
+  // Only send the saved media ID. Server-side generation uses the existing R2 file.
+  // A temporary failure never fails a completed upload; the backfill can retry.
+  try {
+    await fetch("/api/seo/thumbnails", { method:"POST", credentials:"same-origin", headers:{"Content-Type":"application/json"}, body:JSON.stringify({id:row.id}), signal:AbortSignal.timeout(3000) });
+  } catch { /* Scheduled backfill handles missed requests. */ }
   opts?.onUploadProgress?.(100);
   return row;
 }
