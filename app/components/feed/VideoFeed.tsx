@@ -173,7 +173,7 @@ export default function VideoFeed({
       const excludeIds = Array.from(seenIdsRef.current);
 
       const batch = activeTab === "following"
-        ? await fetchFollowingVideosBatch({ limit: BATCH_SIZE, excludeIds, page: Math.floor(excludeIds.length / BATCH_SIZE) })
+        ? await fetchFollowingVideosBatch({ limit: BATCH_SIZE, excludeIds })
         : activeTab === "forYou"
           ? await fetchForYouVideosBatch({ limit: BATCH_SIZE, excludeIds })
           : await fetchTrendingVideosBatch({ limit: BATCH_SIZE, excludeIds });

@@ -105,7 +105,7 @@ export default function ReelsPage() {
   );
 }
 
-function ForYouLoginGate({ onBrowseForYou }: { onBrowseForYou: () => void }) {
+function FollowingLoginGate({ onBrowseForYou }: { onBrowseForYou: () => void }) {
   return (
     <main
       aria-label="Sign in to view your Following feed"

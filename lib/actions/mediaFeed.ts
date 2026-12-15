@@ -506,7 +506,7 @@ export async function fetchImageById(
 type ForYouParams = { limit: number; excludeIds?: number[] };
 
 /** Chronological feed from creators the current user actually follows. */
-export async function fetchFollowingVideosBatch({ limit, excludeIds = [], page = 0 }: ForYouParams & { page?: number }): Promise<Video[]> {
+export async function fetchFollowingVideosBatch({ limit, excludeIds = [] }: ForYouParams): Promise<Video[]> {
   const userId = await getCurrentUserId();
   if (!userId) return [];
   const follows = await supabase.from("follows").select("followee_id").eq("follower_id", userId);
@@ -514,9 +514,11 @@ export async function fetchFollowingVideosBatch({ limit, excludeIds = [], page =
   const ids = (follows.data ?? []).map(row => row.followee_id).filter(Boolean);
   if (!ids.length) return [];
   const size = Math.max(1, Math.min(20, Math.floor(limit)));
-  const { data, error } = await supabase.from("media").select(`id, owner_id, storage_path, title, description, like_count, view_count, created_at, tags, owner:profiles!media_owner_id_fkey(id,username,avatar_url,verified)`)
-    .eq("media_type","video").not("storage_path","is",null).in("owner_id",ids)
-    .order("created_at",{ascending:false}).order("id",{ascending:false}).range(page*size,page*size+size-1);
+  let query = supabase.from("media").select(`id, owner_id, storage_path, title, description, like_count, view_count, created_at, tags, owner:profiles!media_owner_id_fkey(id,username,avatar_url,verified)`)
+    .eq("media_type","video").not("storage_path","is",null).in("owner_id",ids);
+  const safeIds = excludeIds.filter(id=>Number.isSafeInteger(id)&&id>0);
+  if(safeIds.length) query=query.not("id","in",`(${safeIds.join(",")})`);
+  const { data,error }=await query.order("created_at",{ascending:false}).order("id",{ascending:false}).limit(size);
   if (error) throw new Error(error.message);
   const excluded = new Set(excludeIds);
   return (data ?? []).filter(row => !excluded.has(Number(row.id))).map(row => {
