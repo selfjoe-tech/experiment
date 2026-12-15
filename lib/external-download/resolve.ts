@@ -1,7 +1,7 @@
 import "server-only";
 import { parseExternalVideoUrl, type ExternalPlatform, type ExternalVideoInfo, type VideoQuality } from "@/lib/external-download";
 
-export type DownloadSource = { url: string; quality: VideoQuality; label: string };
+export type DownloadSource = { url: string; quality: VideoQuality; label: string; size?: number | null; bitrate?: number };
 export type ResolvedExternalVideo = ExternalVideoInfo & { sources: DownloadSource[] };
 
 export class ExtractorError extends Error {
@@ -9,7 +9,6 @@ export class ExtractorError extends Error {
 }
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
-const LEVELS: VideoQuality[] = [1080, 720, 480, 360, 240];
 const obj = (v: unknown): Record<string, unknown> =>
   v && typeof v === "object" && !Array.isArray(v) ? v as Record<string, unknown> : {};
 const txt = (v: unknown, max = 180): string | null =>
@@ -35,51 +34,6 @@ function usableMediaUrl(input: unknown, context = ""): string | null {
   return extension || stream || (knownHost && /\b(video|play|download|hd|sd|media|source|file)\b/i.test(context)) ? url.href : null;
 }
 
-function guessQuality(entry: unknown, path = ""): VideoQuality {
-  const value = obj(entry);
-  const hint = [value.quality, value.resolution, value.height, value.label, path].filter(x => x !== null && x !== undefined).join(" ");
-  const match = /(?:^|[^\d])(1080|720|480|360|240)(?:p|[^\d]|$)/i.exec(hint);
-  if (match) return Number(match[1]) as VideoQuality;
-  if (/\b(sd|low)\b/i.test(hint)) return 480;
-  if (/\b(hd|high)\b/i.test(hint)) return 720;
-  return "best";
-}
-
-function collectSources(payload: unknown): DownloadSource[] {
-  const found: DownloadSource[] = [];
-  const seen = new Set<string>();
-  const walk = (value: unknown, context: string, depth: number) => {
-    if (depth > 7 || found.length >= 24) return;
-    if (typeof value === "string") {
-      const url = usableMediaUrl(value, context);
-      if (url && !seen.has(url)) {
-        seen.add(url);
-        found.push({ url, quality: guessQuality(null, context), label: context || "Video" });
-      }
-      return;
-    }
-    if (Array.isArray(value)) {
-      value.slice(0, 24).forEach((v, i) => walk(v, context + " " + i, depth + 1));
-      return;
-    }
-    const entry = obj(value);
-    const level = guessQuality(entry, context);
-    for (const [key, v] of Object.entries(entry).slice(0, 64)) {
-      if (/thumbnail|poster|cover|avatar|image|photo|preview/i.test(key)) continue;
-      if (typeof v === "string") {
-        const url = usableMediaUrl(v, context + " " + key);
-        if (!url || seen.has(url)) continue;
-        seen.add(url);
-        found.push({ url, quality: level === "best" ? guessQuality(null, key) : level, label: txt(entry.quality || entry.resolution || entry.label, 40) || key });
-      } else if (v && typeof v === "object") {
-        walk(v, context + " " + key, depth + 1);
-      }
-    }
-  };
-  walk(payload, "", 0);
-  return found;
-}
-
 function makeResult(
   platform: ExternalPlatform,
   details: { title?: unknown; uploader?: unknown; duration?: unknown; thumbnail?: unknown },
@@ -87,12 +41,19 @@ function makeResult(
 ): ResolvedExternalVideo {
   const seen = new Set<string>();
   const sources = input.filter(item => {
-    if (!usableMediaUrl(item.url, "video") || seen.has(item.url)) return false;
+    if (!isSafeProxySource(item.url, platform) || seen.has(item.url)) return false;
     seen.add(item.url);
     return true;
-  }).sort((a, b) => (b.quality === "best" ? 2000 : b.quality) - (a.quality === "best" ? 2000 : a.quality)).slice(0, 12);
-  if (!sources.length) throw new ExtractorError("No downloadable video file was found. The post may be unavailable or restricted.");
-  const q: VideoQuality[] = sources.map(source => source.quality);
+  }).sort((a, b) =>
+    (b.quality === "best" ? 0 : b.quality) - (a.quality === "best" ? 0 : a.quality)
+    || (b.bitrate || 0) - (a.bitrate || 0)
+  ).slice(0, 24);
+  if (!sources.length) throw new ExtractorError("No downloadable MP4 file was found. The post may be unavailable or restricted.");
+  const unique = sources.filter((item, i) => item.quality !== "best" && sources.findIndex(x => x.quality === item.quality) === i);
+  const qualityOptions: ExternalVideoInfo["qualityOptions"] = [
+    { quality: "best", label: "Highest quality" + (sources[0].quality !== "best" ? " · " + sources[0].label : ""), size: sources[0].size ?? null },
+    ...unique.map(item => ({ quality: item.quality, label: item.label, size: item.size ?? null })),
+  ];
   const thumb = txt(details.thumbnail, 4096);
   return {
     title: txt(details.title) || "Video from " + platform,
@@ -100,19 +61,10 @@ function makeResult(
     duration: number(details.duration),
     thumbnail: thumb && /^https:\/\//.test(thumb) ? thumb : null,
     platform,
-    qualities: ["best", ...LEVELS.filter(x => q.includes(x))],
+    qualities: qualityOptions.map(option => option.quality),
+    qualityOptions,
     sources,
   };
-}
-
-async function deadline<T>(request: Promise<T>, timeoutMs = 18000): Promise<T> {
-  let id: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      request,
-      new Promise<T>((_, reject) => { id = setTimeout(() => reject(new ExtractorError("The video source timed out.", 504)), timeoutMs); }),
-    ]);
-  } finally { if (id) clearTimeout(id); }
 }
 
 async function getJson(url: string, moreHeaders: Record<string, string> = {}): Promise<Record<string, unknown>> {
@@ -121,52 +73,56 @@ async function getJson(url: string, moreHeaders: Record<string, string> = {}): P
     cache: "no-store", redirect: "error", signal: AbortSignal.timeout(12000),
   });
   if (!response.ok) throw new ExtractorError(
-    response.status === 404 ? "The video was not found." : "The video provider did not return a usable response.",
-    response.status === 429 ? 429 : 422,
+    response.status === 404 ? "The video was not found." :
+      response.status === 401 || response.status === 403 ? "This post is private or unavailable." :
+      response.status === 429 ? "The video provider is busy. Try again later." : "The video provider did not return a usable response.",
+    response.status === 429 ? 429 : response.status === 401 || response.status === 403 ? 403 : response.status === 404 ? 404 : 502,
   );
   return obj(await response.json());
 }
 
+// Use the provider's documented v2 public post endpoint and exact MP4 variants.
 async function viaFxTwitter(url: string): Promise<ResolvedExternalVideo> {
   const id = new URL(url).pathname.match(/\/status\/(\d+)/)?.[1];
   if (!id) throw new ExtractorError("Invalid X post.");
-  const response = await getJson("https://api.fxtwitter.com/status/" + id);
-  const tweet = obj(response.tweet);
+  const response = await getJson("https://api.fxtwitter.com/2/status/" + id);
+  const tweet = obj(response.status);
+  if (response.code !== 200 || tweet.type !== "status") {
+    throw new ExtractorError("This public X post is unavailable or restricted.");
+  }
   const media = obj(tweet.media);
   const videos = Array.isArray(media.videos) ? media.videos : [];
   const first = obj(videos[0]);
   const sources: DownloadSource[] = [];
-  for (const item of videos.slice(0, 4)) {
-    const video = obj(item);
-    const formats = Array.isArray(video.formats) ? video.formats : [];
-    for (const f of formats) {
-      const variant = obj(f);
-      if (variant.container !== "mp4" && !String(variant.url || "").includes(".mp4")) continue;
-      const mediaUrl = usableMediaUrl(variant.url, "video");
-      if (mediaUrl) sources.push({ url: mediaUrl, quality: guessQuality(variant, ""), label: String(variant.height || "Video") });
-    }
-    const primary = usableMediaUrl(video.url, "video");
-    if (primary) sources.push({ url: primary, quality: guessQuality(video), label: "Video" });
-  }
+  const formats = Array.isArray(first.formats) ? first.formats : [];
+  const add = (entry: Record<string, unknown>, isPrimary = false) => {
+    const raw = typeof entry.url === "string" ? entry.url : "";
+    if (entry.container && entry.container !== "mp4") return;
+    if (!/\.mp4(?:[?#]|$)/i.test(raw) || !isSafeProxySource(raw, "x")) return;
+    const mediaUrl = usableMediaUrl(raw, "video");
+    if (!mediaUrl) return;
+    // X CDN paths usually carry exact dimensions when metadata omits them.
+    const dimensions = new URL(mediaUrl).pathname.match(/\/(\d{2,4})x(\d{2,4})\//);
+    const valid = (v: unknown) => {
+      const n = number(v);
+      return n !== null && Number.isInteger(n) && n > 0 && n <= 8192 ? n : null;
+    };
+    const width = valid(entry.width) ?? valid(dimensions?.[1]);
+    const height = valid(entry.height) ?? valid(dimensions?.[2]);
+    const quality = width && height ? Math.min(width, height) : "best";
+    const label = width && height ? width + " × " + height + " · " + quality + "p" : "Original MP4";
+    const bitrate = number(entry.bitrate) ?? 0;
+    const size = number(entry.size ?? (isPrimary ? entry.filesize : null));
+    sources.push({ url: mediaUrl, quality, label, size: size && size > 0 ? size : null, bitrate });
+  };
+  // Variants belong to the same video, never mix qualities from other videos.
+  for (const item of formats.slice(0, 32)) add(obj(item));
+  if (!sources.length || !sources.some(item => item.url === first.url)) add(first, true);
   const author = obj(tweet.author);
   return makeResult("x", {
     title: tweet.text, uploader: author.screen_name || author.name,
     duration: first.duration, thumbnail: first.thumbnail_url,
   }, sources);
-}
-
-async function viaBtch(url: string, platform: "x"): Promise<ResolvedExternalVideo> {
-  const sdk = await import("btch-downloader");
-  const data: unknown = await deadline(sdk.twitter(url));
-  const root = obj(data);
-  const inner = obj(root.data);
-  const first = Array.isArray(root.data) ? obj(root.data[0]) : inner;
-  return makeResult(platform, {
-    title: root.title || inner.title || first.title || root.caption || first.caption,
-    uploader: root.author || root.username || inner.username || first.username,
-    duration: root.duration || inner.duration || first.duration,
-    thumbnail: root.thumbnail || inner.thumbnail || first.thumbnail,
-  }, collectSources(data));
 }
 
 async function viaRedgifs(url: string): Promise<ResolvedExternalVideo> {
@@ -196,8 +152,7 @@ export async function resolveExternalVideo(raw: unknown): Promise<ResolvedExtern
   if (!parsed) throw new ExtractorError("Paste a valid public video post link.", 400);
   try {
     if (parsed.platform === "redgifs") return await viaRedgifs(parsed.url);
-    try { return await viaBtch(parsed.url, "x"); }
-    catch { return await viaFxTwitter(parsed.url); }
+    return await viaFxTwitter(parsed.url);
   } catch (error) {
     if (error instanceof ExtractorError) throw error;
     throw new ExtractorError("The video could not be extracted from this public post. Try another link.");
@@ -206,8 +161,9 @@ export async function resolveExternalVideo(raw: unknown): Promise<ResolvedExtern
 
 export function selectSource(resolved: ResolvedExternalVideo, quality: VideoQuality): DownloadSource {
   if (quality === "best") return resolved.sources[0];
-  const ranked = resolved.sources.filter(x => x.quality !== "best").sort((a,b) => Number(b.quality) - Number(a.quality));
-  return ranked.find(x => Number(x.quality) <= quality) || ranked[ranked.length - 1] || resolved.sources[0];
+  const exact = resolved.sources.find(x => x.quality === quality);
+  if (!exact) throw new ExtractorError("That resolution is no longer available. Check the video again.", 422);
+  return exact;
 }
 
 export function isSafeProxySource(input: string, platform: ExternalPlatform) {

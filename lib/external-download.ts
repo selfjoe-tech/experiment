@@ -4,7 +4,15 @@ export const EXTERNAL_VIDEO_PLATFORMS = [
 ] as const;
 
 export type ExternalPlatform = (typeof EXTERNAL_VIDEO_PLATFORMS)[number]["key"];
-export type VideoQuality = "best" | 1080 | 720 | 480 | 360 | 240;
+export type VideoQuality = "best" | number;
+export type QualityOption = { quality: VideoQuality; label: string; size: number | null };
+
+export function parseVideoQuality(value: unknown): VideoQuality | null {
+  if (value === "best" || value === undefined || value === null) return "best";
+  if (typeof value !== "number" && (typeof value !== "string" || !/^\d{1,4}$/.test(value))) return null;
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 1 && n <= 8192 ? n : null;
+}
 
 export type ExternalVideoInfo = {
   title: string;
@@ -13,6 +21,7 @@ export type ExternalVideoInfo = {
   thumbnail: string | null;
   platform: ExternalPlatform;
   qualities: VideoQuality[];
+  qualityOptions: QualityOption[];
 };
 
 const ALLOWED_HOSTS: Record<string, ExternalPlatform> = {

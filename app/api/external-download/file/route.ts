@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { parseExternalVideoUrl, type VideoQuality } from "@/lib/external-download";
+import { parseExternalVideoUrl, parseVideoQuality } from "@/lib/external-download";
 import {
   downloadFilename, EXTRACTOR_USER_AGENT, isSafeProxySource,
   resolveExternalVideo, selectSource,
@@ -10,7 +10,6 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 const MAX_RELAY_BYTES = 150 * 1024 * 1024;
-const Q = ["best", "1080", "720", "480", "360", "240"];
 
 function validSignature(input: string, signature: string, secret: string) {
   if (!/^[a-f0-9]{64}$/i.test(signature)) return false;
@@ -32,7 +31,8 @@ export async function GET(request: Request) {
   const expires = search.get("expires") || "";
   const signature = search.get("signature") || "";
   const parsed = parseExternalVideoUrl(raw);
-  if (!parsed || !Q.includes(quality)) return bad("Invalid video request.");
+  const selectedQuality = parseVideoQuality(quality);
+  if (!parsed || selectedQuality === null) return bad("Invalid video request.");
   if (!/^\d{10}$/.test(expires) || Number(expires) < Date.now() / 1000 ||
       Number(expires) > Date.now() / 1000 + 120) return bad("Download link expired.", 403);
   const secret = process.env.VIDEO_DOWNLOADER_SECRET || process.env.SUPABASE_SECRET_KEY;
@@ -42,7 +42,7 @@ export async function GET(request: Request) {
 
   try {
     const info = await resolveExternalVideo(parsed.url);
-    const source = selectSource(info, quality === "best" ? "best" : Number(quality) as VideoQuality);
+    const source = selectSource(info, selectedQuality);
     if (!isSafeProxySource(source.url, parsed.platform)) return bad("This media host does not support the download relay.", 422);
 
     let currentUrl = source.url;
@@ -84,7 +84,7 @@ export async function GET(request: Request) {
       },
     }));
 
-    const filename = downloadFilename(parsed.platform, parsed.url);
+    const filename = downloadFilename(parsed.platform, parsed.url).replace(/\.mp4$/, source.quality === "best" ? ".mp4" : "-" + source.quality + "p.mp4");
     const headers = new Headers({
       "Content-Type": mime.startsWith("video/") ? mime : "application/octet-stream",
       "Content-Disposition": "attachment; filename=\"" + filename + "\"",

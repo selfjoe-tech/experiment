@@ -1,25 +1,21 @@
 import { createHmac } from "node:crypto";
 import { NextResponse } from "next/server";
-import { parseExternalVideoUrl, type VideoQuality } from "@/lib/external-download";
+import { parseExternalVideoUrl, parseVideoQuality } from "@/lib/external-download";
 import { downloadFilename, ExtractorError, isSafeProxySource, resolveExternalVideo, selectSource } from "@/lib/external-download/resolve";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-function parseQuality(value: unknown): VideoQuality {
-  return value === "best" ? "best" :
-    [1080, 720, 480, 360, 240].includes(Number(value)) ? Number(value) as VideoQuality : "best";
-}
-
 async function getLink(url: unknown, rawQuality: unknown) {
   const parsed = parseExternalVideoUrl(url);
   if (!parsed) return NextResponse.json({ error: "Invalid video post link." }, { status: 400 });
-  const quality = parseQuality(rawQuality);
+  const quality = parseVideoQuality(rawQuality);
+  if (quality === null) return NextResponse.json({ error: "Invalid resolution." }, { status: 400 });
   try {
     const video = await resolveExternalVideo(parsed.url);
     const source = selectSource(video, quality);
-    const filename = downloadFilename(parsed.platform, parsed.url);
+    const filename = downloadFilename(parsed.platform, parsed.url).replace(/\.mp4$/, source.quality === "best" ? ".mp4" : "-" + source.quality + "p.mp4");
 
     // Existing Supabase server secret is used only to authenticate the
     // short-lived optional fallback. It is never exposed to the browser.

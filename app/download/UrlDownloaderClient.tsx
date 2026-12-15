@@ -210,7 +210,7 @@ export default function UrlDownloaderClient() {
     }
   }
 
-  async function startDownload() {
+  async function startDownload(selectedQuality: VideoQuality = quality) {
     if (!target || status !== "idle") return;
     setError("");
     setDownloadStarted(false);
@@ -231,7 +231,7 @@ export default function UrlDownloaderClient() {
         // Resolve this public social post on Goongram's existing Vercel
         // function, then transfer video bytes using the visitor's browser.
         const data = await postJson("/api/external-download/link", {
-          url: target.url, quality,
+          url: target.url, quality: selectedQuality,
         }) as { downloadUrl?: string; filename?: string; fallbackUrl?: string | null };
         if (!data.downloadUrl) throw new Error("The extractor did not return a video file.");
 
@@ -245,7 +245,7 @@ export default function UrlDownloaderClient() {
           // Some platform CDNs block cross-origin browser fetches. Only
           // attempt the restricted signed same-origin relay in that case.
           const reason = directError instanceof Error ? directError.message : "";
-          const blocked = /Failed to fetch|Load failed|NetworkError|HTTP (401|403|404|429)/i.test(reason);
+          const blocked = /Failed to fetch|Load failed|NetworkError/i.test(reason);
           if (!blocked || !data.fallbackUrl) throw directError;
           setProgress(null);
           await downloadInBrowser(
@@ -286,13 +286,13 @@ export default function UrlDownloaderClient() {
           <Link2 className="shrink-0 text-white/45" size={19} />
           <input
             id="external-video-url" type="url" inputMode="url" autoCapitalize="none"
-            autoComplete="off" spellCheck={false} value={url}
+            autoComplete="off" spellCheck={false} value={url} disabled={status !== "idle"}
             onChange={(event) => resetInput(event.target.value)}
             placeholder="https://x.com/username/status/123456789"
             required
             className="h-14 min-w-0 flex-1 bg-transparent text-[13px] text-white outline-none placeholder:text-white/35 sm:text-[14px]"
           />
-          {!!url && <button type="button" onClick={() => resetInput("")}
+          {!!url && <button type="button" disabled={status !== "idle"} onClick={() => resetInput("")}
             className="shrink-0 rounded-md px-2 py-1 text-xs text-white/45 transition hover:bg-white/10 hover:text-white">
             Clear
           </button>}
@@ -300,7 +300,7 @@ export default function UrlDownloaderClient() {
         <button type="submit" disabled={status !== "idle"}
           className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-pink-500 px-5 text-[14px] font-semibold text-white transition hover:bg-pink-400 disabled:cursor-wait disabled:opacity-60">
           {status === "inspecting" ? <LoaderCircle size={18} className="animate-spin" /> : <ArrowDownToLine size={18} />}
-          {status === "inspecting" ? "Checking link..." : "Get video"}
+          {status === "inspecting" ? "Checking link..." : "Download Video"}
         </button>
         <p className="mt-4 text-[11px] leading-5 text-white/40">
           Supported public videos from X and Redgifs can be downloaded alongside Goongram and direct video files.
@@ -344,18 +344,27 @@ export default function UrlDownloaderClient() {
         </div>
         <div className="border-t border-white/10 p-5 sm:p-6">
           {target.kind === "external" && <>
-            <label htmlFor="download-quality" className="mb-2 block text-[13px] font-medium text-white">Video quality</label>
-            <select id="download-quality" value={String(quality)}
-              onChange={(event) => setQuality(event.target.value === "best" ? "best" : Number(event.target.value) as VideoQuality)}
+            <label htmlFor="download-quality" className="mb-2 block text-[13px] font-medium text-white">Video resolution</label>
+            <select id="download-quality" value={String(quality)} disabled={status !== "idle"}
+              onChange={(event) => setQuality(event.target.value === "best" ? "best" : Number(event.target.value))}
               className="mb-4 h-12 w-full rounded-xl border border-white/15 bg-[#0b0d10] px-3 text-[13px] text-white outline-none focus:border-pink-400/70">
-              {target.info.qualities.map((q) => <option key={q} value={q}>{q === "best" ? "Best available" : "Up to " + q + "p"}</option>)}
+              {target.info.qualityOptions.map(option => <option key={option.quality} value={option.quality}>
+                {option.label}{option.size ? " · " + readableSize(option.size) : ""}
+              </option>)}
             </select>
+            <button type="button" disabled={status !== "idle"} onClick={() => { void startDownload(); }}
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-pink-500 px-5 text-sm font-semibold text-white transition hover:bg-pink-400 disabled:cursor-wait disabled:opacity-60">
+              {status === "downloading" ? <LoaderCircle size={18} className="animate-spin"/> : <ArrowDownToLine size={18}/>}
+              {status === "downloading" ? "Downloading..." : "Download MP4"}
+            </button>
+            <button type="button" disabled={status !== "idle"} onClick={() => resetInput("")}
+              className="mt-3 w-full rounded-xl border border-white/15 px-4 py-3 text-sm text-white/65 hover:bg-white/5 disabled:opacity-50">Try another link</button>
           </>}
-          <button type="button" disabled={status !== "idle"} onClick={() => { void startDownload(); }}
+          {target.kind !== "external" && <button type="button" disabled={status !== "idle"} onClick={() => { void startDownload(); }}
             className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-pink-500 px-5 text-sm font-semibold text-white transition hover:bg-pink-400 disabled:cursor-wait disabled:opacity-60">
             {status === "downloading" ? <LoaderCircle size={18} className="animate-spin"/> : <ArrowDownToLine size={18}/>}
             {status === "downloading" ? "Downloading..." : target.kind === "goongram" ? "Open download page" : "Download video"}
-          </button>
+          </button>}
           {status === "downloading" && target.kind !== "goongram" && (
             <p role="status" className="mt-3 text-center text-xs text-white/65">
               {progress !== null ? "Downloaded " + progress + "%" : "Transferring video to your device..."}
