@@ -302,3 +302,50 @@ body:has(.goongram-bottom-banner[data-banner-open="true"]) .goongram-video-capti
 body:has(.goongram-bottom-banner[data-banner-open="true"]) .goongram-video-actions {
   margin-bottom: var(--goongram-banner-height);
 }
+
+/* Reels uses the same dynamic viewport in browser and standalone PWA.
+   Ads retain their zones; scrolling is confined to their existing rail. */
+.reels-page { padding-top: calc(115px + env(safe-area-inset-top, 0px)); padding-bottom: calc(61px + env(safe-area-inset-bottom, 0px)); }
+.reels-page .reels-tabs { top: calc(74px + env(safe-area-inset-top, 0px)); }
+.reels-page > header { top: env(safe-area-inset-top, 0px); }
+.reels-ad-space { max-height: min(164px, 18dvh); overflow: auto; overscroll-behavior: contain; }
+.reels-card { container-type: size; }
+.reels-card .reels-actions { right: 8px; bottom: 18px; gap: 7px; }
+.reels-card .reels-caption { bottom: 10px; left: 12px; right: 12px; padding-right: 56px; gap: 5px; }
+.reels-card .reels-caption > * + * { margin-top: 5px; }
+.reels-card .reels-actions button { width: 42px; height: 42px; }
+.reels-card .reels-actions svg { width: 25px; height: 25px; }
+body:has(.reels-page) .reels-card .goongram-video-actions,
+body:has(.reels-page) .reels-card .goongram-video-caption { margin-bottom: 0; }
+body:has(.reels-page):has(.goongram-bottom-banner[data-banner-open="true"]) .reels-page { padding-bottom: calc(61px + env(safe-area-inset-bottom, 0px) + min(184px, 22dvh)); }
+body:has(.reels-page) .goongram-bottom-banner { bottom: calc(61px + env(safe-area-inset-bottom,0px)); max-height: min(184px,22dvh); overflow-y: auto; }
+body:has(.reels-page) .goongram-bottom-banner > div { max-height: min(184px,22dvh); overflow-y: auto; }
+@container (max-height: 350px) {
+ .reels-card .reels-actions { gap: 1px; bottom: 8px; }
+ .reels-card .reels-actions button { height: 36px; width: 36px; }
+ .reels-card .reels-actions svg { width: 21px; height: 21px; }
+ .reels-card .reels-caption { bottom: 6px; padding-right: 46px; }
+ .reels-card .reels-description { display: none; }
+ .reels-card .reels-creator { gap: 5px; }
+ .reels-card .reels-stats { font-size: 10px; }
+}
+@container (max-height: 190px) {
+ .reels-card .reels-actions { flex-direction: row; right: 7px; bottom: 6px; gap: 0; }
+ .reels-card .reels-actions button { height: 30px; width: 30px; }
+ .reels-card .reels-caption { left: 6px; bottom: 42px; padding-right: 0; }
+ .reels-card .reels-stats { display: none; }
+}
+@media (min-width: 64rem) {
+ .reels-page { padding-top: 52px; padding-bottom: 0; }
+ .reels-page .reels-tabs { top: 12px; }
+ .reels-ad-space { max-height: calc(100dvh - 186px); }
+ body:has(.reels-page):has(.goongram-bottom-banner[data-banner-open="true"]) .reels-page { padding-bottom: 0; }
+ body:has(.reels-page) .goongram-bottom-banner { inset-inline: auto 4px; bottom: 0; width: 328px; padding: 0; max-height: 184px; }
+}
+@media (max-width: 63.99rem) and (max-height: 500px) and (min-width: 550px) {
+ .reels-page { padding-top: calc(90px + env(safe-area-inset-top,0px)); padding-right: 180px; }
+ .reels-page .reels-tabs { top: calc(60px + env(safe-area-inset-top,0px)); }
+ .reels-ad-space { position: absolute; right: 0; top: 90px; width: 180px; max-height: 28dvh; }
+ body:has(.reels-page):has(.goongram-bottom-banner[data-banner-open="true"]) .reels-page { padding-bottom: calc(61px + env(safe-area-inset-bottom,0px)); }
+ body:has(.reels-page) .goongram-bottom-banner { inset-inline: auto 0; width: 180px; }
+}

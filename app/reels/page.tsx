@@ -37,7 +37,7 @@ export default function ReelsPage() {
   const showForYouGate = authLoaded && !isLoggedIn && activeTab === "forYou";
 
   return (
-    <div className="relative h-[100dvh] overflow-hidden bg-black text-white">
+    <div className="reels-page relative flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-black text-white">
       <DesktopShell navHidden={desktopNavHidden}/>
       <MobileChrome
         activeTab={activeTab}
@@ -54,7 +54,7 @@ export default function ReelsPage() {
       />
 
       {/* Keep tabs fixed above both the Reel feed and the guest sign-in card. */}
-      <div className="pointer-events-none fixed left-1/2 top-[74px] z-30 -translate-x-1/2 lg:left-[calc(50%-132px)] lg:top-5">
+      <div className="reels-tabs pointer-events-none fixed left-1/2 top-[74px] z-30 -translate-x-1/2 lg:left-[calc(50%-132px)] lg:top-5">
         <nav aria-label="Reels feeds" className="pointer-events-auto inline-flex gap-8 text-sm font-medium text-white">
           {(["forYou", "trending"] as FeedTab[]).map(tabKey => {
             const active = activeTab === tabKey;
@@ -74,11 +74,11 @@ export default function ReelsPage() {
 
       {/* Keep the existing ad zones outside the Reel scroller. An overlay rail
           cannot shorten the viewport when it is dismissed in development. */}
-      <div className="absolute inset-x-3 top-[115px] z-[35] lg:fixed lg:inset-x-auto lg:right-2 lg:top-[186px] lg:z-[5] lg:w-[328px]">
+      <div className="reels-ad-space shrink-0 px-3 lg:fixed lg:right-2 lg:top-[186px] lg:z-[5] lg:w-[328px] lg:px-0">
         <StaticPageAdPair compactOnMobile/>
       </div>
 
-      <div className="relative h-full min-h-0">
+      <div className="reels-viewport relative min-h-0 flex-1">
       {showForYouGate && <ForYouLoginGate onBrowseTrending={() => selectTab("trending")}/>}
       {authLoaded ? (
         <div hidden={showForYouGate} className="h-full min-h-0">
@@ -95,8 +95,8 @@ export default function ReelsPage() {
           />
         </div>
       ) : (
-        <div className="flex h-screen items-center justify-center lg:pl-[76px]">
-          <div className="h-[72vh] w-full max-w-[430px] animate-pulse rounded-lg bg-white/[.04]"
+        <div className="flex h-full items-center justify-center lg:pl-[76px]">
+          <div className="h-[72%] w-full max-w-[430px] animate-pulse rounded-lg bg-white/[.04]"
             aria-label="Loading Reels"/>
         </div>
       )}
@@ -112,7 +112,7 @@ function ForYouLoginGate({ onBrowseTrending }: { onBrowseTrending: () => void })
       className="relative z-[2] h-full lg:pl-[76px] lg:pr-[340px]"
     >
       {/* Scrolling is limited to the space below the tabs and above mobile ads. */}
-      <div className="h-full overflow-y-auto overscroll-contain px-4 pb-[calc(75px+env(safe-area-inset-bottom))] pt-[128px] lg:pb-6 lg:pt-[92px]">
+      <div className="h-full overflow-y-auto overscroll-contain px-4 pb-[calc(75px+env(safe-area-inset-bottom))] pt-4 lg:pb-6 lg:pt-[92px]">
         <section
           className="relative isolate mx-auto flex min-h-[445px] w-full max-w-[390px] flex-col justify-end overflow-hidden rounded-2xl border border-white/[.15] bg-[#111216] text-center shadow-[0_20px_65px_rgba(0,0,0,.32)]"
           style={{
