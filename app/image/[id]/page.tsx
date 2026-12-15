@@ -1,3 +1,4 @@
+import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import DesktopShell from "@/app/components/feed/layout/DesktopShell";
@@ -64,6 +65,7 @@ export default async function PublicImagePage({params}:Props){
      <a href="/explore/images" className="text-white/60 underline underline-offset-4">Explore images</a>
     </div>
    </article>
-  </main>
+  <div className="mt-8 min-w-0 border-t border-white/10 pt-5"><StaticPageAdPair/></div>
+      </main>
  </div>;
 }

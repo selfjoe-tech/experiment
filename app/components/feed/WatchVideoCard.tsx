@@ -1709,7 +1709,7 @@ export default function WatchVideoCard({
       />
     </div>
     {showBelow && (
-      <div className="relative mx-auto mt-3 w-full max-w-[460px] lg:max-w-[700px]">
+      <div className="relative mx-auto mt-3 w-full max-w-none">
         <div role="group" aria-label="Video actions" className="grid grid-cols-7 items-center gap-0.5 rounded-xl border border-white/10 bg-white/[.035] p-1.5">
           <IconCircleButton label={liked ? "Unlike video" : "Like video"} pressed={liked} onClick={handleToggleLike} disabled={likeLoading} className="mx-auto !h-12 flex-col gap-0.5">
             <Heart className={`h-6 w-6 ${liked ? "fill-red-500 text-red-500" : ""}`}/>

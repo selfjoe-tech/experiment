@@ -1,3 +1,4 @@
+import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
 import type { Metadata } from "next";
 import DesktopShell from "@/app/components/feed/layout/DesktopShell";
 import MobileChrome from "@/app/components/feed/layout/MobileChrome";
@@ -205,6 +206,7 @@ export default async function MonetizationInfoPage() {
           </div>
         </section>
       </div>
-    </main>
+    <div className="mt-8 min-w-0 border-t border-white/10 pt-5"><StaticPageAdPair/></div>
+      </main>
   </div>;
 }

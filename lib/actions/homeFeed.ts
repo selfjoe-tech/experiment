@@ -120,7 +120,8 @@ export async function fetchHomeFeedBatch(options: {
     const affinity = await loadHomeAffinity(supabase,userId,readInterests(userId));
     const cutoff=new Date(Date.now()-HOME_CONFIG.maxAgeDays*86400000).toISOString();
     const queries=[eligible().order("created_at",{ascending:false}).order("id",{ascending:false}).limit(HOME_CONFIG.recentPool),
-      eligible().gte("created_at",cutoff).order("like_count",{ascending:false,nullsFirst:false}).limit(14)];
+      eligible().gte("created_at",cutoff).order("like_count",{ascending:false,nullsFirst:false}).limit(14),
+      eligible().eq("media_type","image").order("created_at",{ascending:false}).limit(8)];
     if(affinity.topTags.length)queries.push(eligible().gte("created_at",cutoff).overlaps("tags",affinity.topTags).order("created_at",{ascending:false}).limit(HOME_CONFIG.affinityPool));
     if(affinity.topCreators.length)queries.push(eligible().gte("created_at",cutoff).in("owner_id",affinity.topCreators).order("created_at",{ascending:false}).limit(HOME_CONFIG.affinityPool));
     const pools=await Promise.all(queries);

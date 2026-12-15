@@ -1,3 +1,4 @@
+import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
 import { createClient } from "@/lib/supabase/server";
 import { absolute, mediaTitle, publicMediaUrl, publicHttps } from "@/lib/seo/public";
 import DesktopShell from "@/app/components/feed/layout/DesktopShell";
@@ -54,6 +55,7 @@ export default async function PublicMediaDirectory({
     {page>1?<a className="hover:underline" href={page===2?path:`${path}?page=${page-1}`}>Previous page</a>:<span/>}
     {rows.length===limit?<a className="hover:underline" href={`${path}?page=${page+1}`}>Next page</a>:<span/>}
    </nav>
-  </main>
+  <div className="mt-8 min-w-0 border-t border-white/10 pt-5"><StaticPageAdPair/></div>
+      </main>
  </div>;
 }

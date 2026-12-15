@@ -9,6 +9,7 @@ import React, {
   useState,
 } from "react";
 import VideoCard from "./VideoCard";
+import { isReelsShortcut } from "@/lib/reelsShortcuts";
 import type { FeedTab, Video } from "./types";
 import {
   fetchTrendingVideosBatch,
@@ -112,6 +113,7 @@ export default function VideoFeed({
     if (!overlayOpen) return;
 
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || document.querySelector('[role="dialog"][data-state="open"], [aria-modal="true"]')) return;
       if (e.key === "Escape") closeOverlay();
     };
 
@@ -315,6 +317,36 @@ export default function VideoFeed({
 
     loadMore();
   }, [initialVideo, isWatchMode, loadMore]);
+
+  useEffect(() => {
+    if (!withAds || suspended) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (window.location.pathname !== "/reels" || event.defaultPrevented || event.isComposing ||
+          event.ctrlKey || event.metaKey || event.altKey || !isReelsShortcut(event.key)) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && target.closest('input,textarea,select,[contenteditable="true"],[role="textbox"],[role="slider"]')) return;
+      if (document.querySelector('[role="dialog"][data-state="open"],[aria-modal="true"]')) return;
+      const key = event.key.toLowerCase();
+      if (key === "escape") return; // Existing fullscreen exit handler.
+      if (key === "f" || key === "m") {
+        event.preventDefault();
+        if(event.repeat) return;
+        if(key === "f" && videosLenRef.current) openOverlayAtIndex(currentIndexRef.current);
+        if(key === "m") setIsMuted(value => !value);
+        return;
+      }
+      const el=scrollRef.current;
+      if(!el||!videosLenRef.current)return;
+      event.preventDefault();
+      if(event.repeat)return;
+      const h=el.clientHeight||cardH||1;
+      const index=clamp(Math.round(el.scrollTop/h)+(key==="arrowdown"?1:-1),0,videosLenRef.current-1);
+      el.scrollTo({top:index*h,behavior:"auto"});
+      if(key==="arrowdown"&&index>=videosLenRef.current-1)void loadMore();
+    };
+    window.addEventListener("keydown",onKey);
+    return()=>window.removeEventListener("keydown",onKey);
+  },[withAds,suspended,cardH,openOverlayAtIndex,loadMore]);
 
   const noVideos = !loading && initialLoaded && videos.length === 0;
 
