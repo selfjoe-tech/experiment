@@ -146,8 +146,12 @@ export default function UploadFlow(props: Props) {
   const [tagError, setTagError] = React.useState<string | null>(null);
   const [searchError, setSearchError] = React.useState<string | null>(null);
   const [searching, setSearching] = React.useState(false);
-  const [savingTag, setSavingTag] = React.useState(false);
-  const savingTagRef = React.useRef(false);
+  const selectedTagsRef = React.useRef<string[]>([]);
+  const pendingTags = React.useRef(new Map<string, Promise<string | null>>());
+  const savedTags = React.useRef(new Map<string, string>());
+  const [failedTags, setFailedTags] = React.useState<Record<string, string>>({});
+  const [checkingTags, setCheckingTags] = React.useState(false);
+  const submittingRef = React.useRef(false);
   const [tagRevision, setTagRevision] = React.useState(0);
 
   React.useEffect(() => {
@@ -178,78 +182,121 @@ export default function UploadFlow(props: Props) {
   const filtered = React.useMemo(() => {
     const q = toTitleCase(query).toLowerCase();
     const unique = new Map<string, string>();
-    for (const label of [...recentTags, ...suggestions]) {
+    for (const label of [...tags, ...recentTags, ...suggestions]) {
       if ((!q || label.toLowerCase().includes(q)) && !unique.has(slugify(label))) unique.set(slugify(label), label);
     }
     return Array.from(unique.values()).slice(0, 30);
-  }, [query, suggestions, recentTags]);
+  }, [query, suggestions, recentTags, tags]);
 
-  const addTag = async (raw: string) => {
-    if (savingTagRef.current || tags.length >= 10) return;
+  // Keep the form responsive: selection is local and each tag save is
+  // tracked independently. The final submit awaits only selected tags.
+  const persistTag = (label: string): Promise<string | null> => {
+    const slug = slugify(label);
+    const saved = savedTags.current.get(slug);
+    if (saved) return Promise.resolve(saved);
+    const pending = pendingTags.current.get(slug);
+    if (pending) return pending;
+
+    setFailedTags(previous => {
+      if (!previous[slug]) return previous;
+      const next = { ...previous };
+      delete next[slug];
+      return next;
+    });
+
+    const task = (async () => {
+      try {
+        const result = await ensureTagAction({ label });
+        if (!result.success) {
+          setFailedTags(previous => ({ ...previous, [slug]: result.message }));
+          return null;
+        }
+        const canonical = result.tag.label;
+        savedTags.current.set(slug, canonical);
+        setRecentTags(previous => [canonical, ...previous.filter(t => slugify(t) !== slug)].slice(0, 30));
+        // Do not re-add a tag if the user removed it during the request.
+        selectedTagsRef.current = selectedTagsRef.current.map(t => slugify(t) === slug ? canonical : t);
+        setTags(selectedTagsRef.current);
+        return canonical;
+      } catch {
+        setFailedTags(previous => ({ ...previous, [slug]: "Could not save the tag. Please try again." }));
+        return null;
+      } finally {
+        pendingTags.current.delete(slug);
+      }
+    })();
+    pendingTags.current.set(slug, task);
+    return task;
+  };
+
+  const addTag = (raw: string) => {
+    if (submittingRef.current || selectedTagsRef.current.length >= 10) return;
     const label = toTitleCase(raw);
     const slug = slugify(label);
     if (!label || !slug || raw.length > 80) {
       setTagError("Enter a valid tag of up to 80 characters.");
       return;
     }
-    if (tags.some(t => slugify(t) === slug)) return;
-    savingTagRef.current = true;
-    setSavingTag(true);
-    setTagError(null);
-    try {
-      const result = await ensureTagAction({ label });
-      if (!result.success) {
-        setTagError(result.message);
-        return;
-      }
-      const saved = result.tag.label;
-      setTags(previous => previous.some(t => slugify(t) === result.tag.slug) || previous.length >= 10 ? previous : [...previous, saved]);
-      setRecentTags(previous => [saved, ...previous.filter(t => slugify(t) !== result.tag.slug)].slice(0, 30));
+    if (selectedTagsRef.current.some(t => slugify(t) === slug)) {
       setQuery("");
-      setTagRevision(previous => previous + 1);
-    } catch {
-      setTagError("Could not save the tag. Please try again.");
-    } finally {
-      savingTagRef.current = false;
-      setSavingTag(false);
+      return;
     }
+    const next = [...selectedTagsRef.current, savedTags.current.get(slug) || label];
+    selectedTagsRef.current = next;
+    setTags(next);
+    setQuery("");
+    setTagError(null);
+    void persistTag(label);
   };
 
-  const removeTag = (t: string) =>
-    setTags(previous => previous.filter(x => slugify(x) !== slugify(t)));
+  const removeTag = (t: string) => {
+    if (submittingRef.current) return;
+    const next = selectedTagsRef.current.filter(x => slugify(x) !== slugify(t));
+    selectedTagsRef.current = next;
+    setTags(next);
+  };
 
-  const canNextFromTags = !savingTag && tags.length >= 3 && tags.length <= 10;
+  const selectedFailed = tags.filter(t => failedTags[slugify(t)]);
+  const canNextFromTags = tags.length >= 3 && tags.length <= 10;
 
   const submit = async () => {
-  setSubmitError(null);
-  setLoading(true);
-
-  try {
-    if (props.variant === "video") {
-      await props.onSubmit({
-        audience,
-        tags,
-        description,
-        kind: "video",
-        clip: props.clip,
-      });
-    } else {
-      await props.onSubmit({
-        audience,
-        tags,
-        description,
-        kind: "images",
-        images: props.images,
-      });
+    if (submittingRef.current || props.processing) return;
+    const selected = [...selectedTagsRef.current];
+    if (selected.length < 3 || selected.length > 10) {
+      setStep(2);
+      return;
     }
-  } catch (err: any) {
-    console.error("UploadFlow submit error", err);
-    setSubmitError(err?.message ?? "Something went wrong while uploading.");
-  } finally {
-    setLoading(false);
-  }
-};
+    submittingRef.current = true;
+    setSubmitError(null);
+    setLoading(true);
+    setCheckingTags(true);
 
+    try {
+      // Reuse in-flight saves and retry earlier failures. Never publish media
+      // referencing a tag that could not be saved to the catalogue.
+      const resolved = await Promise.all(selected.map(persistTag));
+      if (resolved.some(label => label === null)) {
+        const failed = selected.filter((_label, index) => resolved[index] === null);
+        setTagError("Could not save " + failed.join(", ") + ". Retry the tags or remove them before submitting.");
+        setStep(2);
+        return;
+      }
+      const finalTags = resolved as string[];
+      setCheckingTags(false);
+      if (props.variant === "video") {
+        await props.onSubmit({ audience, tags: finalTags, description, kind: "video", clip: props.clip });
+      } else {
+        await props.onSubmit({ audience, tags: finalTags, description, kind: "images", images: props.images });
+      }
+    } catch (err) {
+      console.error("UploadFlow submit error", err);
+      setSubmitError(err instanceof Error ? err.message : "Something went wrong while uploading.");
+    } finally {
+      submittingRef.current = false;
+      setCheckingTags(false);
+      setLoading(false);
+    }
+  };
 
   const titleForStep =
     step === 1
@@ -357,7 +404,6 @@ export default function UploadFlow(props: Props) {
                   <Input
                     value={query}
                     onChange={(e) => { setQuery(e.target.value); setTagError(null); }}
-                    disabled={savingTag}
                     maxLength={80}
                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void addTag(query); } }}
                     placeholder="Type a tag…"
@@ -368,13 +414,16 @@ export default function UploadFlow(props: Props) {
                   onClick={() => { void addTag(query); }}
                   variant="secondary"
                   className="rounded-full"
-                  disabled={savingTag || !query.trim() || tags.length >= 10}
+                  disabled={!query.trim() || tags.length >= 10}
                 >
-                  {savingTag ? "Saving…" : "Add New Tag"}
+                  Add New Tag
                 </Button>
               </div>
 
               {tagError && <p role="alert" className="text-sm text-red-400">{tagError}</p>}
+              {selectedFailed.length > 0 && <div className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-xs text-red-300" role="status">
+                Could not save {selectedFailed.join(", ")} yet. <button type="button" className="underline" onClick={() => { for (const tag of selectedFailed) void persistTag(tag); }}>Retry</button> or continue and retry automatically on submit.
+              </div>}
 
               {/* Selected tags */}
               {tags.length > 0 && (
@@ -414,7 +463,7 @@ export default function UploadFlow(props: Props) {
                       <button
                         key={t}
                         type="button"
-                        disabled={savingTag || (!active && tags.length >= 10)}
+                        disabled={!active && tags.length >= 10}
                         onClick={() => { if (active) removeTag(t); else void addTag(t); }}
                         className={`px-3 py-1.5 rounded-full border text-sm transition-colors
                           ${
@@ -481,6 +530,7 @@ export default function UploadFlow(props: Props) {
       />
     )}
 
+    {checkingTags && <p role="status" className="text-xs text-white/60">Finishing tag saves…</p>}
     {submitError && <p className="text-xs text-red-400">{submitError}</p>}
 
     <div className="flex justify-between pt-2">
