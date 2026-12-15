@@ -10,9 +10,9 @@ export default function BottomAdBanner() {
   const pathname = usePathname();
   const [closedPath, setClosedPath] = useState<string | null>(null);
   const closed = closedPath === pathname;
-  if (pathname === "/app") return null;
-  // Preserve the same vendor node on client-side routes; a new document
-  // naturally receives a fresh zone. Closing never initiates a new request.
+  // Keep the fixed bottom banner exclusively on the ad-break page.
+  // Other pages must not mount or request this advertisement.
+  if (pathname !== "/ad-break") return null;
   return (
     <aside aria-label="Bottom advertisement" data-feed-ad-slot="sitewide-bottom-banner" data-banner-open={!closed}
       className={`goongram-bottom-banner pointer-events-none fixed inset-x-0 z-[39] justify-center px-2 lg:px-4 ${closed ? "hidden" : "flex"}`}>
