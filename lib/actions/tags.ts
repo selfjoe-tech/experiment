@@ -1,8 +1,7 @@
 
 "use server";
 
-import { cookies } from "next/headers";
-import { supabase } from "@/lib/supabaseClient";
+import { createClient } from "@/lib/supabase/server";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { toTitleCase, slugify } from "@/lib/utils/text";
 
@@ -13,15 +12,16 @@ import { toTitleCase, slugify } from "@/lib/utils/text";
 export async function fetchInitialTagSuggestions(
   limit = 50
 ): Promise<string[]> {
+  const supabase = await createClient();
   const { data, error } = await supabase
     .from("tags")
     .select("label")
     .order("created_at", { ascending: false })
-    .limit(limit);
+    .limit(Math.max(1, Math.min(100, Math.trunc(limit) || 50)));
 
   if (error) {
     console.error("fetchInitialTagSuggestions error", error);
-    return [];
+    throw new Error("Unable to load tag suggestions. Please try again.");
   }
 
   const labels =
@@ -40,22 +40,24 @@ export async function searchTagSuggestions(
   query: string,
   limit = 50
 ): Promise<string[]> {
-  const q = query.trim();
+  const q = toTitleCase(query.slice(0, 80));
 
   if (!q) {
     return fetchInitialTagSuggestions(limit);
   }
 
+  const supabase = await createClient();
+  const escaped = q.replace(/[\\%_]/g, "\\$&");
   const { data, error } = await supabase
     .from("tags")
     .select("label")
-    .ilike("label", `%${q}%`)
+    .ilike("label", "%" + escaped + "%")
     .order("label", { ascending: true })
-    .limit(limit);
+    .limit(Math.max(1, Math.min(100, Math.trunc(limit) || 50)));
 
   if (error) {
     console.error("searchTagSuggestions error", error);
-    return [];
+    throw new Error("Unable to load tag suggestions. Please try again.");
   }
 
   const labels =
@@ -66,37 +68,28 @@ export async function searchTagSuggestions(
   return [...new Set(labels.map(toTitleCase))];
 }
 
-/**
- * Create a tag if it doesn't exist.
- *
- * Your application uses custom cookie authentication,
- * not Supabase Auth.
- *
- * Therefore, this operation runs server-side using
- * the existing secret-key client after checking the
- * application's login cookies and profile.
- */
+/** Create a tag for a verified Supabase Auth session. */
 export async function ensureTagAction(input: {
   label: string;
   slug?: string;
 }) {
   try {
-    // 1. Check the application's custom authentication.
-    const cookieStore = await cookies();
+    const supabase = await createClient();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
 
-    const userId = cookieStore.get("userId")?.value;
-
-    const isLoggedIn =
-      cookieStore.get("isLoggedIn")?.value === "true";
-
-    if (!userId || !isLoggedIn) {
+    if (authError || !user || user.is_anonymous) {
       return {
         success: false as const,
         message: "You must be logged in to create tags.",
       };
     }
 
+    const userId = user.id;
+
     // 2. Validate input.
+    if (typeof input?.label !== "string" || input.label.length > 80) {
+      return { success: false as const, message: "Tags must be 1–80 characters long." };
+    }
     const label = toTitleCase(input.label);
     const slug = slugify(label);
 
@@ -138,7 +131,7 @@ export async function ensureTagAction(input: {
     if (existingError) {
       return {
         success: false as const,
-        message: existingError.message,
+        message: "Unable to check this tag. Please try again.",
       };
     }
 
@@ -182,7 +175,7 @@ export async function ensureTagAction(input: {
 
     return {
       success: false as const,
-      message: insertError.message,
+      message: "Unable to save this tag. Please try again.",
     };
   } catch (error) {
     console.error("ensureTagAction unexpected error:", error);
