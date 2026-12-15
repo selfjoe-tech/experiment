@@ -20,7 +20,7 @@ export default function ExploreNicheTagClient() {
   const rawTab = params?.tab || "niches";
   const tagSlug = params?.tag || "";
 
-  const tab: string = ["gifs", "images", "creators", "niches"].includes(rawTab) ? rawTab : "niches";
+  const tab: string = ["gifs", "videos", "images", "creators", "niches"].includes(rawTab) ? rawTab : "niches";
 
   // Keep MobileChrome nav happy (even if not displayed)
   const [activeTab, setActiveTab] = useState<FeedTab>("trending");
@@ -35,7 +35,7 @@ export default function ExploreNicheTagClient() {
 
   // These values are still computed here if you use them for UI later
   const nicheTitle = slugToTitle(tagSlug);
-  const contentKind = tab === "images" ? "Images" : tab === "gifs" ? "GIFs" : "Videos";
+  const contentKind = tab === "images" ? "Images" : "Videos";
 
   return (
     <div className="relative min-h-screen bg-black text-white overflow-hidden">

@@ -17,7 +17,7 @@ type Props = {
 
 export default function ExploreTabPage({ initialVideos = [] }: Props) {
   const params = useParams<{ tab: string }>();
-  const rawTab = (params?.tab || "gifs") as
+  const rawTab = ((params?.tab === "videos" ? "gifs" : params?.tab) || "gifs") as
     | "gifs"
     | "images"
     | "creators"
@@ -55,7 +55,7 @@ useEffect(() => {
 
   // ====== SEO STRINGS ======
   const tabLabelMap: Record<typeof tab, string> = {
-    gifs: "GIFs",
+    gifs: "Videos",
     images: "Images",
     creators: "Creators",
     niches: "Niches",
@@ -66,14 +66,14 @@ useEffect(() => {
   const baseTitle = `Explore ${tabLabel} | goongram`;
   const description =
     tab === "gifs"
-      ? "Explore trending and newest adult GIFs on goongram from verified creators and niches."
+      ? "Explore trending and newest adult videos on goongram from verified creators and niches."
       : tab === "images"
       ? "Browse high quality adult images and loops from goongram creators, sorted by trending, newest and most viewed."
       : tab === "creators"
-      ? "Discover goongram creators, follow your favourites and explore their GIFs and images."
-      : "Dive into goongram niches, from specific kinks to themed collections, and explore GIFs & videos by category.";
+      ? "Discover goongram creators, follow your favourites and explore their videos and images."
+      : "Dive into goongram niches, from specific kinks to themed collections, and explore videos by category.";
 
-  const canonical = `https://goongram.com/explore/${tab}`;
+  const canonical = `https://goongram.com/explore/${tab === "gifs" ? "videos" : tab}`;
 
   const collectionSchema = {
     "@context": "https://schema.org",

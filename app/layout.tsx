@@ -23,9 +23,9 @@ const geistMono = Geist_Mono({
 
 const SITE_NAME = "Goon Gram";
 const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://goongram.com").replace(/\/$/, "");
-const DEFAULT_TITLE = `${SITE_NAME} | Porn GIFs, Videos & Clips`;
+const DEFAULT_TITLE = `${SITE_NAME} | Porn Videos & Clips`;
 const DEFAULT_DESCRIPTION =
-  "Goon Gram is a short-form adult video and GIF platform. Discover trending creators, niches, and content in a continuous feed.";
+  "Goon Gram is a short-form adult video platform. Discover trending creators, niches, and content in a continuous feed.";
 const DEFAULT_OG_IMAGE =
   "https://goongram.com/icons/logo7.png";
 

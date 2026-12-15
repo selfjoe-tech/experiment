@@ -66,7 +66,7 @@ export function ProfileClient({ username }: { username: string }) {
         {/* Tag filter pills */}
         <div className="mt-6">
           <p className="text-xs sm:text-sm text-white/70 mb-2">
-            Filter {username}’s gifs/images by tag
+            Filter {username}’s videos/images by tag
           </p>
           <div className="flex flex-wrap gap-2">
             {tags.map((t) => (

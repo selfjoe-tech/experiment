@@ -44,7 +44,7 @@ export default function ProfileMediaPage() {
   const search = useSearchParams();
 
   const username = (params?.username).toString();
-  const tagParam = (search?.get("tag") || "gif").toLowerCase();
+  const tagParam = (search?.get("tag") || "video").toLowerCase();
   const tab: MediaTab = tagParam === "image" ? "images" : "gifs";
 
   // Fake stats for now; wire these to your API later
@@ -436,7 +436,7 @@ function ProfileTabs({
   username: string;
 }) {
   const tabs = [
-    { key: "gifs" as const, label: "GIFs", href: `/${username}?tag=gif` },
+    { key: "gifs" as const, label: "Videos", href: `/${username}?tag=video` },
     { key: "images" as const, label: "Images", href: `/${username}?tag=image` },
   ];
   return (

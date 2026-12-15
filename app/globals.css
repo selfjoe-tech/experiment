@@ -351,3 +351,24 @@ body:has(.reels-page) .goongram-bottom-banner > div { max-height: min(184px,22dv
  body:has(.reels-page):has(.goongram-bottom-banner[data-banner-open="true"]) .reels-page { padding-bottom: calc(61px + env(safe-area-inset-bottom,0px)); }
  body:has(.reels-page) .goongram-bottom-banner { inset-inline: auto 0; width: 180px; }
 }
+
+/* The caption used to cover Save and More at the same stacking level. */
+.reels-caption { pointer-events: none; }
+.reels-caption :is(a,button,input) { pointer-events: auto; }
+.reels-actions { z-index: 50; pointer-events: none; }
+.reels-actions button { pointer-events: auto; touch-action: manipulation; }
+.reels-card .reels-actions { gap: 4px; }
+.reels-card .reels-caption { right: 62px; padding-right: 0; }
+.reels-fullscreen { height: 100dvh; padding: env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px); box-sizing: border-box; }
+.reels-fullscreen .reels-caption { bottom: 12px; }
+@container (max-height: 400px) {
+ .reels-card .reels-actions { gap: 0; bottom: 6px; }
+ .reels-card .reels-actions button { width: 36px; height: 36px; }
+ .reels-card .reels-caption { right: 50px; }
+}
+@container (max-height: 250px) {
+ .reels-card .reels-actions { flex-direction: row; right: 6px; bottom: 5px; }
+ .reels-card .reels-actions button { width: 34px; height: 34px; }
+ .reels-card .reels-caption { bottom: 52px; right: 8px; }
+ .reels-card .reels-description,.reels-card .reels-stats { display: none; }
+}

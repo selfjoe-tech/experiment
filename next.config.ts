@@ -1,6 +1,13 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  async redirects() {
+    return [
+      { source: "/explore/gifs", destination: "/explore/videos", permanent: true },
+      { source: "/explore/gifs/:tag", destination: "/explore/videos/:tag", permanent: true },
+      { source: "/:username", has: [{ type: "query", key: "tag", value: "gif" }], destination: "/:username?tag=video", permanent: true },
+    ];
+  },
   
     matcher: ['/((?!api|_next/static|_next/image|sitemap\\.xml|sitemap/|robots\\.txt|favicon\\.ico).*)'],
 

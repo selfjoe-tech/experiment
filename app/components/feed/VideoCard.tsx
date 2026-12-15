@@ -745,7 +745,7 @@ useEffect(() => {
             className={`
               ${fillContainer || fullscreen ? "h-full" : "h-[100vh]"} w-full
               ${fillContainer ? "max-h-full max-w-full" : isVertical ? "h-full w-auto" : "w-full h-full"}
-              ${fillContainer ? "object-cover lg:object-contain" : "object-contain"}
+              ${fullscreen ? "object-contain" : fillContainer ? "object-cover lg:object-contain" : "object-contain"}
               transition-opacity duration-300
               ${metadataLoaded ? "opacity-100" : "opacity-0"}
             `}
@@ -789,7 +789,7 @@ useEffect(() => {
       </button>
 
       {/* Familiar vertical Reels actions, with a cleaner hierarchy. */}
-      <div className={`goongram-video-actions reels-actions absolute right-2 z-30 flex flex-col items-center gap-4 text-white sm:right-4 ${fillContainer ? "bottom-[calc(210px+env(safe-area-inset-bottom))] lg:bottom-[143px]" : "bottom-[143px]"}`}>
+      <div className={`goongram-video-actions reels-actions absolute right-2 z-50 flex flex-col items-center gap-4 text-white sm:right-4 ${fillContainer ? "bottom-[calc(210px+env(safe-area-inset-bottom))] lg:bottom-[143px]" : "bottom-[143px]"}`}>
         {!isSponsored && <div className="relative flex flex-col items-center">
           <IconCircleButton onClick={handleToggleLike} label={liked ? "Unlike" : "Like"} disabled={likeLoading}>
             <Heart className={`h-8 w-8 drop-shadow-md ${liked ? "fill-[#ff3159] text-[#ff3159]" : "text-white"}`} strokeWidth={1.9}/>
@@ -810,10 +810,11 @@ useEffect(() => {
         </div>}
         {!isSponsored && <IconCircleButton onClick={() => setOptionsOpen(true)} label="More options"><EllipsisIcon className="h-7 w-7" strokeWidth={2}/></IconCircleButton>}
 
+        {!isSponsored && showFullscreenButton && onRequestFullscreen && <IconCircleButton onClick={() => { onRequestFullscreen(); changeMaxButton?.(); }} label={fullscreen ? "Exit fullscreen" : "Enter fullscreen"}>{fullscreen ? <Minimize2 className="h-7 w-7" strokeWidth={1.9}/> : <Maximize2 className="h-7 w-7" strokeWidth={1.9}/>}</IconCircleButton>}
       </div>
 
       {/* Creator and caption remain readable above the media gradient. */}
-      <div className={`goongram-video-caption reels-caption absolute inset-x-3 z-30 space-y-3 pr-[72px] text-white sm:left-6 ${fillContainer ? "bottom-[calc(72px+env(safe-area-inset-bottom))] lg:bottom-3" : "bottom-3"}`}>
+      <div className={`goongram-video-caption reels-caption pointer-events-none absolute inset-x-3 z-30 space-y-3 pr-[72px] text-white sm:left-6 ${fillContainer ? "bottom-[calc(72px+env(safe-area-inset-bottom))] lg:bottom-3" : "bottom-3"}`}>
         <div className="reels-creator flex flex-wrap items-center gap-2.5">
           <Link href={`/${encodeURIComponent(video.username)}`} className="flex min-w-0 items-center gap-2.5">
             <Image unoptimized src={video.avatar || "/avatar-placeholder.png"} width={36} height={36}
@@ -874,7 +875,6 @@ useEffect(() => {
           allowDownload={false}
           extraActions={<div className="space-y-1">
             {toggleMute && <button type="button" onClick={()=>{toggleMute();setOptionsOpen(false);}} className="flex w-full items-center gap-3 rounded-lg px-3 py-3 hover:bg-white/5">{isMuted?<VolumeX size={18}/>:<Volume2 size={18}/>} {isMuted?"Unmute":"Mute"}</button>}
-            {showFullscreenButton && onRequestFullscreen && <button type="button" onClick={()=>{setOptionsOpen(false);onRequestFullscreen();changeMaxButton?.();}} className="flex w-full items-center gap-3 rounded-lg px-3 py-3 hover:bg-white/5"><Maximize2 size={18}/> Expand video</button>}
             {video.ownerId && video.ownerId!==currentId && <button type="button" onClick={handleFollowClick} disabled={followLoading} className="flex w-full items-center gap-3 rounded-lg px-3 py-3 hover:bg-white/5">{isFollowing?"Unfollow creator":"Follow creator"}</button>}
           </div>}
         />
