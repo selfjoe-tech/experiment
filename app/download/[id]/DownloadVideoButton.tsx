@@ -82,7 +82,6 @@ export default function DownloadVideoButton({ sourceUrl, username, filename }: P
       const { watermarkDownloadVideo } = await import("@/lib/client/uploadWatermark");
       const processed = await watermarkDownloadVideo(file, username, {
         signal,
-        onStage: setLabel,
         onProgress: ratio => setProgress(Math.min(99, 25 + Math.round(ratio * 74))),
       });
       signal.throwIfAborted();
@@ -123,7 +122,7 @@ export default function DownloadVideoButton({ sourceUrl, username, filename }: P
       <button type="button" className="underline underline-offset-2" onClick={() => abort.current?.abort()}>Cancel</button>
     </div>}
     {ready && <p role="status" className="text-xs text-white/65">Your video is ready. <a href={ready} download={outputName} className="underline underline-offset-2">Save again</a></p>}
-    <p className="text-[11px] leading-5 text-white/40">MP4 video · watermark at the midpoint</p>
+    <p className="text-[11px] leading-5 text-white/40">MP4 video</p>
     {error && <div role="alert" className="max-w-md rounded-lg border border-rose-400/20 bg-rose-500/[.08] p-3 text-xs leading-5 text-rose-200">
       {error} Try again or use a device with more available memory.
     </div>}
