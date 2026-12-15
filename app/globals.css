@@ -312,7 +312,8 @@ body:has(.goongram-bottom-banner[data-banner-open="true"]) .goongram-video-actio
 .reels-card { container-type: size; }
 .reels-card .reels-actions { right: 8px; bottom: 18px; gap: 7px; }
 .reels-card .reels-caption { bottom: 10px; left: 12px; right: 12px; padding-right: 56px; gap: 5px; }
-.reels-card .reels-caption > * + * { margin-top: 5px; }
+.reels-card .reels-caption { display: flex; flex-direction: column; }
+.reels-card .reels-caption > * { margin-block: 0; }
 .reels-card .reels-actions button { width: 42px; height: 42px; }
 .reels-card .reels-actions svg { width: 25px; height: 25px; }
 body:has(.reels-page) .reels-card .goongram-video-actions,
@@ -339,6 +340,7 @@ body:has(.reels-page) .goongram-bottom-banner > div { max-height: min(184px,22dv
  .reels-page { padding-top: 52px; padding-bottom: 0; }
  .reels-page .reels-tabs { top: 12px; }
  .reels-ad-space { max-height: calc(100dvh - 186px); }
+ body:has(.reels-page):has(.goongram-bottom-banner[data-banner-open="true"]) .reels-ad-space { max-height: max(0px, calc(100dvh - 370px)); }
  body:has(.reels-page):has(.goongram-bottom-banner[data-banner-open="true"]) .reels-page { padding-bottom: 0; }
  body:has(.reels-page) .goongram-bottom-banner { inset-inline: auto 4px; bottom: 0; width: 328px; padding: 0; max-height: 184px; }
 }

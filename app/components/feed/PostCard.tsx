@@ -52,7 +52,7 @@ export default function PostCard({ post, viewerId, prioritizeImage = false }: { 
   const burstTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const viewed = useRef(false);
   const [visible, setVisible] = useState(false);
-  const poster=useNearVideoPoster(mediaRef,post.type==="video"?post.src:null,post.poster);
+  const {poster,nearby}=useNearVideoPoster(mediaRef,post.type==="video"?post.src:null,post.poster);
   useRecommendationWatchTime(videoRef,viewerId,post.id,visible&&post.type==="video",true);
   const [muted, setMuted] = useState(true);
   const [playing, setPlaying] = useState(false);
@@ -126,7 +126,7 @@ export default function PostCard({ post, viewerId, prioritizeImage = false }: { 
 
     if (!previewEnded) void video.play().catch(() => {});
     else video.pause();
-  }, [visible, previewEnded]);
+  }, [visible, previewEnded, nearby]);
 
   useEffect(() => () => {
     if (burstTimer.current) clearTimeout(burstTimer.current);
@@ -283,7 +283,7 @@ export default function PostCard({ post, viewerId, prioritizeImage = false }: { 
 
     <div ref={mediaRef} className={`relative flex aspect-[4/5] max-h-[650px] w-full items-center justify-center overflow-hidden rounded-md ${post.type === "image" ? "mt-2 bg-[#090a0c]" : "bg-black"}`} onDoubleClick={doubleClickVideo}>
       {post.type === "video" ?
-        <video ref={videoRef} src={visible ? post.src : undefined} poster={poster} loop playsInline muted={muted} preload={visible ? "metadata" : "none"}
+        ((nearby || visible) ? <video ref={videoRef} src={visible ? post.src : undefined} poster={poster} loop playsInline muted={muted} preload={visible ? "metadata" : "none"}
           onLoadedMetadata={event => {
             const duration = event.currentTarget.duration;
             if (Number.isFinite(duration) && duration > 0) setVideoDuration(duration);
@@ -291,7 +291,7 @@ export default function PostCard({ post, viewerId, prioritizeImage = false }: { 
           onTimeUpdate={timeUpdate}
           onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
           onClick={clickVideo}
-          className="absolute inset-0 h-full w-full cursor-pointer object-cover" aria-label={post.title || "Video post"} /> :
+          className="absolute inset-0 h-full w-full cursor-pointer object-cover" aria-label={post.title || "Video post"} /> : <div aria-hidden="true" className="absolute inset-0 bg-[#101114]"/>) :
         <Image src={post.src} alt={post.title || "Image post"} fill sizes="(max-width: 640px) 100vw, 520px" priority={prioritizeImage} className="object-contain" />}
       {post.type === "video" && <>
         {/* Creator information and original runtime sit ON the video, not outside it. */}
@@ -423,6 +423,6 @@ export default function PostCard({ post, viewerId, prioritizeImage = false }: { 
       </DialogContent>
     </Dialog>
 
-    <VideoOptionsModal open={optionsOpen} onClose={() => setOptionsOpen(false)} mediaId={post.id} videoUrl={post.src} sharePath={post.type === "video" ? `/watch/${post.id}` : "/explore/images"} allowEmbed={post.type === "video"} allowDownload={post.type !== "video"}/>
+    {optionsOpen && <VideoOptionsModal open={optionsOpen} onClose={() => setOptionsOpen(false)} mediaId={post.id} videoUrl={post.src} sharePath={post.type === "video" ? `/watch/${post.id}` : "/explore/images"} allowEmbed={post.type === "video"} allowDownload={post.type !== "video"}/>}
   </article>;
 }
