@@ -46,10 +46,12 @@ export async function searchTagSuggestions(
     return fetchInitialTagSuggestions(limit);
   }
 
+  const supabase = await createClient();
+  const escaped = q.replace(/[\\%_]/g, "\\$&");
   const { data, error } = await supabase
     .from("tags")
     .select("label")
-    .ilike("label", `%${q.replace(/[\\%_]/g, "\\    .ilike("label", `%${q}%`)")}%`)
+    .ilike("label", "%" + escaped + "%")
     .order("label", { ascending: true })
     .limit(Math.max(1, Math.min(100, Math.trunc(limit) || 50)));
 
