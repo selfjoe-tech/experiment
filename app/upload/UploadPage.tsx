@@ -3,10 +3,10 @@
 
 import { useRef, useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Button } from "@/components/ui/button";
+import MediaDropzone from "@/app/components/upload/MediaDropzone";
 import { Card } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { X, FileVideo, ImagePlus, Loader2 } from "lucide-react";
+import { X, Loader2 } from "lucide-react";
 
 import VideoTrimEditor from "@/app/components/upload/VideoTrimEditor";
 import UploadFlow, {
@@ -67,7 +67,17 @@ export default function UploadPage() {
       event.returnValue = "";
     };
     window.addEventListener("beforeunload", warnWhileUploading);
-    return () => window.removeEventListener("beforeunload", warnWhileUploading);
+    // A file dropped outside the picker must not replace the upload page.
+    const preventFileNavigation = (event: DragEvent) => {
+      if (event.dataTransfer?.types.includes("Files")) event.preventDefault();
+    };
+    window.addEventListener("dragover", preventFileNavigation);
+    window.addEventListener("drop", preventFileNavigation);
+    return () => {
+      window.removeEventListener("beforeunload", warnWhileUploading);
+      window.removeEventListener("dragover", preventFileNavigation);
+      window.removeEventListener("drop", preventFileNavigation);
+    };
   }, []);
 
   const runUploadOnPage = async (
@@ -116,14 +126,7 @@ export default function UploadPage() {
     router.replace(redirect);
   };
 
-  const videoInputRef =
-    useRef<HTMLInputElement | null>(null);
-
-  const imageInputRef =
-    useRef<HTMLInputElement | null>(null);
-
-  const bulkInputRef =
-    useRef<HTMLInputElement | null>(null);
+  const preparingVideoRef = useRef(false);
 
   // video
   const [videoFile, setVideoFile] =
@@ -173,14 +176,8 @@ export default function UploadPage() {
     }
   };
 
- async function handlePickVideo(
-  e: React.ChangeEvent<HTMLInputElement>
-) {
-  const f = e.target.files?.[0] ?? null;
-
-  e.currentTarget.value = "";
-
-  if (!f) return;
+ async function handlePickVideo(f: File) {
+  if (preparingVideoRef.current || activeUploadRef.current) return;
 
   // Reset any previous upload flow or media selection.
   setPostFlow(null);
@@ -198,6 +195,7 @@ export default function UploadPage() {
     return;
   }
 
+  preparingVideoRef.current = true;
   setIsPreparing(true);
   setPrepTarget("video");
 
@@ -226,19 +224,14 @@ export default function UploadPage() {
       "We couldn't load this video. Try another file (H.264/AAC MP4 is safest)."
     );
   } finally {
+    preparingVideoRef.current = false;
     setIsPreparing(false);
     setPrepTarget(null);
   }
 }
 
- function handlePickImages(
-  e: React.ChangeEvent<HTMLInputElement>
-) {
-  const picked = Array.from(e.target.files ?? []);
-
-  e.currentTarget.value = "";
-
-  if (picked.length === 0) return;
+ function handlePickImages(picked: File[]) {
+  if (picked.length === 0 || preparingVideoRef.current || activeUploadRef.current) return;
 
   // Reset any previous upload flow or media selection.
   setPostFlow(null);
@@ -249,6 +242,42 @@ export default function UploadPage() {
 
   setImageFiles(picked);
 }
+
+  function handleMediaSelection(files: File[]) {
+    if (!files.length || preparingVideoRef.current || activeUploadRef.current) return;
+    setPrepError(null);
+    const videos = files.filter(file => file.type.startsWith("video/"));
+    const images = files.filter(file => file.type.startsWith("image/"));
+    if (videos.length + images.length !== files.length) {
+      setPrepError("Choose image or video files only.");
+      return;
+    }
+    if (videos.length && (videos.length !== 1 || images.length)) {
+      setPrepError("Choose one video at a time, or select photos separately.");
+      return;
+    }
+    if (videos.length) void handlePickVideo(videos[0]);
+    else handlePickImages(images);
+  }
+
+  function handleBulkSelection(files: File[]) {
+    if (!files.length || preparingVideoRef.current || activeUploadRef.current) return;
+    if (files.some(file => !file.type.startsWith("image/"))) {
+      setPrepError("Bulk upload accepts photos only.");
+      return;
+    }
+    if (files.length > 50) {
+      setPrepError("Choose no more than 50 photos per bulk upload.");
+      return;
+    }
+    setPrepError(null);
+    setPostFlow(null);
+    setImageFiles([]);
+    setVideoFile(null);
+    setVideoUrl(null);
+    activeUploadRef.current = true;
+    setBulkFiles(files);
+  }
   // ============================================================
   // 1) VIDEO PREVIEW
   // ============================================================
@@ -403,72 +432,23 @@ export default function UploadPage() {
 
       <div className="mx-auto max-w-[680px] px-4 py-6">
         <p className="text-center text-white/90 text-base mb-6">
-          Choose a file.
+          Add photos or a video to create a post.
         </p>
 
         <Card className="bg-[#101010] border-white/15 rounded-3xl px-4 sm:px-6 py-6 space-y-4">
-          <BigOutlineButton
-            onClick={() =>
-              videoInputRef.current?.click()
-            }
-            icon={
-              <FileVideo className="h-5 w-5" />
-            }
-            label="Select a Video"
+          <MediaDropzone
+            kind="media"
+            disabled={isPreparing || processing}
+            maxVideoSize={MAX_VIDEO_SIZE_MB}
+            onAccept={handleMediaSelection}
+            onReject={setPrepError}
           />
 
-          <p className="text-sm text-red-500">
-            Videos must be{" "}
-            <span className="font-semibold">
-              {MAX_VIDEO_SIZE_MB} MB or smaller.
-            </span>{" "}
+          <p className="text-xs leading-relaxed text-white/50">
+            Need to clip a video? Try{" "}
+            <a href="https://online-video-cutter.com/" target="_blank" rel="noopener noreferrer"
+              className="text-pink-400 underline underline-offset-2">123apps.com</a>.
           </p>
-
-          <p className="text-sm text-red-500 leading-snug">
-            We recommend using{" "}
-            <a
-              href="https://online-video-cutter.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-pink-500 underline underline-offset-2 whitespace-nowrap"
-            >
-              123apps.com
-            </a>{" "}
-            for clipping videos. It’s fast and free.
-          </p>
-
-          <input
-            ref={videoInputRef}
-            type="file"
-            accept="video/*"
-            className="hidden"
-            onChange={handlePickVideo}
-          />
-
-          {prepError && (
-            <p className="text-xs text-red-400 px-2">
-              {prepError}
-            </p>
-          )}
-
-          <BigOutlineButton
-            onClick={() =>
-              imageInputRef.current?.click()
-            }
-            icon={
-              <ImagePlus className="h-5 w-5" />
-            }
-            label="Select Image"
-          />
-
-          <input
-            ref={imageInputRef}
-            type="file"
-            accept="image/*"
-            multiple
-            className="hidden"
-            onChange={handlePickImages}
-          />
 
           <p className="flex gap-2 text-sm text-white/70 mt-2 px-1">
             Users who are verified get more views and interaction and earn more.
@@ -502,35 +482,17 @@ export default function UploadPage() {
             </span>
           </p>
 
-          <BigOutlineButton
-            onClick={() =>
-              bulkInputRef.current?.click()
-            }
-            icon={
-              <ImagePlus className="h-5 w-5" />
-            }
-            label="Bulk Upload Images"
-          />
-
-          <input
-            ref={bulkInputRef}
-            type="file"
-            accept="image/*"
-            multiple
-            className="hidden"
-            onChange={(e) => {
-              const selected = Array.from(
-                e.target.files ?? []
-              );
-
-              e.currentTarget.value = "";
-
-              const chosen = selected.slice(0, 50);
-              if (chosen.length) activeUploadRef.current = true;
-              setBulkFiles(chosen);
-            }}
+          <MediaDropzone
+            kind="bulk"
+            disabled={isPreparing || processing}
+            maxVideoSize={MAX_VIDEO_SIZE_MB}
+            onAccept={handleBulkSelection}
+            onReject={setPrepError}
           />
         </Card>
+        {prepError && (
+          <p role="alert" className="mt-4 rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-red-300">{prepError}</p>
+        )}
       </div>
 
       {isPreparing && (
@@ -563,33 +525,6 @@ async function uploadImageToSupabase(
     title: file.name,
   }, { onUploadProgress: onProgress });
   return row.storage_path ?? "";
-}
-
-function BigOutlineButton({
-  onClick,
-  icon,
-  label,
-}: {
-  onClick: () => void;
-  icon: React.ReactNode;
-  label: string;
-}) {
-  return (
-    <Button
-      type="button"
-      onClick={onClick}
-      variant="ghost"
-      className="w-full h-14 rounded-[28px] border border-white/35 bg-black/30 hover:bg-white/10
-                 justify-start px-4 text-base font-semibold text-white
-                 flex items-center gap-3"
-    >
-      <span className="inline-flex items-center justify-center h-7 w-7 rounded-full bg-white/10 border border-white/25">
-        {icon}
-      </span>
-
-      {label}
-    </Button>
-  );
 }
 
 /**
