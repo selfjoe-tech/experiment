@@ -10,13 +10,13 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { ChevronLeft, X as XIcon, Search, Loader } from "lucide-react";
 import type { AudienceType } from "@/lib/actions/media";
-import { startTransition, useState } from "react";
+import { useState } from "react";
 import {
   ensureTagAction,
   fetchInitialTagSuggestions,
   searchTagSuggestions,
 } from "@/lib/actions/tags";
-import { slugify } from "@/lib/utils/text";
+import { slugify, toTitleCase } from "@/lib/utils/text";
 
 export type ClipSelection = {
   start: number;
@@ -70,19 +70,6 @@ const AUDIENCES: AudienceType[] = [
   "lesbian",
   "animated",
 ];
-
-// Fallback suggestions if DB fails / is empty.
-const FALLBACK_SUGGESTED = ["Trending", "POV", ];
-
-// ---- small helper to Title Case any string --------------------------
-function toTitleCase(str: string): string {
-  return str
-    .trim()
-    .toLowerCase()
-    .split(/\s+/)
-    .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : ""))
-    .join(" ");
-}
 
 function ProcessingBar({
   label = "Processing…",
@@ -154,93 +141,84 @@ export default function UploadFlow(props: Props) {
 
 
 
-  // NEW: suggestions that come from DB (with fallback default)
-  const [suggestions, setSuggestions] =
-    React.useState<string[]>(FALLBACK_SUGGESTED);
+  const [suggestions, setSuggestions] = React.useState<string[]>([]);
+  const [recentTags, setRecentTags] = React.useState<string[]>([]);
+  const [tagError, setTagError] = React.useState<string | null>(null);
+  const [searchError, setSearchError] = React.useState<string | null>(null);
+  const [searching, setSearching] = React.useState(false);
+  const [savingTag, setSavingTag] = React.useState(false);
+  const savingTagRef = React.useRef(false);
+  const [tagRevision, setTagRevision] = React.useState(0);
 
-  // ======= INITIAL SUGGESTIONS (first 50 tags) =======================
   React.useEffect(() => {
-    let cancelled = false;
-
-    (async () => {
-      try {
-        const initial = await fetchInitialTagSuggestions(50);
-        if (!cancelled && initial.length > 0) {
-          setSuggestions(initial);
-        }
-      } catch (err) {
-        console.error("initial tag suggestions error", err);
-        // keep fallback suggestions if error
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  // ======= DEBOUNCED SEARCH WHEN USER TYPES ==========================
-  React.useEffect(() => {
+    if (step !== 2) return;
     let cancelled = false;
     const q = query.trim();
-
+    setSearching(true);
+    setSearchError(null);
     const timer = window.setTimeout(async () => {
       try {
-        // empty → go back to normal 50 tags
-        const results = await (q
-          ? searchTagSuggestions(q, 50)
-          : fetchInitialTagSuggestions(50));
-
-        if (!cancelled && results.length > 0) {
-          setSuggestions(results);
-        } else if (!cancelled && !q && results.length === 0) {
-          // no tags at all in DB? keep fallback
-          setSuggestions(FALLBACK_SUGGESTED);
+        const results = q ? await searchTagSuggestions(q, 50) : await fetchInitialTagSuggestions(50);
+        if (!cancelled) setSuggestions(results);
+      } catch {
+        if (!cancelled) {
+          setSuggestions([]);
+          setSearchError("Could not load tags. Edit your search or try again.");
         }
-      } catch (err) {
-        console.error("tag search error", err);
-        // on error, we silently keep current suggestions
+      } finally {
+        if (!cancelled) setSearching(false);
       }
-    }, 300); // 300ms debounce
-
+    }, q ? 300 : 0);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, step, tagRevision]);
 
-  // Filter to max 30 and still apply a simple substring filter client-side
   const filtered = React.useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const base = suggestions;
-    if (!q) return base.slice(0, 30);
-    return base.filter((t) => t.toLowerCase().includes(q)).slice(0, 30);
-  }, [query, suggestions]);
-
-  const addTag = (t: string) => {
-  const v = t.trim();
-  if (!v) return;
-
-  const label = toTitleCase(v);
-  if (tags.includes(label) || tags.length >= 10) return;
-
-  // optimistic UI
-  setTags((p) => [...p, label]);
-  setQuery("");
-
-  startTransition(async () => {
-    const res = await ensureTagAction({ label, slug: slugify(label) });
-    if (!res.success) {
-      console.error("ensureTagAction failed:", res.message);
-      
+    const q = toTitleCase(query).toLowerCase();
+    const unique = new Map<string, string>();
+    for (const label of [...recentTags, ...suggestions]) {
+      if ((!q || label.toLowerCase().includes(q)) && !unique.has(slugify(label))) unique.set(slugify(label), label);
     }
-  });
-};
+    return Array.from(unique.values()).slice(0, 30);
+  }, [query, suggestions, recentTags]);
+
+  const addTag = async (raw: string) => {
+    if (savingTagRef.current || tags.length >= 10) return;
+    const label = toTitleCase(raw);
+    const slug = slugify(label);
+    if (!label || !slug || raw.length > 80) {
+      setTagError("Enter a valid tag of up to 80 characters.");
+      return;
+    }
+    if (tags.some(t => slugify(t) === slug)) return;
+    savingTagRef.current = true;
+    setSavingTag(true);
+    setTagError(null);
+    try {
+      const result = await ensureTagAction({ label });
+      if (!result.success) {
+        setTagError(result.message);
+        return;
+      }
+      const saved = result.tag.label;
+      setTags(previous => previous.some(t => slugify(t) === result.tag.slug) || previous.length >= 10 ? previous : [...previous, saved]);
+      setRecentTags(previous => [saved, ...previous.filter(t => slugify(t) !== result.tag.slug)].slice(0, 30));
+      setQuery("");
+      setTagRevision(previous => previous + 1);
+    } catch {
+      setTagError("Could not save the tag. Please try again.");
+    } finally {
+      savingTagRef.current = false;
+      setSavingTag(false);
+    }
+  };
 
   const removeTag = (t: string) =>
-    setTags((p) => p.filter((x) => x !== t));
+    setTags(previous => previous.filter(x => slugify(x) !== slugify(t)));
 
-  const canNextFromTags = tags.length >= 3 && tags.length <= 10;
+  const canNextFromTags = !savingTag && tags.length >= 3 && tags.length <= 10;
 
   const submit = async () => {
   setSubmitError(null);
@@ -378,20 +356,25 @@ export default function UploadFlow(props: Props) {
                   </span>
                   <Input
                     value={query}
-                    onChange={(e) => setQuery(e.target.value)}
+                    onChange={(e) => { setQuery(e.target.value); setTagError(null); }}
+                    disabled={savingTag}
+                    maxLength={80}
+                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void addTag(query); } }}
                     placeholder="Type a tag…"
                     className="pl-9 bg-black/40 border-white/20"
                   />
                 </div>
                 <Button
-                  onClick={() => addTag(query)}
+                  onClick={() => { void addTag(query); }}
                   variant="secondary"
                   className="rounded-full"
-                  disabled={!query.trim() || tags.length >= 10}
+                  disabled={savingTag || !query.trim() || tags.length >= 10}
                 >
-                  Add New Tag
+                  {savingTag ? "Saving…" : "Add New Tag"}
                 </Button>
               </div>
+
+              {tagError && <p role="alert" className="text-sm text-red-400">{tagError}</p>}
 
               {/* Selected tags */}
               {tags.length > 0 && (
@@ -421,14 +404,18 @@ export default function UploadFlow(props: Props) {
               {/* Suggestions */}
               <div className="space-y-2">
                 <div className="text-sm text-white/70">Suggestions</div>
+                {searching && <p role="status" className="text-xs text-white/50">Searching tags…</p>}
+                {searchError && <p role="alert" className="text-xs text-red-400">{searchError} <button type="button" onClick={() => setTagRevision(n => n + 1)} className="underline">Retry</button></p>}
+                {!searching && !searchError && !filtered.length && <p className="text-xs text-white/50">No matching tags. You can add a new one above.</p>}
                 <div className="max-h-40 flex flex-wrap gap-2 overflow-y-auto">
                   {filtered.map((t) => {
-                    const active = tags.includes(t);
+                    const active = tags.some(tag => slugify(tag) === slugify(t));
                     return (
                       <button
                         key={t}
                         type="button"
-                        onClick={() => (active ? removeTag(t) : addTag(t))}
+                        disabled={savingTag || (!active && tags.length >= 10)}
+                        onClick={() => { if (active) removeTag(t); else void addTag(t); }}
                         className={`px-3 py-1.5 rounded-full border text-sm transition-colors
                           ${
                             active
