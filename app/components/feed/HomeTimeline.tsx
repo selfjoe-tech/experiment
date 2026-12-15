@@ -139,7 +139,7 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
               <div ref={sentinel} className="h-4" aria-hidden="true"/>
               {loading && (posts.length === 0 ? <><PostSkeleton/><PostSkeleton/></> : <div className="flex justify-center py-8"><Loader2 className="animate-spin text-white/55" size={23}/></div>)}
               {!loading && error && <div className="flex flex-col items-center gap-3 py-12 text-center"><p className="text-sm text-white/55">{error}</p><button className="flex items-center gap-2 rounded-lg border border-white/15 px-4 py-2 text-sm" onClick={() => void loadMore(mode, session.current)}><RefreshCw size={16}/> Try again</button></div>}
-              {!loading && !error && !more && posts.length === 0 && <div className="py-24 text-center"><h2 className="text-lg font-semibold">No posts yet</h2><p className="mt-2 text-sm text-white/50">{mode==="following"?"Follow creators to see their posts here.":"Explore the community or check back later."}</p><a href="/explore/gifs" className="mt-5 inline-block text-sm text-[#8ea4ff]">Explore posts</a></div>}
+              {!loading && !error && !more && posts.length === 0 && <div className="py-24 text-center"><h2 className="text-lg font-semibold">No posts yet</h2><p className="mt-2 text-sm text-white/50">{mode==="following"?"Follow creators to see their posts here.":"Explore the community or check back later."}</p><a href="/explore/videos" className="mt-5 inline-block text-sm text-[#8ea4ff]">Explore posts</a></div>}
               {!loading && !error && !more && posts.length > 0 && <p className="py-10 text-center text-xs text-white/35">You're all caught up</p>}
             </div>
           </div>

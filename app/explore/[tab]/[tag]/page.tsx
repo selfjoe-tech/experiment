@@ -6,7 +6,7 @@ import { absolute, mediaTitle, publicMediaUrl, publicHttps, safeJsonLd } from "@
 
 type Props={params:Promise<{tab:string;tag:string}>};
 type TagPost={id:number;media_type:string;title:string|null;description:string|null;storage_path:string|null;thumbnail_path:string|null};
-const eligibleTabs=["niches","gifs","images"];
+const eligibleTabs=["niches","gifs","videos","images"];
 async function getTopic(tab:string,slug:string){
  if(!eligibleTabs.includes(tab)||!slug||slug.length>100||!/^[\w-]+$/.test(slug))return null;
  const db=await createClient();
@@ -14,7 +14,7 @@ async function getTopic(tab:string,slug:string){
  if(!tag)return null;
  let q=db.from("public_seo_media").select("id,media_type,title,description,storage_path,thumbnail_path")
   .overlaps("tags",[tag.slug,tag.label].filter(Boolean)).order("created_at",{ascending:false}).limit(16);
- if(tab==="gifs")q=q.eq("media_type","video");
+ if(tab==="gifs"||tab==="videos")q=q.eq("media_type","video");
  else if(tab==="images")q=q.eq("media_type","image");
  else q=q.in("media_type",["video","image"]);
  const {data}=await q;

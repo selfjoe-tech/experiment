@@ -8,9 +8,9 @@ const data:Record<string,{name:string;description:string}>={
  niches:{name:"Niches",description:"Explore topics and communities with public videos and images."},
 };
 export async function generateMetadata({params}:Omit<Props,"children">):Promise<Metadata>{
- const {tab}=await params;const info=data[tab];
+ const {tab}=await params;const info=data[tab==="videos"?"gifs":tab];
  if(!info)return {robots:{index:false,follow:false}};
- const canonical=absolute(`/explore/${tab}`);
+ const canonical=absolute(`/explore/${tab==="gifs"?"videos":tab}`);
  return {title:`Explore ${info.name}`,description:info.description,alternates:{canonical},
   robots:{index:true,follow:true},openGraph:{type:"website",title:`Explore ${info.name}`,description:info.description,url:canonical}};
 }

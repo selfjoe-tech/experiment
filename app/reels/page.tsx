@@ -10,7 +10,7 @@ import type { FeedTab } from "@/app/components/feed/types";
 import { getIsLoggedInFromCookies } from "@/lib/actions/auth";
 
 export default function ReelsPage() {
-  const [activeTab, setActiveTab] = useState<FeedTab>("trending");
+  const [activeTab, setActiveTab] = useState<FeedTab>("forYou");
   const [isMobileSearching, setIsMobileSearching] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [desktopNavHidden, setDesktopNavHidden] = useState(false);
@@ -34,7 +34,7 @@ export default function ReelsPage() {
     setDesktopNavHidden(false);
   }
 
-  const showForYouGate = authLoaded && !isLoggedIn && activeTab === "forYou";
+  const showFollowingGate = authLoaded && !isLoggedIn && activeTab === "following";
 
   return (
     <div className="reels-page relative flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-black text-white">
@@ -56,7 +56,7 @@ export default function ReelsPage() {
       {/* Keep tabs fixed above both the Reel feed and the guest sign-in card. */}
       <div className="reels-tabs pointer-events-none fixed left-1/2 top-[74px] z-30 -translate-x-1/2 lg:left-[calc(50%-132px)] lg:top-5">
         <nav aria-label="Reels feeds" className="pointer-events-auto inline-flex gap-8 text-sm font-medium text-white">
-          {(["forYou", "trending"] as FeedTab[]).map(tabKey => {
+          {(["following", "forYou"] as FeedTab[]).map(tabKey => {
             const active = activeTab === tabKey;
             return (
               <button key={tabKey} type="button"
@@ -65,7 +65,7 @@ export default function ReelsPage() {
                 className={`border-b-2 pb-2 transition-colors ${active
                   ? "border-white text-white"
                   : "border-transparent text-white/60 hover:text-white"}`}>
-                {tabKey === "forYou" ? "For You" : "Trending"}
+                {tabKey === "forYou" ? "For You" : "Following"}
               </button>
             );
           })}
@@ -79,13 +79,13 @@ export default function ReelsPage() {
       </div>
 
       <div className="reels-viewport relative min-h-0 flex-1">
-      {showForYouGate && <ForYouLoginGate onBrowseTrending={() => selectTab("trending")}/>}
+      {showFollowingGate && <FollowingLoginGate onBrowseForYou={() => selectTab("forYou")}/>}
       {authLoaded ? (
-        <div hidden={showForYouGate} className="h-full min-h-0">
+        <div hidden={showFollowingGate} className="h-full min-h-0">
           <VideoFeed
             withAds
-            suspended={showForYouGate}
-            activeTab={showForYouGate ? "trending" : activeTab}
+            suspended={showFollowingGate}
+            activeTab={activeTab}
             onTabChange={selectTab}
             onScrollDirectionChange={direction => {
               const hide = direction === "down";
@@ -105,10 +105,10 @@ export default function ReelsPage() {
   );
 }
 
-function ForYouLoginGate({ onBrowseTrending }: { onBrowseTrending: () => void }) {
+function FollowingLoginGate({ onBrowseForYou }: { onBrowseForYou: () => void }) {
   return (
     <main
-      aria-label="Sign in to view your For You feed"
+      aria-label="Sign in to view your Following feed"
       className="relative z-[2] h-full lg:pl-[76px] lg:pr-[340px]"
     >
       {/* Scrolling is limited to the space below the tabs and above mobile ads. */}
@@ -130,10 +130,10 @@ function ForYouLoginGate({ onBrowseTrending }: { onBrowseTrending: () => void })
           </div>
 
           <h1 className="mt-5 text-[23px] font-semibold tracking-[-0.035em] text-white">
-            Your For You feed
+            Your Following feed
           </h1>
           <p className="mx-auto mt-2 max-w-[275px] text-[13px] leading-[1.65] text-white/80">
-            Log in to see reels picked for you, follow your favorite creators, and save what you like.
+            Log in to see new videos from creators you follow.
           </p>
 
           <div className="mt-6 space-y-2.5">
@@ -147,9 +147,9 @@ function ForYouLoginGate({ onBrowseTrending }: { onBrowseTrending: () => void })
             </a>
           </div>
 
-          <button type="button" onClick={onBrowseTrending}
+          <button type="button" onClick={onBrowseForYou}
             className="mt-5 inline-flex items-center gap-1.5 text-[12px] font-medium text-white/55 transition hover:text-white">
-            Continue with Trending
+            Continue with For You
             <ArrowRight size={14} aria-hidden="true"/>
           </button>
           </div>

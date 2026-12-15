@@ -14,6 +14,7 @@ import {
   fetchTrendingVideosBatch,
   registerView,
   fetchForYouVideosBatch,
+  fetchFollowingVideosBatch,
 } from "@/lib/actions/mediaFeed";
 import { Loader2, LucideLoader } from "lucide-react";
 
@@ -44,7 +45,6 @@ export default function VideoFeed({
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const lastScrollTop = useRef(0);
 
-  const [maximize, setMaximize] = useState(true);
   const [videos, setVideos] = useState<Video[]>([]);
 
   const [isMuted, setIsMuted] = useState(true);
@@ -172,9 +172,11 @@ export default function VideoFeed({
     try {
       const excludeIds = Array.from(seenIdsRef.current);
 
-      const batch = activeTab === "forYou"
-        ? await fetchForYouVideosBatch({ limit: BATCH_SIZE, excludeIds })
-        : await fetchTrendingVideosBatch({ limit: BATCH_SIZE, excludeIds });
+      const batch = activeTab === "following"
+        ? await fetchFollowingVideosBatch({ limit: BATCH_SIZE, excludeIds })
+        : activeTab === "forYou"
+          ? await fetchForYouVideosBatch({ limit: BATCH_SIZE, excludeIds })
+          : await fetchTrendingVideosBatch({ limit: BATCH_SIZE, excludeIds });
 
       if (generation !== feedGeneration.current) return;
       if (!batch || batch.length === 0) {
@@ -262,6 +264,7 @@ export default function VideoFeed({
   useEffect(() => {
     if (isWatchMode) return;
 
+    setOverlayOpen(false);
     setVideos([]);
     setHasMore(true);
     hasMoreRef.current = true;
@@ -316,14 +319,14 @@ export default function VideoFeed({
   const noVideos = !loading && initialLoaded && videos.length === 0;
 
   const mainClass = overlayOpen
-    ? "relative z-[80] h-[100dvh] w-full overflow-y-scroll overscroll-y-contain snap-y snap-mandatory shadow-2xl backdrop-blur"
+    ? "relative z-[80] h-full min-h-0 w-full overflow-y-scroll overscroll-y-contain snap-y snap-mandatory bg-black"
     : `relative ${withAds ? "h-full lg:pr-[340px]" : "h-[100dvh] lg:pr-0"} snap-y snap-mandatory overflow-y-scroll overscroll-y-contain lg:pt-0 lg:pb-0 lg:pl-[76px] min-[1360px]:pl-[244px]`;
   const sectionHeightClass = "h-full w-full";
 
 
   return (
     <>
-      <div className={overlayOpen ? "fixed inset-0 z-[80] grid place-items-center" : withAds ? "relative h-full min-h-0" : "relative"}>
+      <div className={overlayOpen ? "reels-fullscreen fixed inset-0 z-[80] flex min-h-0 flex-col bg-black" : withAds ? "relative h-full min-h-0" : "relative"}>
         <main ref={scrollRef} onScroll={handleScroll} className={mainClass}>
           {feedError && (
             <div className="sticky top-0 z-20 bg-red-900/90 text-red-100 text-xs px-4 py-2 text-center">
@@ -333,7 +336,7 @@ export default function VideoFeed({
 
           {noVideos && (
             <div className="flex h-full items-center justify-center text-white/70">
-              {"No videos available right now."}
+              {activeTab === "following" ? "Follow creators to see their videos here." : "No videos available right now."}
             </div>
           )}
 
@@ -343,7 +346,7 @@ export default function VideoFeed({
               <VideoCard video={video} fillContainer={withAds} onRequestFullscreen={() => openOverlayAtIndex(index)}
                 toggleMute={toggleMute} isMuted={isMuted}
                 loadLevel={!suspended && index === currentIndex ? "active" : "off"}
-                maximize={!maximize} changeMaxButton={() => setMaximize(prev => !prev)}/>
+                fullscreen={overlayOpen} maximize/>
             </section>
           ))}
         </main>

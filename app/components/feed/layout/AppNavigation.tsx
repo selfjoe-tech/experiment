@@ -31,7 +31,7 @@ function useViewer() {
 const NAV: Array<{ label: string; href: string; icon: LucideIcon }> = [
   { label: "Home", href: "/", icon: Home },
   { label: "Search", href: "#search", icon: Search },
-  { label: "Explore", href: "/explore/gifs", icon: Compass },
+  { label: "Explore", href: "/explore/videos", icon: Compass },
   { label: "Reels", href: "/reels", icon: Clapperboard },
   { label: "Earn", href: "/monetization", icon: CircleDollarSign },
   { label: "History", href: "/history", icon: Bookmark },
@@ -140,7 +140,7 @@ export function MobileNavigation({ hidden = false }: { hidden?: boolean }) {
     { href: "/", icon: Home, label: "Home" },
     { href: "/reels", icon: Clapperboard, label: "Reels" },
     { href: UPLOAD_URL, icon: PlusSquare, label: "Upload" },
-    { href: "/explore/gifs", icon: Compass, label: "Explore" },
+    { href: "/explore/videos", icon: Compass, label: "Explore" },
     { href: "/monetization", icon: CircleDollarSign, label: "Earn" },
   ];
   return <>
@@ -248,7 +248,7 @@ function MobileMenuGroup({ title, pathname, items, onNavigate }: {
       <h3 className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-widest text-white/40">{title}</h3>
       <nav className="divide-y divide-white/[.06] overflow-hidden rounded-2xl border border-white/10 bg-[#121419]">
         {items.map(({ href, icon: Icon, label, detail }) => {
-          const active = isActive(pathname, href) || (href === "/explore/gifs" && pathname.startsWith("/explore/")) || (href === "/monetization" && pathname.startsWith("/earn"));
+          const active = isActive(pathname, href) || (href === "/explore/videos" && pathname.startsWith("/explore/")) || (href === "/monetization" && pathname.startsWith("/earn"));
           return (
             <a key={href} href={href} onClick={onNavigate} aria-current={active ? "page" : undefined}
               className={`flex min-h-[56px] items-center gap-3 px-3 py-2.5 transition-colors ${active ? "bg-pink-500/[.09] text-pink-400" : "text-white/85 hover:bg-white/[.04]"}`}>
