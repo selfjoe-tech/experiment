@@ -179,6 +179,7 @@ const mediaIdNum = !isSponsored
   // FOLLOW STATE
   const [isFollowing, setIsFollowing] = useState(false);
   const [followLoading, setFollowLoading] = useState(false);
+  const [followError, setFollowError] = useState<string | null>(null);
 
   // LIKE STATE
   const [likes, setLikes] = useState(video.likes);
@@ -333,13 +334,20 @@ useEffect(() => {
   }, [video.ownerId]);
 
   const handleFollowClick = async () => {
-    if (!video.ownerId) return;
+    if (!video.ownerId || followLoading || video.ownerId === currentId) return;
+    if (!currentId) {
+      const destination = window.location.pathname + window.location.search;
+      window.location.assign(`/auth/login?redirect=${encodeURIComponent(destination)}`);
+      return;
+    }
+    setFollowError(null);
     setFollowLoading(true);
     try {
       const res = await toggleFollowUser(video.ownerId);
       setIsFollowing(res.following);
     } catch (err) {
       console.error("toggleFollowUser error", err);
+      setFollowError("Could not update follow. Try again.");
     } finally {
       setFollowLoading(false);
     }
@@ -823,12 +831,21 @@ useEffect(() => {
             <span className="max-w-[160px] truncate text-sm font-bold drop-shadow-md">@{video.username}</span>
             {video.verified && <VerifiedBadgeIcon/>}
           </Link>
+          {!isSponsored && video.ownerId && video.ownerId !== currentId && (
+            <button type="button" onClick={() => void handleFollowClick()}
+              disabled={followLoading} aria-pressed={isFollowing}
+              aria-label={isFollowing ? "Unfollow " + video.username : "Follow " + video.username}
+              className={`reels-follow inline-flex h-8 shrink-0 items-center justify-center rounded-md border px-3 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-white disabled:opacity-60 ${isFollowing ? "border-white/30 bg-white/10 text-white/90" : "border-white/70 bg-black/15 text-white hover:bg-white/15"}`}>
+              {isFollowing ? "Following" : "Follow"}
+            </button>
+          )}
           {!isSponsored && Number.isSafeInteger(mediaIdNum) && mediaIdNum > 0 && (
             <Link href={`/watch/${mediaIdNum}`} onClick={()=>noteInterest(currentId,mediaIdNum,"open")} aria-label="Watch full video" className="reels-watch-link inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-white/20 sm:text-xs">
               Watch full video <ArrowUpRight size={13} aria-hidden="true"/>
             </Link>
           )}
         </div>
+        {followError && <span role="alert" className="text-[11px] text-red-300">{followError}</span>}
         {isSponsored && <span className="text-xs font-medium text-white/75">Sponsored</span>}
         {!isSponsored && <div className="reels-stats flex items-center gap-2 text-[11px] text-white/70"><Eye size={13}/>{formatAbbrev(video.views||0)} views</div>}
         {(video.description || video.hashtags?.length) && <div className="reels-description text-[13px] leading-5 text-white/95 drop-shadow-md">
@@ -874,9 +891,7 @@ useEffect(() => {
           mediaId={mediaIdNum || video.id}
           videoUrl={video.src}
           allowDownload={false}
-          extraActions={<div className="space-y-1">
-            {video.ownerId && video.ownerId!==currentId && <button type="button" onClick={handleFollowClick} disabled={followLoading} className="flex w-full items-center gap-3 rounded-lg px-3 py-3 hover:bg-white/5">{isFollowing?"Unfollow creator":"Follow creator"}</button>}
-          </div>}
+          presentation="reels"
         />
         </div>
         
