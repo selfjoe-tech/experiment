@@ -35,7 +35,7 @@ const NAV: Array<{ label: string; href: string; icon: LucideIcon }> = [
   { label: "Reels", href: "/reels", icon: Clapperboard },
   { label: "Earn", href: "/monetization", icon: CircleDollarSign },
   { label: "History", href: "/history", icon: Bookmark },
-  { label: "Create", href: "#create", icon: PlusSquare },
+  { label: "Create", href: UPLOAD_URL, icon: PlusSquare },
   { label: "Download App", href: "/app", icon: Download },
 ];
 
@@ -54,7 +54,6 @@ export function DesktopNavigation() {
   const viewer = useViewer();
   const [searchOpen, setSearchOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [createOpen, setCreateOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [navExpanded, setNavExpanded] = useState(false);
 
@@ -74,8 +73,7 @@ export function DesktopNavigation() {
       <nav className="flex flex-1 flex-col gap-1" aria-label="Main navigation">
         {NAV.filter(item => !installed || item.href !== "/app").map(({ label, href, icon: Icon }) => {
           const selected = isActive(pathname, href) || (href === "/monetization" && pathname.startsWith("/earn"));
-          const onClick = href === "#search" ? () => setSearchOpen(true) :
-                          href === "#create" ? () => setCreateOpen(true) : undefined;
+          const onClick = href === "#search" ? () => setSearchOpen(true) : undefined;
           const cls = `group flex h-[52px] w-full shrink-0 items-center gap-4 rounded-lg px-3 text-[15px] transition-colors duration-150 hover:bg-white/[.075] ${navExpanded ? "justify-start" : "justify-center"} ${selected ? "font-semibold text-white" : "font-normal text-white/75"}`;
           const inner = <><Icon size={25} strokeWidth={selected ? 2.5 : 1.8} className="shrink-0" /><span className={navExpanded ? "min-w-0 truncate whitespace-nowrap" : "hidden"}>{label}</span></>;
           return onClick ? <button key={label} type="button" aria-label={label} onClick={onClick} className={cls}>{inner}</button>
@@ -126,21 +124,7 @@ export function DesktopNavigation() {
         <div className="border-t border-white/10 px-5 py-4 text-sm space-y-3"><a href="/history" onClick={() => setProfileOpen(false)} className="block text-white/75 hover:text-white">History: Liked &amp; bookmarked</a><a href="/download" onClick={() => setProfileOpen(false)} className="block text-white/75 hover:text-white">Video downloader</a><a href="/ads" onClick={() => setProfileOpen(false)} className="block text-white/70 hover:text-white">Advertise on Goon Gram</a></div>
       </div>
     </div>}
-    <CreatePrompt open={createOpen} onClose={() => setCreateOpen(false)} loggedIn={!!viewer.username}/>
   </>;
-}
-
-function CreatePrompt({open,onClose,loggedIn}:{open:boolean;onClose:()=>void;loggedIn:boolean}) {
-  if(!open) return null;
-  return <div className="fixed inset-0 z-[110] grid place-items-center bg-black/75 p-4" onMouseDown={e => {if(e.target===e.currentTarget)onClose();}}>
-    <div role="dialog" aria-modal="true" aria-label="Create post" className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#17191d] p-7 text-center text-white shadow-[0_24px_100px_rgba(0,0,0,.75)]">
-      <div className="flex justify-end"><button onClick={onClose} aria-label="Close"><X size={20}/></button></div>
-      <PlusSquare size={42} strokeWidth={1.4} className="mx-auto mb-5"/>
-      <h2 className="text-lg font-semibold">Create a post</h2>
-      <p className="mb-6 mt-2 text-sm text-white/55">{loggedIn ? "Upload a video or images to share with the community." : "Log in to start sharing posts."}</p>
-      <a href={loggedIn ? UPLOAD_URL : "/auth/login"} onClick={onClose} className="block rounded-lg bg-pink-500 px-4 py-3 text-sm font-semibold text-white transition hover:bg-pink-400">{loggedIn ? "Upload media" : "Log in"}</a>
-    </div>
-  </div>;
 }
 
 export function MobileNavigation({ hidden = false }: { hidden?: boolean }) {
@@ -149,14 +133,13 @@ export function MobileNavigation({ hidden = false }: { hidden?: boolean }) {
   const viewer = useViewer();
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [createOpen, setCreateOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => { setMenuOpen(false); setSearchOpen(false); }, [pathname]);
   const tabs = [
     { href: "/", icon: Home, label: "Home" },
     { href: "/reels", icon: Clapperboard, label: "Reels" },
-    { href: "#create", icon: PlusSquare, label: "Upload" },
+    { href: UPLOAD_URL, icon: PlusSquare, label: "Upload" },
     { href: "/explore/gifs", icon: Compass, label: "Explore" },
     { href: "/monetization", icon: CircleDollarSign, label: "Earn" },
   ];
@@ -178,13 +161,13 @@ export function MobileNavigation({ hidden = false }: { hidden?: boolean }) {
     <nav aria-label="Mobile navigation" data-mobile-nav-visible={!hidden} className={`fixed inset-x-0 bottom-0 z-40 flex h-[calc(61px+env(safe-area-inset-bottom))] items-start justify-around border-t border-white/10 bg-[#0b0d10]/95 pt-1.5 pb-[env(safe-area-inset-bottom)] text-white backdrop-blur-xl transition-transform duration-300 lg:hidden ${hidden?"translate-y-full":"translate-y-0"}`}>
       {tabs.map(({href,icon:Icon,label}) => {
         const selected = isActive(pathname,href) || (href === "/monetization" && pathname.startsWith("/earn"));
-        return href === "#create" ?
-          <button key={label} type="button" aria-label="Upload" title="Upload" onClick={() => setCreateOpen(true)}
+        return href === UPLOAD_URL ?
+          <a key={label} href={href} aria-label="Upload" title="Upload" aria-current={selected ? "page" : undefined}
             className="flex h-[48px] w-14 items-center justify-center" >
             <span className="grid h-10 w-10 place-items-center rounded-xl border border-white/20 bg-white/[.09]">
               <Icon size={25} strokeWidth={2}/>
             </span>
-          </button> :
+          </a> :
           <a key={label} href={href} aria-label={label} aria-current={selected ? "page" : undefined}
             className={`flex h-[49px] w-14 flex-col items-center justify-start gap-0.5 pt-1 ${selected ? "text-white" : "text-white/55"}`}>
             <Icon size={23} strokeWidth={selected?2.5:1.8} className="shrink-0 transition-transform active:scale-90"/>
@@ -251,7 +234,6 @@ export function MobileNavigation({ hidden = false }: { hidden?: boolean }) {
         </div>
       </div>
     )}
-    <CreatePrompt open={createOpen} onClose={()=>setCreateOpen(false)} loggedIn={!!viewer.username}/>
   </>;
 }
 
