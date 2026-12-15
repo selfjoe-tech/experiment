@@ -218,7 +218,7 @@ const [debouncedSearch, setDebouncedSearch] = useState("");
       {/* Tabs */}
       
 <div className="flex items-center gap-6 border-b border-white/10 mb-4">
-  {(["all", "gifs", "images", "ads"] as TabKey[]).map((tab) => (
+  {(["all", "gifs", "images", "carousel", "ads"] as TabKey[]).map((tab) => (
     <button
       key={tab}
       type="button"
@@ -232,10 +232,10 @@ const [debouncedSearch, setDebouncedSearch] = useState("");
       {tab === "all"
         ? "All"
         : tab === "gifs"
-        ? "GIFs"
+        ? "Videos"
         : tab === "images"
         ? "Images"
-        : "Ads"}
+        : tab==="carousel"?"Carousels":"Ads"}
     </button>
   ))}
 </div>
@@ -285,7 +285,7 @@ const [debouncedSearch, setDebouncedSearch] = useState("");
       item={item}
       onOpenModal={() => setSelected(item)}
       onOpenPlayer={() =>
-        item.mediaType === "image" ? null : setPlayer(item)
+        item.mediaType === "carousel" ? (window.location.href="/carousel/"+item.id, null) : item.mediaType === "image" ? null : setPlayer(item)
       }
     />
   ))}
@@ -530,7 +530,7 @@ function ManageMediaCard({
           if (!isImage) onOpenPlayer();
         }}
       >
-        {isImage ? (
+        {item.mediaType==="carousel"?<div className="grid h-full place-items-center text-xs font-semibold text-white/70">Carousel</div>:isImage ? (
           <Image
             src={item.url}
             alt="upload thumbnail on Goon Gram - Porn videos"

@@ -1,17 +1,19 @@
 "use client";
 
 import { createClient } from "@/lib/supabase/client";
+import {parseCarouselItems} from "@/lib/carousels";
 import type { HomePost } from "@/lib/actions/homeFeed";
 
 const supabase = createClient();
 
 export type HistoryTab = "liked" | "bookmarked";
-export type HistoryMediaType = "video" | "image";
+export type HistoryMediaType = "video" | "image" | "carousel";
 
 type HistoryRow = {
   media: {
     id: number;
     media_type: string;
+    carousel_items: unknown;
     storage_path: string | null;
     title: string | null;
     description: string | null;
@@ -62,7 +64,7 @@ export async function fetchHistoryPostsBatch(options: {
     .select(`
       created_at,
       media:media!inner (
-        id, media_type, storage_path, title, description, created_at,
+        id, media_type, storage_path, carousel_items, title, description, created_at,
         width, height, duration_seconds, like_count, view_count, tags,
         owner:profiles!media_owner_id_fkey (
           id, username, avatar_url, verified
@@ -81,7 +83,7 @@ export async function fetchHistoryPostsBatch(options: {
   const media = rows
     .map((row) => row.media)
     .filter((item): item is NonNullable<HistoryRow["media"]> =>
-      Boolean(item?.storage_path && (item.media_type === "video" || item.media_type === "image"))
+      Boolean(item?.storage_path && (item.media_type === "video" || item.media_type === "image" || (item.media_type === "carousel" && parseCarouselItems(item.carousel_items).length>1)))
     );
 
   // Bookmarked posts may or may not be liked. Always show the correct heart.
@@ -100,6 +102,7 @@ export async function fetchHistoryPostsBatch(options: {
   return media.map((item): HomePost => ({
     id: Number(item.id),
     type: item.media_type as HistoryMediaType,
+    carouselItems: item.media_type==="carousel"?parseCarouselItems(item.carousel_items):undefined,
     src: mediaUrl(item.storage_path!),
     title: item.title || "",
     description: item.description || "",

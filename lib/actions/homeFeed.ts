@@ -5,6 +5,7 @@ import { getUserPreferencesFromCookies } from "@/lib/actions/auth";
 import { rankHome, HOME_CONFIG } from "@/lib/homeRanking";
 import { loadHomeAffinity } from "@/lib/homeAffinityQuery";
 import { readInterests } from "@/lib/client/homeInterests";
+import { parseCarouselItems, type CarouselItem } from "@/lib/carousels";
 import { normalizePreferences } from "@/lib/actions/mediaFeed";
 
 const supabase = createClient();
@@ -13,7 +14,8 @@ export type HomeFeedMode = "forYou" | "following";
 
 export type HomePost = {
   id: number;
-  type: "video" | "image";
+  type: "video" | "image" | "carousel";
+  carouselItems?: CarouselItem[];
   src: string;
   poster?: string | null;
   title: string;
@@ -65,13 +67,13 @@ export async function fetchHomeFeedBatch(options: {
   const baseQuery = () => supabase
     .from("media")
     .select(`
-      id, media_type, storage_path, thumbnail_path, title, description, created_at,
+      id, media_type, storage_path, thumbnail_path, carousel_items, title, description, created_at,
       width, height, duration_seconds, like_count, view_count, tags, audience,
       owner:profiles!media_owner_id_fkey (
         id, username, avatar_url, verified
       )
     `)
-    .in("media_type", ["image", "video"])
+    .in("media_type", ["image", "video", "carousel"])
     .not("storage_path", "is", null);
 
   let query = baseQuery();
@@ -121,7 +123,7 @@ export async function fetchHomeFeedBatch(options: {
     const cutoff=new Date(Date.now()-HOME_CONFIG.maxAgeDays*86400000).toISOString();
     const queries=[eligible().order("created_at",{ascending:false}).order("id",{ascending:false}).limit(HOME_CONFIG.recentPool),
       eligible().gte("created_at",cutoff).order("like_count",{ascending:false,nullsFirst:false}).limit(14),
-      eligible().eq("media_type","image").order("created_at",{ascending:false}).limit(8)];
+      eligible().in("media_type",["image","carousel"]).order("created_at",{ascending:false}).limit(8)];
     if(affinity.topTags.length)queries.push(eligible().gte("created_at",cutoff).overlaps("tags",affinity.topTags).order("created_at",{ascending:false}).limit(HOME_CONFIG.affinityPool));
     if(affinity.topCreators.length)queries.push(eligible().gte("created_at",cutoff).in("owner_id",affinity.topCreators).order("created_at",{ascending:false}).limit(HOME_CONFIG.affinityPool));
     const pools=await Promise.all(queries);
@@ -132,6 +134,7 @@ export async function fetchHomeFeedBatch(options: {
   const rows = (data ?? []) as unknown as Array<{
     id: number;
     media_type: string;
+    carousel_items: unknown;
     storage_path: string;
     thumbnail_path: string | null;
     title: string | null;
@@ -163,10 +166,11 @@ export async function fetchHomeFeedBatch(options: {
   }
 
   return rows
-    .filter((row) => row.storage_path && (row.media_type === "image" || row.media_type === "video"))
+    .filter((row) => row.storage_path && (row.media_type === "image" || row.media_type === "video" || (row.media_type === "carousel" && parseCarouselItems(row.carousel_items).length>1)))
     .map((row) => ({
       id: Number(row.id),
-      type: row.media_type as "video" | "image",
+      type: row.media_type as HomePost["type"],
+      carouselItems: row.media_type==="carousel"?parseCarouselItems(row.carousel_items):undefined,
       src: publicMediaUrl(row.storage_path),
       poster: row.thumbnail_path ? publicMediaUrl(row.thumbnail_path) : null,
       title: row.title ?? "",
@@ -225,7 +229,7 @@ export async function fetchHomePostById(id: number): Promise<HomePost | null> {
   const { data: row, error } = await supabase
     .from("media")
     .select(`
-      id, media_type, storage_path, thumbnail_path, title, description, created_at,
+      id, media_type, storage_path, thumbnail_path, carousel_items, title, description, created_at,
       width, height, duration_seconds, like_count, view_count, tags,
       owner:profiles!media_owner_id_fkey (
         id, username, avatar_url, verified
@@ -234,7 +238,7 @@ export async function fetchHomePostById(id: number): Promise<HomePost | null> {
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  if (!row || !row.storage_path || (row.media_type !== "image" && row.media_type !== "video")) return null;
+  if (!row || !row.storage_path || (row.media_type !== "image" && row.media_type !== "video" && !(row.media_type==="carousel"&&parseCarouselItems(row.carousel_items).length>1))) return null;
 
   let likedByMe = false;
   if (userId) {
@@ -245,7 +249,8 @@ export async function fetchHomePostById(id: number): Promise<HomePost | null> {
   const owner = Array.isArray(row.owner) ? row.owner[0] : row.owner;
   return {
     id: Number(row.id),
-    type: row.media_type as "video" | "image",
+    type: row.media_type as HomePost["type"],
+      carouselItems: row.media_type==="carousel"?parseCarouselItems(row.carousel_items):undefined,
     src: publicMediaUrl(row.storage_path),
     poster: row.thumbnail_path ? publicMediaUrl(row.thumbnail_path) : null,
     title: row.title ?? "",

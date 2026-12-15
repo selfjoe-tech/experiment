@@ -12,14 +12,14 @@ async function getCurrentUserId(): Promise<string | null> {
 }
 import { buildPublicUrl } from "./mediaFeed";
 
-export type MediaTab = "all" | "gifs" | "images" | "ads";
+export type MediaTab = "all" | "gifs" | "images" | "carousel" | "ads";
 export type MediaType = "video" | "image";
 
 export type ManagedMedia = {
   id: number;
   ownerId: string;
   url: string;
-  mediaType: "gif" | "image" | "video" | "banner";
+  mediaType: "gif" | "image" | "video" | "banner" | "carousel";
   likeCount: number;
   viewCount: number;
   clickCount?: number;       // ads only
@@ -176,8 +176,8 @@ export async function fetchManagedMedia(args: {
   if (tab === "gifs") {
     // fetch ONLY videos for the GIF tab
     query = query.eq("media_type", "video");
-  } else if (tab === "images") {
-    query = query.eq("media_type", "image");
+  } else if (tab === "images" || tab === "carousel") {
+    query = query.eq("media_type", tab==="carousel"?"carousel":"image");
   }
   // "all" => no media_type filter
 
@@ -355,8 +355,8 @@ export async function searchManagedMedia(args: {
 
   if (tab === "gifs") {
     base = base.eq("media_type", "video");
-  } else if (tab === "images") {
-    base = base.eq("media_type", "image");
+  } else if (tab === "images" || tab === "carousel") {
+    base = base.eq("media_type", tab==="carousel"?"carousel":"image");
   }
 
   const { data, error } = await base.or(

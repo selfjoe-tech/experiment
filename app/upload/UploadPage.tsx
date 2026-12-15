@@ -5,7 +5,8 @@ import { useRef, useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import MediaDropzone from "@/app/components/upload/MediaDropzone";
 import { Card } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
+import { validateSelection } from "@/lib/carousels";
+import CarouselUploadPreview from "@/app/components/upload/CarouselUploadPreview";
 import { X, Loader2 } from "lucide-react";
 
 import VideoTrimEditor from "@/app/components/upload/VideoTrimEditor";
@@ -16,12 +17,12 @@ import UploadFlow, {
 import ImagePreviewer, {
   type ImagePreviewPayload,
 } from "@/app/components/upload/ImagePreviewer";
-import BulkImageSummary from "@/app/components/upload/BulkImageSummary";
+
 
 import {
   uploadTrimmedVideo,
   uploadSingleImage,
-  uploadImagesBatch,
+  uploadCarousel,
 } from "@/lib/client/mediaUploads";
 
 
@@ -81,7 +82,7 @@ export default function UploadPage() {
   }, []);
 
   const runUploadOnPage = async (
-    kind: "video" | "images",
+    kind: "video" | "images" | "carousel",
     work: (controls: {
       onUploadProgress: (percent: number) => void;
       onStageChange: (stage: "preparing" | "uploading" | "saving") => void;
@@ -97,7 +98,7 @@ export default function UploadPage() {
     setProcessingError(null);
     setProgressLabel("Preparing upload…");
 
-    const subject = kind === "video" ? "video" : "images";
+    const subject = kind === "video" ? "video" : kind === "carousel" ? "carousel" : "image";
     try {
       await work({
         onUploadProgress: (percent) => {
@@ -154,8 +155,7 @@ export default function UploadPage() {
     "video" | "images" | null
   >(null);
 
-  const [bulkFiles, setBulkFiles] =
-    useState<File[]>([]);
+  const [carouselFiles, setCarouselFiles] = useState<File[]>([]);
 
   useEffect(() => {
     return () => {
@@ -182,7 +182,7 @@ export default function UploadPage() {
   // Reset any previous upload flow or media selection.
   setPostFlow(null);
   setImageFiles([]);
-  setBulkFiles([]);
+  setCarouselFiles([]);
   setVideoFile(null);
   setVideoUrl(null);
   setPrepError(null);
@@ -237,7 +237,7 @@ export default function UploadPage() {
   setPostFlow(null);
   setVideoFile(null);
   setVideoUrl(null);
-  setBulkFiles([]);
+  setCarouselFiles([]);
   setPrepError(null);
 
   setImageFiles(picked);
@@ -246,37 +246,20 @@ export default function UploadPage() {
   function handleMediaSelection(files: File[]) {
     if (!files.length || preparingVideoRef.current || activeUploadRef.current) return;
     setPrepError(null);
-    const videos = files.filter(file => file.type.startsWith("video/"));
-    const images = files.filter(file => file.type.startsWith("image/"));
-    if (videos.length + images.length !== files.length) {
-      setPrepError("Choose image or video files only.");
-      return;
+    const invalid=validateSelection(files);
+    if(invalid){setPrepError(invalid);return;}
+    if(files.length>1){
+      setPostFlow(null);setVideoFile(null);setVideoUrl(null);setImageFiles([]);setCarouselFiles(files);return;
     }
-    if (videos.length && (videos.length !== 1 || images.length)) {
-      setPrepError("Choose one video at a time, or select photos separately.");
-      return;
-    }
-    if (videos.length) void handlePickVideo(videos[0]);
-    else handlePickImages(images);
+    if(files[0].type.startsWith("video/"))void handlePickVideo(files[0]);
+    else handlePickImages(files);
   }
 
-  function handleBulkSelection(files: File[]) {
-    if (!files.length || preparingVideoRef.current || activeUploadRef.current) return;
-    if (files.some(file => !file.type.startsWith("image/"))) {
-      setPrepError("Bulk upload accepts photos only.");
-      return;
-    }
-    if (files.length > 50) {
-      setPrepError("Choose no more than 50 photos per bulk upload.");
-      return;
-    }
-    setPrepError(null);
-    setPostFlow(null);
-    setImageFiles([]);
-    setVideoFile(null);
-    setVideoUrl(null);
-    activeUploadRef.current = true;
-    setBulkFiles(files);
+  if(carouselFiles.length>1 && !postFlow){
+    return <CarouselUploadPreview files={carouselFiles} onBack={()=>setCarouselFiles([])} onNext={ordered=>{
+      setCarouselFiles(ordered);
+      setPostFlow({kind:"images",images:{files:ordered,order:ordered.map((_,i)=>i),coverIndex:0}});
+    }}/>;
   }
   // ============================================================
   // 1) VIDEO PREVIEW
@@ -376,38 +359,13 @@ export default function UploadPage() {
       processingLabel={progressLabel}
       onSubmit={async formValues => {
         const files = [...postFlow.images.files];
-        await runUploadOnPage("images", async (controls) => {
-          const { successes, failures } = await uploadImagesBatch(files, {
-            description: formValues.description,
-            audience: formValues.audience,
-            tags: formValues.tags ?? [],
-          }, controls);
-          if (failures.length > 0) {
-            throw new Error(
-              `${failures.length} image(s) failed; ${successes.length} uploaded. Re-select only failed files to avoid duplicates.`
-            );
-          }
+        await runUploadOnPage(files.length>1?"carousel":"images", async (controls) => {
+          const form={description:formValues.description,audience:formValues.audience,tags:formValues.tags??[]};
+          if(files.length>1)await uploadCarousel(files,form,controls);
+          else await uploadSingleImage(files[0],form,controls);
         });
       }}
     />;
-  }
-
-  // ============================================================
-  // 3C) BULK IMAGE SUMMARY
-  // ============================================================
-
-  if (bulkFiles.length > 0) {
-    return (
-      <BulkImageSummary
-        files={bulkFiles}
-        onBack={() => {
-          activeUploadRef.current = false;
-          setBulkFiles([]);
-        }}
-        onFinished={() => { activeUploadRef.current = false; }}
-        uploadFn={uploadImageToSupabase}
-      />
-    );
   }
 
   // ============================================================
@@ -432,7 +390,7 @@ export default function UploadPage() {
 
       <div className="mx-auto max-w-[680px] px-4 py-6">
         <p className="text-center text-white/90 text-base mb-6">
-          Add photos or a video to create a post.
+          Select one photo or video, or choose multiple files to create a carousel.
         </p>
 
         <Card className="bg-[#101010] border-white/15 rounded-3xl px-4 sm:px-6 py-6 space-y-4">
@@ -465,31 +423,6 @@ export default function UploadPage() {
           </p>
         </Card>
 
-        <div className="my-6 flex items-center gap-4">
-          <Separator className="flex-1 bg-white/10" />
-
-          <span className="text-white/80 text-sm">
-            OR
-          </span>
-
-          <Separator className="flex-1 bg-white/10" />
-        </div>
-
-        <Card className="bg-[#101010] border-white/15 rounded-3xl px-4 sm:px-6 py-6 space-y-4">
-          <p className="text-sm text-white/85 leading-relaxed">
-            <span className="font-semibold">
-              Bulk upload up to 50 images.
-            </span>
-          </p>
-
-          <MediaDropzone
-            kind="bulk"
-            disabled={isPreparing || processing}
-            maxVideoSize={MAX_VIDEO_SIZE_MB}
-            onAccept={handleBulkSelection}
-            onReject={setPrepError}
-          />
-        </Card>
         {prepError && (
           <p role="alert" className="mt-4 rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-3 text-sm text-red-300">{prepError}</p>
         )}
@@ -514,18 +447,6 @@ export default function UploadPage() {
   );
 }
 
-
-async function uploadImageToSupabase(
-  file: File,
-  onProgress: (p: number) => void,
-) {
-  const row = await uploadSingleImage(file, {
-    audience: "straight",
-    description: "",
-    title: file.name,
-  }, { onUploadProgress: onProgress });
-  return row.storage_path ?? "";
-}
 
 /**
  * Preflight: ensure the blob VIDEO URL is usable.

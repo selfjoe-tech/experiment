@@ -16,6 +16,7 @@ import { useRecommendationWatchTime } from "@/app/hooks/useRecommendationWatchTi
 import { useNearVideoPoster } from "@/app/hooks/useNearVideoPoster";
 import { addCommentForMedia, fetchCommentsForMedia, toggleCommentLikeForMedia, type CommentNode } from "@/lib/actions/comments";
 import { checkMediaBookmarked, toggleMediaBookmark } from "@/lib/actions/bookmarks";
+import HomeCarousel from "@/app/components/feed/HomeCarousel";
 import VideoOptionsModal from "@/app/components/feed/VideoOptionsModal";
 
 function compact(num: number) {
@@ -272,7 +273,7 @@ export default function PostCard({ post, viewerId, prioritizeImage = false }: { 
     : "—:—";
 
   return <article className="w-full border-b border-white/10 pb-5 pt-3 text-white sm:pb-6 [content-visibility:auto] [contain-intrinsic-size:auto_720px]">
-    {post.type === "image" && <header className="flex h-[57px] items-center gap-3 px-1">
+    {post.type !== "video" && <header className="flex h-[57px] items-center gap-3 px-1">
       <a href={"/" + encodeURIComponent(post.username)} className="shrink-0 rounded-full bg-gradient-to-tr from-amber-400 p-[2px]">
         <Image unoptimized src={post.avatar} width={40} height={40} alt={post.username} className="h-10 w-10 rounded-full border-2 border-[#0b0d10] object-cover" />
       </a>
@@ -287,7 +288,7 @@ export default function PostCard({ post, viewerId, prioritizeImage = false }: { 
     </header>}
 
     <div ref={mediaRef} className={`relative flex aspect-[4/5] max-h-[650px] w-full items-center justify-center overflow-hidden rounded-md ${post.type === "image" ? "mt-2 bg-[#090a0c]" : "bg-black"}`} onDoubleClick={post.type === "image" ? doubleClickVideo : undefined}>
-      {post.type === "video" ?
+      {post.type === "carousel" ? <HomeCarousel items={post.carouselItems||[]} visible={visible} viewerId={viewerId} id={post.id} onLike={()=>void toggleLike(true)}/> : post.type === "video" ?
         ((nearby || visible) ? <video ref={videoRef} src={visible ? post.src : undefined} poster={poster} loop playsInline muted={muted} preload={visible ? "metadata" : "none"}
           onLoadedMetadata={event => {
             const duration = event.currentTarget.duration;
@@ -428,6 +429,6 @@ export default function PostCard({ post, viewerId, prioritizeImage = false }: { 
       </DialogContent>
     </Dialog>
 
-    {optionsOpen && <VideoOptionsModal open={optionsOpen} onClose={() => setOptionsOpen(false)} mediaId={post.id} videoUrl={post.src} sharePath={post.type === "video" ? `/watch/${post.id}` : "/explore/images"} allowEmbed={post.type === "video"} allowDownload={post.type !== "video"}/>}
+    {optionsOpen && <VideoOptionsModal open={optionsOpen} onClose={() => setOptionsOpen(false)} mediaId={post.id} videoUrl={post.src} sharePath={post.type === "video" ? `/watch/${post.id}` : post.type==="carousel"?`/carousel/${post.id}`:`/image/${post.id}`} allowEmbed={post.type === "video"} allowDownload={post.type === "image"}/>}
   </article>;
 }

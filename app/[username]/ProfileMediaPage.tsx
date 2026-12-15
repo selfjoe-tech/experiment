@@ -23,6 +23,7 @@ import SortDropdown, { SortKey } from "@/app/components/explore/SortDropdown";
  
 import type { Video } from "@/app/components/feed/types";
 import FullscreenVideoOverlay from "@/app/components/feed/FullscreenVideoOverlay";
+import ProfileCarouselGrid from "@/app/components/profile/ProfileCarouselGrid";
 import UserGrid from "@/app/components/profile/UserGrid";
 import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
 import { VerifiedBadgeIcon } from "@/app/components/icons/VerifiedBadgeIcon";
@@ -36,7 +37,7 @@ import { PROVIDERS, type ProviderKey } from "@/app/components/verify/providers";
 import { getUserMedia } from "@/app/components/explore/data";
 
 
-type MediaTab = "gifs" | "images";
+type MediaTab = "gifs" | "images" | "carousel";
 const ACCENT = "pink";
 
 export default function ProfileMediaPage() {
@@ -45,7 +46,7 @@ export default function ProfileMediaPage() {
 
   const username = (params?.username).toString();
   const tagParam = (search?.get("tag") || "video").toLowerCase();
-  const tab: MediaTab = tagParam === "image" ? "images" : "gifs";
+  const tab: MediaTab = tagParam === "image" ? "images" : tagParam==="carousel"?"carousel":"gifs";
 
   // Fake stats for now; wire these to your API later
   const stats = { posts: 3, followers: 0, views: 5 };
@@ -399,12 +400,12 @@ function isSafeExternalUrl(url: string) {
       </div>
 
       {/* ===== Grid ===== */}
-      <UserGrid
+      {tab==="carousel"?<ProfileCarouselGrid username={username} sortBy={sortBy}/>:<UserGrid
         username={username}
         tab={tab}
         sortBy={sortBy}
         onVideoClick={handleVideoClick}
-      />
+      />}
 
       {/* ===== Actions Modal ===== */}
       
@@ -432,12 +433,13 @@ function ProfileTabs({
   active,
   username,
 }: {
-  active: "gifs" | "images";
+  active: MediaTab;
   username: string;
 }) {
   const tabs = [
     { key: "gifs" as const, label: "Videos", href: `/${username}?tag=video` },
     { key: "images" as const, label: "Images", href: `/${username}?tag=image` },
+    { key:"carousel" as const,label:"Carousels",href:`/${username}?tag=carousel` },
   ];
   return (
     <div className="flex items-center gap-6">

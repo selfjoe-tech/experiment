@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
       : mediaFolder === "images" && allowedImage.includes(contentType);
     const maxSize = mediaFolder === "videos" ? 100 * 1024 * 1024 : 20 * 1024 * 1024;
     if (!mediaFolder || !validType || !Number.isSafeInteger(size) || size < 1 || size > maxSize ||
-        !/^[a-z0-9-]+\/[0-9a-f-]+\/[0-9a-f-]+\.(mp4|webm|mov|jpg|png|gif|webp|avif)$/i.test(key)) {
+        !/^[a-z0-9-]+\/[0-9a-f-]+\/(?:carousel-)?[0-9a-f-]+\.(mp4|webm|mov|jpg|png|gif|webp|avif)$/i.test(key)) {
       return NextResponse.json({ error: "Invalid object." }, { status: 400 });
     }
 

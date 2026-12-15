@@ -1,0 +1,4 @@
+import test from "node:test";import assert from "node:assert/strict";import {parseCarouselItems,validateSelection} from "../lib/carousels.ts";
+const a={type:"image",src:"https://media.goongram.com/images/a.jpg"},b={type:"video",src:"https://media.goongram.com/videos/b.mp4"};
+test("mixed-media order survives and duplicates are rejected",()=>{assert.deepEqual(parseCarouselItems([a,b]),[a,b]);assert.deepEqual(parseCarouselItems([a,a]),[]);assert.deepEqual(parseCarouselItems([a,{...b,src:"https://example.com/video.mp4"}]),[]);});
+test("single and multiple selections obey size/count caps",()=>{assert.equal(validateSelection([{type:"image/jpeg",size:100}]),null);assert.equal(validateSelection([{type:"video/mp4",size:100},{type:"image/png",size:100}]),null);assert.ok(validateSelection(Array(11).fill({type:"image/jpeg",size:100})));assert.ok(validateSelection([{type:"video/mp4",size:101*1024*1024}]));});

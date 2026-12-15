@@ -35,8 +35,8 @@ export function rankHome<T extends RankingRow>(rows:T[],limit:number,a=buildAffi
   const within=(days:number)=>pool.filter(p=>p.age<=days);
   let eligible=i===0&&within(HOME_CONFIG.firstDays).length?within(HOME_CONFIG.firstDays):i<fresh&&within(HOME_CONFIG.freshDays).length?within(HOME_CONFIG.freshDays):within(HOME_CONFIG.maxAgeDays).length?within(HOME_CONFIG.maxAgeDays):pool;
   // Reserve one discovery slot for an eligible photo, when the batch has room.
-  if(i===Math.min(size-1,3)&&!out.some(r=>(r as RankingRow & {media_type?:string}).media_type==="image")){
-   const photos=pool.filter(p=>(p.r as RankingRow & {media_type?:string}).media_type==="image");
+  if(i===Math.min(size-1,3)&&!out.some(r=>["image","carousel"].includes((r as RankingRow & {media_type?:string}).media_type||""))){
+   const photos=pool.filter(p=>["image","carousel"].includes((p.r as RankingRow & {media_type?:string}).media_type||""));
    if(photos.length)eligible=photos;
   }
   const prev=out.length?owner(out[out.length-1]):"";const diverse=eligible.filter(p=>!prev||owner(p.r)!==prev);if(diverse.length)eligible=diverse;

@@ -241,3 +241,27 @@ export async function uploadImagesBatch(
   failures.sort((a, b) => a.index - b.index);
   return { successes, failures };
 }
+
+// Keep successful direct uploads reusable while this page is open, so a retry
+// does not re-transfer every file. Weak keys allow Files to be collected.
+const carouselUploads=new WeakMap<File,{ownerId:string;src:string}>();
+export async function uploadCarousel(files:File[],form:ImageUploadFormValues,opts:ProgressOptions={}):Promise<InsertedMediaRow>{
+ const {validateSelection}=await import("@/lib/carousels");
+ const invalid=validateSelection(files);if(invalid||files.length<2)throw new Error(invalid||"Select at least two items.");
+ const ownerId=await requireCurrentUserId();
+ const total=files.reduce((sum,f)=>sum+f.size,0);let done=0;
+ const items:{type:"image"|"video";src:string}[]=[];
+ opts.onStageChange?.("uploading");
+ for(const file of files){
+  const cached=carouselUploads.get(file);
+  const src=cached?.ownerId===ownerId?cached.src:await uploadFileToR2(file,pct=>opts.onUploadProgress?.(Math.min(99,Math.floor((done+file.size*pct/100)/total*99))),true);
+  carouselUploads.set(file,{ownerId,src});
+  items.push({type:file.type.startsWith("video/")?"video":"image",src});
+  done+=file.size;opts.onUploadProgress?.(Math.min(99,Math.floor(done/total*99)));
+ }
+ opts.onStageChange?.("saving");
+ const response=await fetch("/api/carousels",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({items,description:form.description??"",audience:form.audience,tags:form.tags??[]})});
+ const data=await response.json();
+ if(!response.ok||!Number.isSafeInteger(Number(data.id)))throw new Error(data.error||"Could not publish carousel.");
+ opts.onUploadProgress?.(100);return {id:Number(data.id),storage_path:items[0].src};
+}

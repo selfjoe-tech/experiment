@@ -63,5 +63,11 @@ jobs:
         run: python3 -m py_compile services/video-downloader/app.py
       - name: Validate canonical sitemap routes
         run: node --experimental-strip-types --test tests/sitemapRoutes.test.mjs
+      - name: Check carousel and Reels shortcut regressions
+        run: node --experimental-strip-types --test tests/carousels.test.mjs tests/reelsShortcuts.test.mjs
+      - name: Check carousel TypeScript diagnostics
+        run: |
+          npx tsc --noEmit > carousel-ts-diagnostics.txt 2>&1 || true
+          if grep -E '^(app/(api/carousels/|carousel/|upload/UploadPage|components/(upload/CarouselUploadPreview|feed/HomeCarousel|profile/ProfileCarouselGrid))|lib/(carousels|client/mediaUploads|server/homeInitialFeed)\\.ts).*error TS' carousel-ts-diagnostics.txt; then exit 1; fi
       - name: Production build
         run: npm run build
