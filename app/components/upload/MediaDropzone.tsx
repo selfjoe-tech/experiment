@@ -47,8 +47,8 @@ export default function MediaDropzone({ kind, disabled, maxVideoSize, onAccept, 
           <Icon size={24} strokeWidth={1.7} aria-hidden="true"/>
         </div>
         <div>
-          <p className="text-sm font-semibold text-white sm:text-base">{bulk ? "Drag and drop your photos" : "Drag and drop photos or a video"}</p>
-          <p className="mt-1 text-xs leading-5 text-white/50">{bulk ? "Up to 50 photos per bulk upload" : "One video (up to " + maxVideoSize + " MB) or multiple photos"}</p>
+          <p className="text-sm font-semibold text-white sm:text-base">{bulk ? "Drag and drop your photos" : "Drag and drop photos and videos"}</p>
+          <p className="mt-1 text-xs leading-5 text-white/50">{bulk ? "Up to 50 photos per bulk upload" : "Select up to 10 files. Multiple files create a carousel. Videos up to " + maxVideoSize + " MB each."}</p>
         </div>
         <FileUploadTrigger
           onKeyDown={(event) => event.stopPropagation()}

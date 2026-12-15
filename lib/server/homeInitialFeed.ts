@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { rankHome, HOME_CONFIG } from "@/lib/homeRanking";
 import { loadHomeAffinity } from "@/lib/homeAffinityQuery";
+import { parseCarouselItems } from "@/lib/carousels";
 import type { HomePost } from "@/lib/actions/homeFeed";
 
 const PAGE_SIZE = 7;
@@ -47,10 +48,10 @@ export async function getHomeInitialFeed(): Promise<{
     if (!preferences.length) preferences = ["straight"];
 
     const baseQuery = () => db.from("media").select(
-      "id,media_type,storage_path,thumbnail_path,title,description,created_at,width,height," +
+      "id,media_type,storage_path,thumbnail_path,carousel_items,title,description,created_at,width,height," +
       "duration_seconds,like_count,view_count,tags," +
       "owner:profiles!media_owner_id_fkey(id,username,avatar_url,verified)"
-    ).in("media_type", ["image", "video"])
+    ).in("media_type", ["image", "video", "carousel"])
       .not("storage_path", "is", null);
 
     const query = () => preferences.length === 1
@@ -59,7 +60,7 @@ export async function getHomeInitialFeed(): Promise<{
 
     const affinity=await loadHomeAffinity(db,viewerId);
     const cutoff=new Date(Date.now()-HOME_CONFIG.maxAgeDays*86400000).toISOString();
-    const queries=[query().order("created_at",{ascending:false}).order("id",{ascending:false}).limit(HOME_CONFIG.recentPool),query().gte("created_at",cutoff).order("like_count",{ascending:false,nullsFirst:false}).limit(14),query().eq("media_type","image").order("created_at",{ascending:false}).limit(8)];
+    const queries=[query().order("created_at",{ascending:false}).order("id",{ascending:false}).limit(HOME_CONFIG.recentPool),query().gte("created_at",cutoff).order("like_count",{ascending:false,nullsFirst:false}).limit(14),query().in("media_type",["image","carousel"]).order("created_at",{ascending:false}).limit(8)];
     if(affinity.topTags.length)queries.push(query().gte("created_at",cutoff).overlaps("tags",affinity.topTags).order("created_at",{ascending:false}).limit(HOME_CONFIG.affinityPool));
     if(affinity.topCreators.length)queries.push(query().gte("created_at",cutoff).in("owner_id",affinity.topCreators).order("created_at",{ascending:false}).limit(HOME_CONFIG.affinityPool));
     const pools=await Promise.all(queries);
@@ -80,11 +81,12 @@ export async function getHomeInitialFeed(): Promise<{
 
     return {
       viewerId,
-      posts: rows.filter(r => r.storage_path).map(row => {
+      posts: rows.filter(r => r.storage_path && (r.media_type!=="carousel"||parseCarouselItems(r.carousel_items).length>1)).map(row => {
         const owner = Array.isArray(row.owner) ? row.owner[0] : row.owner;
         return {
           id: Number(row.id),
-          type: row.media_type as "video" | "image",
+          type: row.media_type as HomePost["type"],
+          carouselItems: row.media_type==="carousel"?parseCarouselItems(row.carousel_items):undefined,
           src: publicMediaUrl(row.storage_path),
           poster: row.thumbnail_path ? publicMediaUrl(row.thumbnail_path) : null,
           title: row.title ?? "",
