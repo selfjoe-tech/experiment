@@ -12,7 +12,7 @@ export default function ProfileCarouselGrid({username,sortBy}:{username:string;s
  useEffect(()=>{let active=true;setLoading(true);setError("");
  (async()=>{const profile=await db.from("profiles").select("id").eq("username",username).maybeSingle();if(profile.error)throw profile.error;if(!profile.data){if(active)setMore(false);return;}
  let query=db.from("media").select("id,carousel_items").eq("owner_id",profile.data.id).eq("media_type","carousel");
- query=query.order(String(sortBy)==="trending"?"view_count":"created_at",{ascending:String(sortBy)==="oldest"}).order("id",{ascending:false});
+ query=query.order(sortBy==="newest"?"created_at":sortBy==="views"?"view_count":"like_count",{ascending:false}).order("id",{ascending:false});
  const result=await query.range(page*12,page*12+11);if(result.error)throw result.error;if(!active)return;
  const next=(result.data||[]).map(r=>({id:Number(r.id),items:parseCarouselItems(r.carousel_items)})).filter(r=>r.items.length>1);
  setRows(prev=>page===0?next:[...prev,...next.filter(r=>!prev.some(p=>p.id===r.id))]);setMore((result.data||[]).length===12);

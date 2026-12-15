@@ -254,7 +254,7 @@ export async function uploadCarousel(files:File[],form:ImageUploadFormValues,opt
  opts.onStageChange?.("uploading");
  for(const file of files){
   const cached=carouselUploads.get(file);
-  const src=cached?.ownerId===ownerId?cached.src:await uploadFileToR2(file,pct=>opts.onUploadProgress?.(Math.min(99,Math.floor((done+file.size*pct/100)/total*99))));
+  const src=cached?.ownerId===ownerId?cached.src:await uploadFileToR2(file,pct=>opts.onUploadProgress?.(Math.min(99,Math.floor((done+file.size*pct/100)/total*99))),true);
   carouselUploads.set(file,{ownerId,src});
   items.push({type:file.type.startsWith("video/")?"video":"image",src});
   done+=file.size;opts.onUploadProgress?.(Math.min(99,Math.floor(done/total*99)));

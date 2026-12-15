@@ -7,12 +7,13 @@
 export async function uploadFileToR2(
   file: File,
   onProgress?: (percent: number) => void,
+  carousel = false,
 ): Promise<string> {
   const response = await fetch("/api/r2-upload", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "same-origin",
-    body: JSON.stringify({ contentType: file.type, size: file.size }),
+    body: JSON.stringify({ contentType: file.type, size: file.size, carousel }),
   });
   const payload = await response.json() as {
     signedUrl?: string;

@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
     const { data: { user }, error } = await supabase.auth.getUser();
     if (error || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const body = await request.json() as { contentType?: string; size?: number };
+    const body = await request.json() as { contentType?: string; size?: number; carousel?: boolean };
     const contentType = body.contentType ?? "";
     const extension = allowed[contentType];
     const size = Number(body.size);
@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
     if (size > limit) return NextResponse.json({ error: "File exceeds allowed size." }, { status: 413 });
 
     const key = (contentType.startsWith("video/") ? "videos" : "images") +
-      "/" + user.id + "/" + crypto.randomUUID() + "." + extension;
+      "/" + user.id + "/" + (body.carousel === true ? "carousel-" : "") + crypto.randomUUID() + "." + extension;
     const signedUrl = presignR2({ key, method: "PUT", contentType, expires: contentType.startsWith("video/") ? 1800 : 300 });
     const publicUrl = r2PublicUrl(key);
     return NextResponse.json({ signedUrl, publicUrl, key, contentType }, { headers: { "Cache-Control": "no-store" } });

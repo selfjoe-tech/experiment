@@ -2,7 +2,7 @@ import {createClient} from "@/lib/supabase/server";
 import {presignR2,r2KeyFromPublicUrl} from "@/lib/server/r2";
 import {parseCarouselItems,MEDIA_MIME,MAX_CAROUSEL_BYTES} from "@/lib/carousels";
 export const runtime="nodejs";
-export const maxDuration=30;
+export const maxDuration=60;
 const audiences=["straight","gay","trans","bisexual","lesbian","animated"];
 const json=(body:object,status=200)=>Response.json(body,{status,headers:{"Cache-Control":"no-store"}});
 export async function POST(request:Request){
@@ -13,7 +13,7 @@ export async function POST(request:Request){
   const items=parseCarouselItems(body?.items),description=body?.description??"",audience=body?.audience,tags=body?.tags;
   if(!items.length||typeof description!=="string"||description.length>5000||!audiences.includes(audience)||!Array.isArray(tags)||tags.length<3||tags.length>10||tags.some(t=>typeof t!=="string"||!t.trim()||t.length>80))return json({error:"Invalid carousel details."},400);
   const keys=items.map(item=>r2KeyFromPublicUrl(item.src));
-  if(keys.some((key,i)=>!key||!key.startsWith((items[i].type==="video"?"videos/":"images/")+user.id+"/")||!/^\w+\/[0-9a-f-]+\/[0-9a-f-]+\.(mp4|webm|mov|jpg|png|webp|gif|avif)$/i.test(key)))return json({error:"Invalid media ownership."},403);
+  if(keys.some((key,i)=>!key||!key.startsWith((items[i].type==="video"?"videos/":"images/")+user.id+"/")||!/^\w+\/[0-9a-f-]+\/carousel-[0-9a-f-]+\.(mp4|webm|mov|jpg|png|webp|gif|avif)$/i.test(key)))return json({error:"Invalid media ownership."},403);
   // Idempotent retry when the response from a completed publish was lost.
   const existing=await db.from("media").select("id,carousel_items").eq("owner_id",user.id).eq("media_type","carousel").eq("storage_path",items[0].src).maybeSingle();
   if(existing.error)return json({error:"Carousel storage is not available."},503);

@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
     if (row.storage_path) {
       const r2Key = r2KeyFromPublicUrl(row.storage_path);
       try {
-        if (r2Key) {
+        if (r2Key && (!("carousel_items" in row) || !row.carousel_items || r2Key.startsWith("images/"+user.id+"/carousel-") || r2Key.startsWith("videos/"+user.id+"/carousel-"))) {
           await deleteR2Object(r2Key);
         } else if (!/^https?:\/\//i.test(row.storage_path)) {
           const { error } = await supabase.storage.from("media").remove([row.storage_path]);
@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
       for(const item of parseCarouselItems(row.carousel_items)){
         if(item.src===row.storage_path)continue;
         const key=r2KeyFromPublicUrl(item.src);
-        if(key?.startsWith((item.type==="video"?"videos/":"images/")+user.id+"/")){
+        if(key?.startsWith((item.type==="video"?"videos/":"images/")+user.id+"/carousel-")){
           try{await deleteR2Object(key);}catch{cleanupWarning="Post removed. Some file cleanup requires an administrator.";}
         }
       }
