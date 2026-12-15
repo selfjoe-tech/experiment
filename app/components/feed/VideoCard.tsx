@@ -1,6 +1,8 @@
 "use client";
 
 import Image from "next/image";
+import { noteInterest } from "@/lib/client/homeInterests";
+import { useRecommendationWatchTime } from "@/app/hooks/useRecommendationWatchTime";
 import Link from "next/link";
 import React, { startTransition, useEffect, useRef, useState } from "react";
 import {
@@ -204,6 +206,7 @@ const mediaIdNum = !isSponsored
 
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [currentId, setCurrentId] = useState("");
+  useRecommendationWatchTime(videoRef,currentId||null,mediaIdNum,shouldMountVideo&&!isSponsored,true);
 
   // ===== COMMENTS STATE =====
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -366,7 +369,7 @@ useEffect(() => {
     setBookmarked(next);
     setBookmarkLoading(true);
     try {
-      setBookmarked(await toggleMediaBookmark(mediaIdNum));
+      const saved=await toggleMediaBookmark(mediaIdNum);setBookmarked(saved);noteInterest(currentId,mediaIdNum,saved?"bookmark":"unbookmark");
     } catch (error) {
       console.warn("Unable to update bookmark", error);
       setBookmarked(!next);
@@ -549,6 +552,7 @@ useEffect(() => {
 
   try {
     const result = await toggleMediaLike(mediaIdNum);
+    noteInterest(currentId,mediaIdNum,result.liked?"like":"unlike");
     if (result.liked !== nextLiked) {
       setLiked(result.liked);
       setLikes((prevLikes) =>
@@ -636,6 +640,7 @@ useEffect(() => {
         parentId: replyTo?.id ?? null,
       });
       setComments(updated);
+      noteInterest(currentId,mediaIdNum,"comment");
       setNewComment("");
       setReplyTo(null);
     } catch (err: any) {
@@ -714,7 +719,8 @@ useEffect(() => {
         ${fillContainer ? "h-full" : "lg:h-[100vh]"}
         ${fillContainer || fullscreen ? "h-full" : maximize ? "h-[100vh]" : "h-[80vh]" }        
         flex items-center justify-center
-        bg-neutral-900 shadow-5xl overflow-hidden
+        bg-black overflow-hidden
+        ${fillContainer ? "reels-card w-full min-h-0" : ""}
 
       `}
     >
@@ -763,7 +769,7 @@ useEffect(() => {
         <div className="space-y-1">
           <h3 className="text-xl font-semibold text-white">Watch the full video</h3>
         </div>
-        <a href={`/watch/${mediaIdNum}?s=30`} className="inline-flex items-center gap-2 rounded-lg bg-white px-6 py-3 text-sm font-semibold text-black transition-colors hover:bg-white/90">
+        <a href={`/watch/${mediaIdNum}?s=30`} onClick={()=>noteInterest(currentId,mediaIdNum,"open")} className="inline-flex items-center gap-2 rounded-lg bg-white px-6 py-3 text-sm font-semibold text-black transition-colors hover:bg-white/90">
           Watch full video <ArrowUpRight size={18}/>
         </a>
       </div>}
@@ -783,7 +789,7 @@ useEffect(() => {
       </button>
 
       {/* Familiar vertical Reels actions, with a cleaner hierarchy. */}
-      <div className={`goongram-video-actions absolute right-2 z-30 flex flex-col items-center gap-4 text-white sm:right-4 ${fillContainer ? "bottom-[calc(210px+env(safe-area-inset-bottom))] lg:bottom-[143px]" : "bottom-[143px]"}`}>
+      <div className={`goongram-video-actions reels-actions absolute right-2 z-30 flex flex-col items-center gap-4 text-white sm:right-4 ${fillContainer ? "bottom-[calc(210px+env(safe-area-inset-bottom))] lg:bottom-[143px]" : "bottom-[143px]"}`}>
         {!isSponsored && <div className="relative flex flex-col items-center">
           <IconCircleButton onClick={handleToggleLike} label={liked ? "Unlike" : "Like"} disabled={likeLoading}>
             <Heart className={`h-8 w-8 drop-shadow-md ${liked ? "fill-[#ff3159] text-[#ff3159]" : "text-white"}`} strokeWidth={1.9}/>
@@ -797,58 +803,36 @@ useEffect(() => {
           </IconCircleButton>
           <span className="text-xs font-medium drop-shadow-md">{formatAbbrev(totalComments || 0)}</span>
         </div>}
-        {!isSponsored && <div className="flex items-center gap-1.5">
-          <div className="flex flex-col items-center">
-            <IconCircleButton onClick={() => setOptionsOpen(true)} label="Share and options">
-              <Send className="h-7 w-7 drop-shadow-md" strokeWidth={1.9}/>
-            </IconCircleButton>
-            <span className="text-[11px] font-medium">Share</span>
-          </div>
-          <div className="flex flex-col items-center">
-            <IconCircleButton onClick={() => void handleToggleBookmark()} label={bookmarked ? "Remove bookmark" : "Bookmark video"} disabled={bookmarkLoading}>
-              <Bookmark className={`h-7 w-7 drop-shadow-md ${bookmarked ? "fill-white" : ""}`} strokeWidth={1.9}/>
-            </IconCircleButton>
-            <span className="text-[11px] font-medium">{bookmarked ? "Saved" : "Save"}</span>
-          </div>
+        {!isSponsored && <div className="flex flex-col items-center">
+          <IconCircleButton onClick={() => void handleToggleBookmark()} label={bookmarked ? "Remove bookmark" : "Bookmark video"} disabled={bookmarkLoading}>
+            <Bookmark className={bookmarked ? "h-7 w-7 fill-white" : "h-7 w-7"} strokeWidth={1.8}/>
+          </IconCircleButton>
         </div>}
-        {!isSponsored && <IconCircleButton onClick={toggleMute!} label={isMuted ? "Unmute" : "Mute"}>
-          {isMuted ? <VolumeX className="h-6 w-6"/> : <Volume2 className="h-6 w-6"/>}
-        </IconCircleButton>}
-        {!isSponsored && showFullscreenButton && onRequestFullscreen && <IconCircleButton
-          onClick={() => {onRequestFullscreen(); changeMaxButton?.();}} label="Expand">
-          <Maximize2 className="h-6 w-6"/>
-        </IconCircleButton>}
-        <div className="flex flex-col items-center text-[11px] text-white/80">
-          <Eye className="h-5 w-5"/>
-          <span>{formatAbbrev(video.views || 0)}</span>
-        </div>
+        {!isSponsored && <IconCircleButton onClick={() => setOptionsOpen(true)} label="More options"><EllipsisIcon className="h-7 w-7" strokeWidth={2}/></IconCircleButton>}
+
       </div>
 
       {/* Creator and caption remain readable above the media gradient. */}
-      <div className={`goongram-video-caption absolute inset-x-3 z-30 space-y-3 pr-[72px] text-white sm:left-6 ${fillContainer ? "bottom-[calc(72px+env(safe-area-inset-bottom))] lg:bottom-3" : "bottom-3"}`}>
-        <div className="flex flex-wrap items-center gap-2.5">
+      <div className={`goongram-video-caption reels-caption absolute inset-x-3 z-30 space-y-3 pr-[72px] text-white sm:left-6 ${fillContainer ? "bottom-[calc(72px+env(safe-area-inset-bottom))] lg:bottom-3" : "bottom-3"}`}>
+        <div className="reels-creator flex flex-wrap items-center gap-2.5">
           <Link href={`/${encodeURIComponent(video.username)}`} className="flex min-w-0 items-center gap-2.5">
             <Image unoptimized src={video.avatar || "/avatar-placeholder.png"} width={36} height={36}
               alt="" className="h-9 w-9 shrink-0 rounded-full border-2 border-white/80 object-cover shadow-md"/>
             <span className="max-w-[160px] truncate text-sm font-bold drop-shadow-md">@{video.username}</span>
             {video.verified && <VerifiedBadgeIcon/>}
           </Link>
-          {!isSponsored && video.ownerId && video.ownerId !== currentId && <button
-            type="button" onClick={handleFollowClick} disabled={followLoading}
-            className="rounded-md border border-white/75 bg-black/25 px-3 py-1 text-xs font-semibold text-white transition hover:bg-white/20">
-            {followLoading ? "..." : isFollowing ? "Following" : "Follow"}
-          </button>}
           {!isSponsored && Number.isSafeInteger(mediaIdNum) && mediaIdNum > 0 && (
-            <Link href={`/watch/${mediaIdNum}`} aria-label="Watch full video" className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border border-white/60 bg-black/50 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm transition hover:bg-white/20 sm:text-xs">
+            <Link href={`/watch/${mediaIdNum}`} onClick={()=>noteInterest(currentId,mediaIdNum,"open")} aria-label="Watch full video" className="reels-watch-link inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-white/20 sm:text-xs">
               Watch full video <ArrowUpRight size={13} aria-hidden="true"/>
             </Link>
           )}
         </div>
         {isSponsored && <span className="text-xs font-medium text-white/75">Sponsored</span>}
-        {(video.description || video.hashtags?.length) && <div className="text-[13px] leading-5 text-white/95 drop-shadow-md">
+        {!isSponsored && <div className="reels-stats flex items-center gap-2 text-[11px] text-white/70"><Eye size={13}/>{formatAbbrev(video.views||0)} views</div>}
+        {(video.description || video.hashtags?.length) && <div className="reels-description text-[13px] leading-5 text-white/95 drop-shadow-md">
           <p className={expandedDesc ? "max-h-28 overflow-y-auto" : "line-clamp-2"}>
             {video.description}{" "}
-            {video.hashtags?.map((tag, index) => <Link key={index}
+            {video.hashtags?.slice(0, expandedDesc ? 10 : 3).map((tag, index) => <Link key={index}
               href={`/explore/niches/${labelToSlug(tag)}`}
               className="mr-1 inline-block font-medium text-white hover:underline">
               #{tag.replace(/^#/, "")}
@@ -867,7 +851,7 @@ useEffect(() => {
           className="inline-flex items-center gap-2 rounded-md bg-white px-4 py-2 text-sm font-semibold text-black">
           Visit page <ArrowUpRightFromSquare size={16}/>
         </button>}
-        <div className="flex items-center gap-2 pr-0">
+        <div className="reels-progress flex items-center gap-2 pr-0">
           <input type="range" aria-label="Seek video" min={0} max={100} step={0.1}
             value={progress} onChange={e => handleSeek(Number(e.target.value))}
             className="h-[3px] min-w-0 flex-1 cursor-pointer appearance-none rounded-full bg-white/50 accent-white"/>
@@ -876,7 +860,7 @@ useEffect(() => {
       </div>
 
       {/* gradients */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-[48%] bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-[40%] bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
       <div className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-32 bg-gradient-to-b from-black/45 to-transparent" />
 
       {!isSponsored && (
@@ -888,6 +872,11 @@ useEffect(() => {
           mediaId={mediaIdNum || video.id}
           videoUrl={video.src}
           allowDownload={false}
+          extraActions={<div className="space-y-1">
+            {toggleMute && <button type="button" onClick={()=>{toggleMute();setOptionsOpen(false);}} className="flex w-full items-center gap-3 rounded-lg px-3 py-3 hover:bg-white/5">{isMuted?<VolumeX size={18}/>:<Volume2 size={18}/>} {isMuted?"Unmute":"Mute"}</button>}
+            {showFullscreenButton && onRequestFullscreen && <button type="button" onClick={()=>{setOptionsOpen(false);onRequestFullscreen();changeMaxButton?.();}} className="flex w-full items-center gap-3 rounded-lg px-3 py-3 hover:bg-white/5"><Maximize2 size={18}/> Expand video</button>}
+            {video.ownerId && video.ownerId!==currentId && <button type="button" onClick={handleFollowClick} disabled={followLoading} className="flex w-full items-center gap-3 rounded-lg px-3 py-3 hover:bg-white/5">{isFollowing?"Unfollow creator":"Follow creator"}</button>}
+          </div>}
         />
         </div>
         

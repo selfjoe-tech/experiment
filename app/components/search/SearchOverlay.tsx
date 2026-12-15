@@ -10,6 +10,8 @@ import {
   type CreatorSearchResult, type GlobalSearchResult, type MediaSearchResult,
   type TagSearchResult,
 } from "@/lib/actions/search";
+import { getUserIdFromCookies } from "@/lib/actions/auth";
+import { noteInterest, noteSearchTag } from "@/lib/client/homeInterests";
 import { VerifiedBadgeIcon } from "@/app/components/icons/VerifiedBadgeIcon";
 
 type TabKey = "top" | "videos" | "images" | "creators" | "niches";
@@ -111,6 +113,8 @@ export default function SearchOverlay({ query, onQueryChange, onItemSelected }: 
   const [error, setError] = useState("");
   const [openedImage, setOpenedImage] = useState<MediaSearchResult | null>(null);
   const cleaned = query.trim();
+  const [viewer,setViewer]=useState<string|null>(null);
+  useEffect(()=>{let active=true;getUserIdFromCookies().then(id=>{if(active)setViewer(id);}).catch(()=>{});return()=>{active=false;};},[]);
 
   useEffect(() => {
     setRecent(getRecent());
@@ -183,14 +187,14 @@ export default function SearchOverlay({ query, onQueryChange, onItemSelected }: 
   const tiles = (values: MediaSearchResult[]) =>
     <div className="grid grid-cols-2 gap-x-3 gap-y-4 p-3 sm:gap-x-4">
       {values.map(item => <MediaTile key={`${item.mediaType}-${item.id}`}
-        value={item} onSelect={selected} onImage={setOpenedImage}/>)}
+        value={item} onSelect={()=>{noteInterest(viewer,Number(item.id),"open");selected();}} onImage={value=>{noteInterest(viewer,Number(value.id),"open");setOpenedImage(value);}}/>)}
     </div>;
   const creators = (values: CreatorSearchResult[]) =>
     <div className="px-2 py-1">{values.map(value =>
       <CreatorRow key={value.id} value={value} onClick={selected}/>)}</div>;
   const niches = (values: TagSearchResult[]) =>
     <div className="px-2 py-1">{values.map(value =>
-      <NicheRow key={value.slug} value={value} onClick={selected}/>)}</div>;
+      <NicheRow key={value.slug} value={value} onClick={()=>{noteSearchTag(viewer,value.label);selected();}}/>)}</div>;
   const heading = (text: string, category?: TabKey) =>
     <div className="flex items-center justify-between px-3 pb-1 pt-4">
       <h3 className="text-[13px] font-semibold text-white/90">{text}</h3>

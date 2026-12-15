@@ -132,7 +132,11 @@ export default function VideoFeed({
     const el = scrollRef.current;
     if (!el) return;
 
-    const update = () => setCardH(el.clientHeight || window.innerHeight || 0);
+    const update = () => {
+      const height=el.clientHeight || window.innerHeight || 0;
+      if(height>0){ const index=currentIndexRef.current; if(Math.abs(el.scrollTop-index*height)>1)el.scrollTop=index*height; }
+      setCardH(height);
+    };
     update();
 
     const ro = new ResizeObserver(update);
@@ -313,7 +317,7 @@ export default function VideoFeed({
 
   const mainClass = overlayOpen
     ? "relative z-[80] h-[100dvh] w-full overflow-y-scroll overscroll-y-contain snap-y snap-mandatory shadow-2xl backdrop-blur"
-    : `relative ${withAds ? "h-[100dvh] lg:pr-[340px]" : "h-screen lg:pr-0"} snap-y snap-mandatory overflow-y-scroll overscroll-y-contain lg:pt-0 lg:pb-0 lg:pl-[76px] min-[1360px]:pl-[244px]`;
+    : `relative ${withAds ? "h-full lg:pr-[340px]" : "h-[100dvh] lg:pr-0"} snap-y snap-mandatory overflow-y-scroll overscroll-y-contain lg:pt-0 lg:pb-0 lg:pl-[76px] min-[1360px]:pl-[244px]`;
   const sectionHeightClass = "h-full w-full";
 
 

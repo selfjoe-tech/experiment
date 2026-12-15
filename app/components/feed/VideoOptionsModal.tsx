@@ -28,6 +28,7 @@ type Props = {
   /** Disable download actions on discovery/feed cards; watch pages remain enabled. */
   allowDownload?: boolean;
   initialMode?: "options" | "share" | "report-step1";
+  extraActions?: React.ReactNode;
 };
 
 type Mode = "options" | "share" | "report-step1" | "report-step2" | "report-done";
@@ -78,6 +79,7 @@ export default function VideoOptionsModal({
   allowEmbed = true,
   allowDownload = true,
   initialMode = "options",
+  extraActions,
 }: Props) {
   const [origin, setOrigin] = useState("");
   const [copied, setCopied] = useState<"embed" | "share" | null>(null);
@@ -231,7 +233,8 @@ export default function VideoOptionsModal({
 
           {/* ===================== OPTIONS ===================== */}
           {mode === "options" && (
-            <div className="px-5 pb-5 space-y-4">
+            <div className="px-5 pb-5 space-y-2 max-h-[65dvh] overflow-y-auto">
+              {extraActions}
               {/* Share -> opens the Share screen (instead of copying) */}
               <button
                 type="button"

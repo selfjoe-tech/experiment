@@ -1,6 +1,8 @@
 "use client";
 
 import Image from "next/image";
+import { noteInterest } from "@/lib/client/homeInterests";
+import { useRecommendationWatchTime } from "@/app/hooks/useRecommendationWatchTime";
 import React, {
   startTransition,
   useEffect,
@@ -226,6 +228,7 @@ export default function WatchVideoCard({
   }, [showViewsTooltip]);
 
   const [currentId, setCurrentId] = useState("");
+  useRecommendationWatchTime(videoRef,currentId||null,mediaIdNum,!isSponsored);
   const [bookmarked, setBookmarked] = useState(false);
   const [bookmarkLoading, setBookmarkLoading] = useState(false);
 
@@ -438,7 +441,7 @@ export default function WatchVideoCard({
     setBookmarked(next);
     setBookmarkLoading(true);
     try {
-      setBookmarked(await toggleMediaBookmark(mediaIdNum));
+      const saved=await toggleMediaBookmark(mediaIdNum);setBookmarked(saved);noteInterest(currentId,mediaIdNum,saved?"bookmark":"unbookmark");
     } catch (error) {
       console.warn("Unable to update watch bookmark", error);
       setBookmarked(!next);
@@ -802,6 +805,7 @@ export default function WatchVideoCard({
     try {
       const result =
         await toggleMediaLike(mediaIdNum);
+      noteInterest(currentId,mediaIdNum,result.liked?"like":"unlike");
 
       if (result.liked !== nextLiked) {
         setLiked(result.liked);

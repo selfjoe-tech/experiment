@@ -11,6 +11,9 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import type { HomePost } from "@/lib/actions/homeFeed";
 import { toggleMediaLike, toggleFollowUser, checkIsFollowing } from "@/lib/actions/social";
 import { registerView } from "@/lib/actions/mediaFeed";
+import { noteInterest } from "@/lib/client/homeInterests";
+import { useRecommendationWatchTime } from "@/app/hooks/useRecommendationWatchTime";
+import { useNearVideoPoster } from "@/app/hooks/useNearVideoPoster";
 import { addCommentForMedia, fetchCommentsForMedia, toggleCommentLikeForMedia, type CommentNode } from "@/lib/actions/comments";
 import { checkMediaBookmarked, toggleMediaBookmark } from "@/lib/actions/bookmarks";
 import VideoOptionsModal from "@/app/components/feed/VideoOptionsModal";
@@ -49,6 +52,8 @@ export default function PostCard({ post, viewerId, prioritizeImage = false }: { 
   const burstTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const viewed = useRef(false);
   const [visible, setVisible] = useState(false);
+  const {poster,nearby}=useNearVideoPoster(mediaRef,post.type==="video"?post.src:null,post.poster);
+  useRecommendationWatchTime(videoRef,viewerId,post.id,visible&&post.type==="video",true);
   const [muted, setMuted] = useState(true);
   const [playing, setPlaying] = useState(false);
   const [videoDuration, setVideoDuration] = useState(post.durationSeconds ?? 0);
@@ -121,7 +126,7 @@ export default function PostCard({ post, viewerId, prioritizeImage = false }: { 
 
     if (!previewEnded) void video.play().catch(() => {});
     else video.pause();
-  }, [visible, previewEnded]);
+  }, [visible, previewEnded, nearby]);
 
   useEffect(() => () => {
     if (burstTimer.current) clearTimeout(burstTimer.current);
@@ -149,6 +154,7 @@ export default function PostCard({ post, viewerId, prioritizeImage = false }: { 
     try {
       const result = await toggleMediaLike(post.id);
       setLiked(result.liked);
+      noteInterest(viewerId,post.id,result.liked?"like":"unlike");
       if (result.liked !== next) setLikes(count => Math.max(0, count + (result.liked ? 1 : -1)));
     } catch {
       setLiked(!next);
@@ -196,7 +202,8 @@ export default function PostCard({ post, viewerId, prioritizeImage = false }: { 
     setBookmarked(next);
     setBookmarkBusy(true);
     try {
-      setBookmarked(await toggleMediaBookmark(post.id));
+      const saved=await toggleMediaBookmark(post.id);
+      setBookmarked(saved);noteInterest(viewerId,post.id,saved?"bookmark":"unbookmark");
     } catch {
       setBookmarked(!next);
     } finally {
@@ -238,6 +245,7 @@ export default function PostCard({ post, viewerId, prioritizeImage = false }: { 
     try {
       const result = await addCommentForMedia({ mediaId: post.id, text: commentDraft.trim(), parentId: replyTo?.id ?? null });
       setComments(result);
+      noteInterest(viewerId,post.id,"comment");
       setCommentDraft("");
       setReplyTo(null);
     } catch (error) {
@@ -275,7 +283,7 @@ export default function PostCard({ post, viewerId, prioritizeImage = false }: { 
 
     <div ref={mediaRef} className={`relative flex aspect-[4/5] max-h-[650px] w-full items-center justify-center overflow-hidden rounded-md ${post.type === "image" ? "mt-2 bg-[#090a0c]" : "bg-black"}`} onDoubleClick={doubleClickVideo}>
       {post.type === "video" ?
-        <video ref={videoRef} src={visible ? post.src : undefined} poster={post.poster || undefined} loop playsInline muted={muted} preload={visible ? "metadata" : "none"}
+        ((nearby || visible) ? <video ref={videoRef} src={visible ? post.src : undefined} poster={poster} loop playsInline muted={muted} preload={visible ? "metadata" : "none"}
           onLoadedMetadata={event => {
             const duration = event.currentTarget.duration;
             if (Number.isFinite(duration) && duration > 0) setVideoDuration(duration);
@@ -283,7 +291,7 @@ export default function PostCard({ post, viewerId, prioritizeImage = false }: { 
           onTimeUpdate={timeUpdate}
           onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
           onClick={clickVideo}
-          className="absolute inset-0 h-full w-full cursor-pointer object-cover" aria-label={post.title || "Video post"} /> :
+          className="absolute inset-0 h-full w-full cursor-pointer object-cover" aria-label={post.title || "Video post"} /> : <div aria-hidden="true" className="absolute inset-0 bg-[#101114]"/>) :
         <Image src={post.src} alt={post.title || "Image post"} fill sizes="(max-width: 640px) 100vw, 520px" priority={prioritizeImage} className="object-contain" />}
       {post.type === "video" && <>
         {/* Creator information and original runtime sit ON the video, not outside it. */}
@@ -328,7 +336,7 @@ export default function PostCard({ post, viewerId, prioritizeImage = false }: { 
       </>}
       {previewEnded && post.type === "video" && videoDuration > 30 && <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 bg-black/75 px-5 text-center backdrop-blur-sm">
         <h3 className="text-xl font-semibold text-white">Keep watching</h3>
-        <a href={`/watch/${post.id}?s=30`} className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-3 text-sm font-semibold text-black transition hover:bg-white/90">
+        <a href={`/watch/${post.id}?s=30`} onClick={()=>noteInterest(viewerId,post.id,"open")} className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-3 text-sm font-semibold text-black transition hover:bg-white/90">
           Watch full video <ArrowUpRight size={18}/>
         </a>
       </div>}
@@ -352,7 +360,7 @@ export default function PostCard({ post, viewerId, prioritizeImage = false }: { 
       <button type="button" aria-label="Comments" onClick={() => setCommentsOpen(true)} className="transition-transform hover:scale-110 active:scale-90"><MessageCircle size={26} strokeWidth={1.9}/></button>
       <button type="button" aria-label="Share and post options" onClick={() => setOptionsOpen(true)} className="transition-transform hover:scale-110 active:scale-90"><Send size={25} strokeWidth={1.9}/></button>
       {post.type === "video" && (
-        <a href={`/watch/${post.id}`} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 text-[12px] font-semibold text-white transition hover:bg-white/20" aria-label="Watch full video">
+        <a href={`/watch/${post.id}`} onClick={()=>noteInterest(viewerId,post.id,"open")} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 text-[12px] font-semibold text-white transition hover:bg-white/20" aria-label="Watch full video">
           Watch full video <ArrowUpRight size={15} aria-hidden="true"/>
         </a>
       )}
@@ -415,6 +423,6 @@ export default function PostCard({ post, viewerId, prioritizeImage = false }: { 
       </DialogContent>
     </Dialog>
 
-    <VideoOptionsModal open={optionsOpen} onClose={() => setOptionsOpen(false)} mediaId={post.id} videoUrl={post.src} sharePath={post.type === "video" ? `/watch/${post.id}` : "/explore/images"} allowEmbed={post.type === "video"} allowDownload={post.type !== "video"}/>
+    {optionsOpen && <VideoOptionsModal open={optionsOpen} onClose={() => setOptionsOpen(false)} mediaId={post.id} videoUrl={post.src} sharePath={post.type === "video" ? `/watch/${post.id}` : "/explore/images"} allowEmbed={post.type === "video"} allowDownload={post.type !== "video"}/>}
   </article>;
 }
