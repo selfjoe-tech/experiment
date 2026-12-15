@@ -77,7 +77,9 @@ async function postJson(path: string, value: unknown) {
   });
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new Error(data?.error || "Unable to process that video link.");
+    throw new Error(data?.error || (response.status === 404
+      ? "The downloader service is unavailable. Refresh the page and try again."
+      : "Unable to process that video link. Try again shortly."));
   }
   return data;
 }

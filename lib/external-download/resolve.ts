@@ -5,7 +5,7 @@ export type DownloadSource = { url: string; quality: VideoQuality; label: string
 export type ResolvedExternalVideo = ExternalVideoInfo & { sources: DownloadSource[] };
 
 export class ExtractorError extends Error {
-  constructor(message: string, public status = 422) { super(message); this.name = "ExtractorError"; }
+  constructor(message: string, public status = 422, public code = "EXTRACTION_FAILED", public upstreamStatus?: number) { super(message); this.name = "ExtractorError"; }
 }
 
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -48,7 +48,7 @@ function makeResult(
     (b.quality === "best" ? 0 : b.quality) - (a.quality === "best" ? 0 : a.quality)
     || (b.bitrate || 0) - (a.bitrate || 0)
   ).slice(0, 24);
-  if (!sources.length) throw new ExtractorError("No downloadable MP4 file was found. The post may be unavailable or restricted.");
+  if (!sources.length) throw new ExtractorError("No downloadable MP4 file was found in this post.", 422, "NO_VIDEO");
   const unique = sources.filter((item, i) => item.quality !== "best" && sources.findIndex(x => x.quality === item.quality) === i);
   const qualityOptions: ExternalVideoInfo["qualityOptions"] = [
     { quality: "best", label: "Highest quality" + (sources[0].quality !== "best" ? " · " + sources[0].label : ""), size: sources[0].size ?? null },
@@ -67,29 +67,68 @@ function makeResult(
   };
 }
 
-async function getJson(url: string, moreHeaders: Record<string, string> = {}): Promise<Record<string, unknown>> {
-  const response = await fetch(url, {
-    headers: { "User-Agent": UA, Accept: "application/json", ...moreHeaders },
-    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(12000),
-  });
-  if (!response.ok) throw new ExtractorError(
-    response.status === 404 ? "The video was not found." :
-      response.status === 401 || response.status === 403 ? "This post is private or unavailable." :
-      response.status === 429 ? "The video provider is busy. Try again later." : "The video provider did not return a usable response.",
-    response.status === 429 ? 429 : response.status === 401 || response.status === 403 ? 403 : response.status === 404 ? 404 : 502,
-  );
-  return obj(await response.json());
+function providerError(status: number, body: Record<string, unknown>): ExtractorError {
+  // Do not retry a confirmed unavailable/restricted post (including tombstones).
+  const tombstone = obj(body.status);
+  const reason = [body.message, tombstone.type, tombstone.reason, tombstone.text].filter(x => typeof x === "string").join(" ");
+  if (status === 401 || status === 403 || tombstone.type === "tombstone" ||
+      /private|protected|restricted|withheld|suspended|deleted|login|age.restrict/i.test(reason)) {
+    return new ExtractorError("This post is private, deleted, or otherwise unavailable. Only accessible public videos can be downloaded.", 403, "POST_UNAVAILABLE", status);
+  }
+  if (status === 404) return new ExtractorError("The video provider could not find this post. Confirm that the original public post still opens, then try again.", 422, "UPSTREAM_NOT_FOUND", status);
+  if (status === 429) return new ExtractorError("The video provider is busy. Please try again later.", 429, "PROVIDER_BUSY", status);
+  return new ExtractorError("The video provider is temporarily unavailable. Try again shortly.", 502, "PROVIDER_ERROR", status);
 }
 
-// Use the provider's documented v2 public post endpoint and exact MP4 variants.
+async function getJson(url: string, moreHeaders: Record<string, string> = {}): Promise<Record<string, unknown>> {
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      headers: { "User-Agent": UA, Accept: "application/json", ...moreHeaders },
+      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10000),
+    });
+  } catch {
+    throw new ExtractorError("The video provider could not be reached. Please try again.", 502, "PROVIDER_NETWORK");
+  }
+  const body = obj(await response.json().catch(() => null));
+  if (!response.ok) throw providerError(response.status, body);
+  const code = number(body.code);
+  if (code !== null && code >= 400) throw providerError(code, body);
+  if (!Object.keys(body).length) throw new ExtractorError("The video provider returned an invalid response.", 502, "PROVIDER_RESPONSE", response.status);
+  return body;
+}
+
+async function fetchPublicXPost(id: string): Promise<Record<string, unknown>> {
+  try {
+    const response = await getJson("https://api.fxtwitter.com/2/status/" + id);
+    const tweet = obj(response.status);
+    if (tweet.type === "tombstone") throw providerError(404, response);
+    if (response.code !== 200 || tweet.type !== "status") {
+      throw new ExtractorError("The video provider returned an invalid post response.", 502, "PROVIDER_RESPONSE");
+    }
+    return tweet;
+  } catch (error) {
+    // A single bounded compatibility fallback to the same provider's documented
+    // legacy public endpoint. Never retry access denials, tombstones or rate limits.
+    if (!(error instanceof ExtractorError) ||
+        !["UPSTREAM_NOT_FOUND", "PROVIDER_NETWORK", "PROVIDER_ERROR", "PROVIDER_RESPONSE"].includes(error.code)) throw error;
+    console.warn("[external-download] X v2 lookup failed; trying public compatibility endpoint", {
+      code: error.code, upstreamStatus: error.upstreamStatus ?? null,
+    });
+    const response = await getJson("https://api.fxtwitter.com/status/" + id);
+    const tweet = obj(response.tweet);
+    if (response.code !== 200 || !Object.keys(tweet).length) {
+      throw new ExtractorError("The video provider could not retrieve this public post. Check the link and try again.", 422, "UPSTREAM_NOT_FOUND");
+    }
+    return tweet;
+  }
+}
+
+// Use the provider's documented public post endpoints and exact MP4 variants.
 async function viaFxTwitter(url: string): Promise<ResolvedExternalVideo> {
   const id = new URL(url).pathname.match(/\/status\/(\d+)/)?.[1];
-  if (!id) throw new ExtractorError("Invalid X post.");
-  const response = await getJson("https://api.fxtwitter.com/2/status/" + id);
-  const tweet = obj(response.status);
-  if (response.code !== 200 || tweet.type !== "status") {
-    throw new ExtractorError("This public X post is unavailable or restricted.");
-  }
+  if (!id) throw new ExtractorError("Invalid X post.", 400, "INVALID_URL");
+  const tweet = await fetchPublicXPost(id);
   const media = obj(tweet.media);
   const videos = Array.isArray(media.videos) ? media.videos : [];
   const first = obj(videos[0]);
