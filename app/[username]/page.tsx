@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { notFound, permanentRedirect } from "next/navigation";
 import ProfileMediaPage from "./ProfileMediaPage";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
-import { absolute, encodeUsername, getPublicProfile, getPublicCreatorMedia, seoEligibleProfile, publicHttps, publicMediaUrl, safeJsonLd, BRAND, DEFAULT_IMAGE } from "@/lib/seo/public";
+import { absolute, encodeUsername, getPublicProfile, getPublicCreatorMedia, seoEligibleProfile, publicHttps, safeJsonLd, BRAND, DEFAULT_IMAGE } from "@/lib/seo/public";
 
 export const revalidate = 300;
 type Props = { params: Promise<{username:string}> };
@@ -47,7 +47,6 @@ export default async function ProfilePage({params}:Props){
   if(renamed&&renamed.toLowerCase()!==username.toLowerCase())permanentRedirect(encodeUsername(renamed));
   notFound();
  }
- const posts=await getPublicCreatorMedia(profile.id,16);
  const page=absolute(encodeUsername(profile.username));
  const description=profile.bio?.trim();
  const image=publicHttps(profile.avatar_url);
@@ -65,19 +64,5 @@ export default async function ProfilePage({params}:Props){
    <Suspense fallback={<div className="mx-auto min-h-96 max-w-4xl animate-pulse rounded bg-white/[.02]"/>}>
     <ProfileMediaPage/>
    </Suspense>
-   {posts.length>0&&<section aria-label="Recent public posts" className="mx-auto max-w-[980px] px-4 pb-28 pt-8 text-white lg:pl-[94px]">
-    <h2 className="mb-4 text-base font-semibold">Recent posts by @{profile.username}</h2>
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-     {posts.map(post=>{
-      const path=post.media_type==="video"?`/watch/${post.id}`:`/image/${post.id}`;
-      const thumb=publicHttps(publicMediaUrl(post.media_type==="video"?post.thumbnail_path:post.storage_path));
-      return <a key={post.id} href={path} className="min-w-0 rounded-lg border border-white/10 p-2 text-xs transition hover:border-white/30">
-       {thumb?<img src={thumb} alt={post.title?.trim()||`Post by @${profile.username}`} loading="lazy" className="mb-2 aspect-square w-full rounded object-cover"/>:
-        <span className="mb-2 flex aspect-square items-center justify-center rounded bg-white/[.05] text-white/50">Video</span>}
-       <span className="block truncate text-white/75">{post.title?.trim()||post.description?.trim().slice(0,55)||`${post.media_type==="video"?"Video":"Image"} ${post.id}`}</span>
-      </a>;
-     })}
-    </div>
-   </section>}
  </>;
 }
