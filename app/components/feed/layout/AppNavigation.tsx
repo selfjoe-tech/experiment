@@ -4,7 +4,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  Compass, Heart, Home, LogIn, Menu, PlusSquare, Search,
+  Compass, Heart, Home, LogIn, Menu, PlusSquare, Search, MessageCircle,
   Clapperboard, CircleDollarSign, Bookmark, X, ChevronRight, Download, Megaphone, type LucideIcon,
 } from "lucide-react";
 import { getUserProfileFromCookies } from "@/lib/actions/auth";
@@ -33,6 +33,7 @@ const NAV: Array<{ label: string; href: string; icon: LucideIcon }> = [
   { label: "Search", href: "#search", icon: Search },
   { label: "Explore", href: "/explore/videos", icon: Compass },
   { label: "Reels", href: "/reels", icon: Clapperboard },
+  ...(process.env.NEXT_PUBLIC_DM_ENABLED==="true" ? [{label:"Messages",href:"https://messages.goongram.com/",icon:MessageCircle}] : []),
   { label: "Earn", href: "/monetization", icon: CircleDollarSign },
   { label: "History", href: "/history", icon: Bookmark },
   { label: "Create", href: UPLOAD_URL, icon: PlusSquare },
@@ -150,6 +151,7 @@ export function MobileNavigation({ hidden = false }: { hidden?: boolean }) {
       </a>
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
         <button type="button" aria-label="Search" onClick={() => setSearchOpen(true)} className="grid h-9 w-8 place-items-center"><Search size={23} strokeWidth={1.8}/></button>
+        {process.env.NEXT_PUBLIC_DM_ENABLED==="true"&&<a href="https://messages.goongram.com/" rel="noreferrer" aria-label="Messages" className="grid h-9 w-8 place-items-center"><MessageCircle size={23}/></a>}
         <button type="button" aria-label="Open menu" onClick={() => setMenuOpen(true)} className="grid h-9 w-8 place-items-center"><Menu size={24} strokeWidth={1.8}/></button>
         <a href={viewer.username ? `/${encodeURIComponent(viewer.username)}` : "/auth/login"}
           aria-label={viewer.username ? "Open my profile" : "Log in"}

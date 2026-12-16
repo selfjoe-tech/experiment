@@ -1,0 +1,10 @@
+import {build} from "esbuild";
+import {mkdir,copyFile,writeFile} from "node:fs/promises";
+import {resolve} from "node:path";
+const out=resolve("services/private-messaging/dist");
+const key=process.env.DM_PUBLIC_KEY;
+if(!key||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(key))throw Error("Only a Supabase publishable key may be bundled");
+await mkdir(out,{recursive:true});
+for(const name of ["index.html","style.css"])await copyFile("services/private-messaging/live/"+name,out+"/"+name);
+await build({entryPoints:["services/private-messaging/live/app.mjs"],bundle:true,platform:"browser",format:"iife",target:["es2022"],minify:true,sourcemap:false,outfile:out+"/app.js",define:{__DM_PUBLIC_KEY__:JSON.stringify(key)}});
+await writeFile(out+"/robots.txt","User-agent: *\nDisallow: /\n");

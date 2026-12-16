@@ -55,6 +55,6 @@ export function createInboxClient({client,account,local,getPinnedFingerprint}){
  edit:async(room,row,text)=>{check(row.sender===account&&row.body&&!row.unsent_at,"Message unavailable");const envelope=await seal(room,row.id,row.version+1,{...row.body,text});return action("edit",{conversation_id:room.id,id:row.id,version:row.version,envelope});},
  unsend:(room,row)=>action("unsend",{conversation_id:room.id,id:row.id}),hide:(room,row)=>action("hide",{conversation_id:room.id,id:row.id}),read:(room,row)=>action("read",{conversation_id:room.id,seq:row.seq}),
  // Re-encrypt text when forwarding. Photo forwarding requires new reservations and fresh photo keys.
- forward:(room,row)=>{check(row.body&&!row.body.photos.length,"Photo forwarding not enabled");return send(room,{text:row.body.text,forwarded:true});},
+ forward:async(room,row,sourceRoom)=>{check(row.body,"Message unavailable");const photos=[];if(row.body.photos.length){check(sourceRoom?.id===row.conversation_id,"Invalid source conversation");for(const p of row.body.photos){photos.push({bytes:await downloadEncryptedPhoto(client,{conversationId:sourceRoom.id,senderId:row.sender,descriptor:p}),mime:p.mime});}}return send(room,{text:row.body.text,forwarded:true,photos});},
  photo:(room,row,descriptor)=>downloadEncryptedPhoto(client,{conversationId:room.id,senderId:row.sender,descriptor})};
 }
