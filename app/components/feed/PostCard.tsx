@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
-  ArrowUpRight, Bookmark, Check, Ellipsis, Eye, Heart, Loader2, MessageCircle, Pause, Play,
+  ArrowUpRight, Bookmark, Check, Download, Ellipsis, Eye, Heart, Loader2, MessageCircle, Pause, Play,
   Send, Volume2, VolumeX, X
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -16,6 +16,7 @@ import { useRecommendationWatchTime } from "@/app/hooks/useRecommendationWatchTi
 import { useNearVideoPoster } from "@/app/hooks/useNearVideoPoster";
 import { addCommentForMedia, fetchCommentsForMedia, toggleCommentLikeForMedia, type CommentNode } from "@/lib/actions/comments";
 import { checkMediaBookmarked, toggleMediaBookmark } from "@/lib/actions/bookmarks";
+import CarouselDownloadDialog from "@/app/components/feed/CarouselDownloadDialog";
 import HomeCarousel from "@/app/components/feed/HomeCarousel";
 import VideoOptionsModal from "@/app/components/feed/VideoOptionsModal";
 
@@ -77,6 +78,8 @@ export default function PostCard({ post, viewerId, prioritizeImage = false, pres
   const [commentBusy, setCommentBusy] = useState(false);
   const [commentsError, setCommentsError] = useState("");
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [carouselIndex,setCarouselIndex]=useState(0);
+  const [downloadIndex,setDownloadIndex]=useState<number|null>(null);
   const [optionsMode,setOptionsMode] = useState<"options"|"share">("options");
   const [following, setFollowing] = useState(false);
   const [followBusy, setFollowBusy] = useState(false);
@@ -291,7 +294,7 @@ export default function PostCard({ post, viewerId, prioritizeImage = false, pres
     </header>}
 
     <div ref={mediaRef} className={detail?"carousel-detail-media relative flex w-full items-center justify-center overflow-hidden bg-black":`relative flex aspect-[4/5] max-h-[650px] w-full items-center justify-center overflow-hidden rounded-md ${post.type === "image" ? "mt-2 bg-[#090a0c]" : "bg-black"}`} onDoubleClick={post.type === "image" ? doubleClickVideo : undefined}>
-      {post.type === "carousel" ? <HomeCarousel items={post.carouselItems||[]} visible={visible} viewerId={viewerId} id={post.id} onLike={()=>void toggleLike(true)} detail={detail}/> : post.type === "video" ?
+      {post.type === "carousel" ? <HomeCarousel items={post.carouselItems||[]} visible={visible} viewerId={viewerId} id={post.id} onLike={()=>void toggleLike(true)} detail={detail} onIndexChange={detail?setCarouselIndex:undefined} onDownload={detail?setDownloadIndex:undefined}/> : post.type === "video" ?
         ((nearby || visible) ? <video ref={videoRef} src={visible ? post.src : undefined} poster={poster} loop playsInline muted={muted} preload={visible ? "metadata" : "none"}
           onLoadedMetadata={event => {
             const duration = event.currentTarget.duration;
@@ -374,6 +377,7 @@ export default function PostCard({ post, viewerId, prioritizeImage = false, pres
           Watch full video <ArrowUpRight size={15} aria-hidden="true"/>
         </a>
       )}
+      {detail&&<button type="button" aria-label="Choose carousel items to download" title="Download carousel items" onClick={()=>setDownloadIndex(carouselIndex)} className="transition-transform hover:scale-110 active:scale-90"><Download size={24} strokeWidth={1.9}/></button>}
       <div className="flex-1"/>
       <button type="button" aria-label={bookmarked ? "Remove bookmark" : "Bookmark"} aria-pressed={bookmarked} disabled={bookmarkBusy} onClick={() => void toggleBookmark()} className="transition-transform hover:scale-110 active:scale-90">
         <Bookmark size={26} strokeWidth={1.9} className={bookmarked ? "fill-white" : ""}/>
@@ -434,6 +438,7 @@ export default function PostCard({ post, viewerId, prioritizeImage = false, pres
       </DialogContent>
     </Dialog>
 
-    {optionsOpen && <VideoOptionsModal open={optionsOpen} onClose={() => setOptionsOpen(false)} mediaId={post.id} videoUrl={post.src} initialMode={optionsMode} presentation={detail?"carousel":"default"} sharePath={post.type === "video" ? `/watch/${post.id}` : post.type==="carousel"?`/carousel/${post.id}`:`/image/${post.id}`} allowEmbed={post.type === "video"} allowDownload={post.type === "image"}/>}
+    {detail&&downloadIndex!==null&&<CarouselDownloadDialog items={post.carouselItems||[]} id={post.id} username={post.username} initialIndex={downloadIndex} open onClose={()=>setDownloadIndex(null)}/>}
+    {optionsOpen && <VideoOptionsModal open={optionsOpen} onClose={() => setOptionsOpen(false)} mediaId={post.id} videoUrl={post.src} initialMode={optionsMode} presentation={detail?"carousel":"default"} sharePath={post.type === "video" ? `/watch/${post.id}` : post.type==="carousel"?`/carousel/${post.id}`:`/image/${post.id}`} allowEmbed={post.type === "video"} allowDownload={post.type === "image"} extraActions={detail?<button type="button" onClick={()=>{setOptionsOpen(false);setDownloadIndex(carouselIndex);}} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-4 text-sm hover:bg-white/10"><Download size={23}/>Download carousel items</button>:undefined}/>}
   </article>;
 }
