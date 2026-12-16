@@ -1,6 +1,6 @@
 import type { RankingRow } from "./feedRanking";
 export type Signal = { id:number; kind:"watch"|"like"|"bookmark"|"open"|"comment"|"unlike"|"unbookmark"|"search"; at:number; seconds?:number; ratio?:number; tag?:string };
-export const HOME_CONFIG = { freshDays:7, firstDays:2, maxAgeDays:30, freshShare:0.65, halfLifeMinutes:45, historyHalfLifeDays:7, maxSignals:80, recentPool:49, affinityPool:21 };
+export const HOME_CONFIG = { freshDays:7, firstDays:2, maxAgeDays:30, freshShare:0.55, halfLifeMinutes:45, historyHalfLifeDays:7, maxSignals:80, recentPool:72, affinityPool:24, discoveryPool:36, olderPool:30 };
 const DAY=86400000;
 const norm=(x:string)=>x.toLowerCase().trim().replace(/^#/,"").replace(/[_-]+/g," ");
 function owner(r:RankingRow){const o=(Array.isArray(r.owner)?r.owner[0]:r.owner) as {id?:string}|null;return r.owner_id||o?.id||"";}
@@ -23,25 +23,68 @@ export function buildAffinity(rows:RankingRow[],history:Signal[],session:Signal[
  const top=(m:Map<string,number>,n:number)=>[...m].filter(([,v])=>v>0.12).sort((a,b)=>b[1]-a[1]).slice(0,n).map(([k])=>k);
  return {tags,creators,watched,topTags:top(tags,12).map(k=>labels.get(k)||k),topCreators:top(creators,8)};
 }
-export function rankHome<T extends RankingRow>(rows:T[],limit:number,a=buildAffinity([],[],[]),now=Date.now(),random=Math.random):T[]{
+export type HomeRotation = {
+ recentIds?: readonly number[];
+ creatorCounts?: ReadonlyMap<string,number>;
+ previousCreator?: string;
+};
+/**
+ * Relevance is a preference, not a fixed ordering. Sample with meaningful
+ * variation, favor unseen posts, and distribute slots across creators.
+ * Existing audience selection remains entirely in the caller.
+ */
+export function rankHome<T extends RankingRow>(rows:T[],limit:number,a=buildAffinity([],[],[]),now=Date.now(),random=Math.random,rotation:HomeRotation={}):T[]{
+ const recentIds=new Set(rotation.recentIds||[]);
  const pool=[...new Map(rows.filter(r=>r.storage_path).map(r=>[String(r.id),r])).values()].map(r=>{
   const d=Date.parse(r.created_at||""),age=Number.isFinite(d)?Math.max(0,(now-d)/DAY):365;
   const ts=[...new Set((r.tags||[]).map(norm))],rel=ts.reduce((s,t)=>s+Math.max(-2,Math.min(4,a.tags.get(t)||0)),0)/Math.sqrt(Math.max(1,ts.length));
-  const score=5*Math.exp(-age/5)+Math.min(6,Math.max(-3,rel+0.7*(a.creators.get(owner(r))||0)))+Math.min(0.9,Math.log1p(Math.max(0,r.like_count||0))/8)-3*(a.watched.get(Number(r.id))||0);
-  return {r,age,score};
+  const creator=owner(r);
+  const score=3.8*Math.exp(-age/8)+Math.min(3.6,Math.max(-2,rel+0.5*(a.creators.get(creator)||0)))+Math.min(0.65,Math.log1p(Math.max(0,r.like_count||0))/10)-2.5*(a.watched.get(Number(r.id))||0);
+  return {r,age,creator,score,views:Math.max(0,Number(r.view_count)||0)};
  });
- const size=Math.min(limit,pool.length),fresh=Math.ceil(size*HOME_CONFIG.freshShare),out:T[]=[],counts=new Map<string,number>();
+ const previousTopCreator=pool.find(p=>Number(p.r.id)===rotation.recentIds?.[0])?.creator;
+ const size=Math.min(Math.max(0,Math.floor(limit)),pool.length),fresh=Math.ceil(size*HOME_CONFIG.freshShare),out:T[]=[],counts=new Map<string,number>();
+ const type=(r:RankingRow)=> (r as RankingRow & {media_type?:string}).media_type||"";
  for(let i=0;i<size;i++){
-  const within=(days:number)=>pool.filter(p=>p.age<=days);
-  let eligible=i===0&&within(HOME_CONFIG.firstDays).length?within(HOME_CONFIG.firstDays):i<fresh&&within(HOME_CONFIG.freshDays).length?within(HOME_CONFIG.freshDays):within(HOME_CONFIG.maxAgeDays).length?within(HOME_CONFIG.maxAgeDays):pool;
-  // Reserve one discovery slot for an eligible photo, when the batch has room.
-  if(i===Math.min(size-1,3)&&!out.some(r=>["image","carousel"].includes((r as RankingRow & {media_type?:string}).media_type||""))){
-   const photos=pool.filter(p=>["image","carousel"].includes((p.r as RankingRow & {media_type?:string}).media_type||""));
+  // A genuinely new batch is preferred over repeating the previous refresh,
+  // but small inventories still work and are never treated as exhausted.
+  const unseen=pool.filter(p=>!recentIds.has(Number(p.r.id)));
+  const available=unseen.length?unseen:pool;
+  const explore=i>=fresh||i%4===2;
+  const recent=available.filter(p=>p.age<=HOME_CONFIG.freshDays);
+  const current=available.filter(p=>p.age<=HOME_CONFIG.maxAgeDays);
+  // Fresh slots preserve relevance; discovery slots see the wider inventory.
+  let eligible=explore?available:recent.length?recent:current.length?current:available;
+  const photoSlot=i===Math.min(size-1,3)&&!out.some(r=>["image","carousel"].includes(type(r)))&&pool.some(p=>["image","carousel"].includes(type(p.r)));
+  if(photoSlot){
+   const photos=available.filter(p=>["image","carousel"].includes(type(p.r)));
+   const repeatedPhotos=pool.filter(p=>["image","carousel"].includes(type(p.r)));
    if(photos.length)eligible=photos;
+   else if(repeatedPhotos.length)eligible=repeatedPhotos;
   }
-  const prev=out.length?owner(out[out.length-1]):"";const diverse=eligible.filter(p=>!prev||owner(p.r)!==prev);if(diverse.length)eligible=diverse;
-  const explore=i===fresh;const p=eligible.map(p=>({p,s:(explore?Math.min(4,p.score):p.score)+random()*(explore?4:0.6)-(counts.get(owner(p.r))||0)*1.4})).sort((x,y)=>y.s-x.s)[0].p;
-  out.push(p.r);counts.set(owner(p.r),(counts.get(owner(p.r))||0)+1);pool.splice(pool.indexOf(p),1);
+  // First give creators who have not appeared in this batch a chance.
+  // Widen to the current candidate pool if a fresh-only pool is dominated by
+  // one creator; do not sacrifice the reserved image/carousel slot.
+  if(!photoSlot){
+   const freshCreators=eligible.filter(p=>!counts.has(p.creator));
+   const newCreators=available.filter(p=>!counts.has(p.creator));
+   if(freshCreators.length)eligible=freshCreators;
+   else if(newCreators.length)eligible=newCreators;
+  }else{
+   const newCreators=eligible.filter(p=>!counts.has(p.creator));
+   if(newCreators.length)eligible=newCreators;
+  }
+  const prev=out.length?owner(out[out.length-1]):rotation.previousCreator??previousTopCreator;
+  const nonAdjacent=eligible.filter(p=>!prev||p.creator!==prev);
+  if(nonAdjacent.length)eligible=nonAdjacent;
+  const chosen=eligible.map(p=>{
+   const history=Math.min(4,rotation.creatorCounts?.get(p.creator)||0);
+   const repeat=counts.get(p.creator)||0;
+   const relevance=explore?Math.min(2.4,p.score)+0.7*Math.exp(-p.age/30)+1.2/Math.sqrt(1+p.views):p.score;
+   return {p,s:relevance+random()*(explore?5.5:4.2)-repeat*2.5-history*0.75};
+  }).sort((x,y)=>y.s-x.s)[0].p;
+  out.push(chosen.r);counts.set(chosen.creator,(counts.get(chosen.creator)||0)+1);
+  pool.splice(pool.indexOf(chosen),1);
  }
  return out;
 }

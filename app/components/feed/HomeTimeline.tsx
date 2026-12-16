@@ -9,6 +9,7 @@ import {
   fetchHomeFeedBatch,
   type HomeFeedMode, type HomePost,
 } from "@/lib/actions/homeFeed";
+import { HOME_ROTATION_COOKIE, parseHomeRotation, mergeHomeRotation } from "@/lib/homeRotation";
 import { getUserIdFromCookies } from "@/lib/actions/auth";
 import { useAutoHideHeader } from "@/app/hooks/useAutoHideHeader";
 import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
@@ -38,6 +39,39 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
   const loadingRef = useRef(false);
   const moreRef = useRef(initial ? initial.posts.length === 7 : true);
   const session = useRef(0);
+  const creatorCounts = useRef(new Map<string,number>());
+  const countedPosts = useRef(new Set<number>());
+  const previousCreator = useRef<string | undefined>(undefined);
+  const recentIds = useRef<number[]>([]);
+  const rotationLoaded = useRef(false);
+  const rememberedFirstBatch = useRef(false);
+
+  const readRotation = useCallback(() => {
+    if (!rotationLoaded.current) {
+      try { recentIds.current = parseHomeRotation(document.cookie.split(";").map(v=>v.trim()).find(v=>v.startsWith(HOME_ROTATION_COOKIE+"="))?.split("=")[1]); } catch { recentIds.current=[]; }
+      rotationLoaded.current=true;
+    }
+    return recentIds.current;
+  }, []);
+  const rememberBatch = useCallback((batch:HomePost[]) => {
+    if (!batch.length) return;
+    for (const post of batch) {
+      if (countedPosts.current.has(post.id)) continue;
+      countedPosts.current.add(post.id);
+      const creator=post.ownerId||post.username;
+      creatorCounts.current.set(creator,(creatorCounts.current.get(creator)||0)+1);
+      previousCreator.current=creator;
+    }
+    if (rememberedFirstBatch.current) return;
+    rememberedFirstBatch.current=true;
+    const ids=mergeHomeRotation(batch.map(p=>p.id),readRotation());
+    try { document.cookie=`${HOME_ROTATION_COOKIE}=${ids.join(".")}; Path=/; Max-Age=1800; SameSite=Lax${location.protocol==="https:"?"; Secure":""}`; } catch {}
+  }, [readRotation]);
+
+  useEffect(() => {
+    readRotation();
+    if (initial) rememberBatch(initial.posts);
+  }, [initial,readRotation,rememberBatch]);
 
   useEffect(() => {
     if (initial) return;
@@ -55,10 +89,11 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
     setError(null);
     const currentPage = page.current;
     try {
-      const batch = await fetchHomeFeedBatch({ mode: feedMode, page: currentPage, limit: 7, excludeIds: Array.from(seen.current) });
+      const batch = await fetchHomeFeedBatch({ mode: feedMode, page: currentPage, limit: 7, excludeIds: Array.from(seen.current), rotation: feedMode==="forYou"?{recentIds:readRotation(),creatorCounts:creatorCounts.current,previousCreator:previousCreator.current}:undefined });
       if (token !== session.current) return;
       const unique = batch.filter(post => !seen.current.has(post.id));
       unique.forEach(post => seen.current.add(post.id));
+      if(feedMode==="forYou")rememberBatch(unique);
       setPosts(previous => [...previous, ...unique]);
       page.current += 1;
       moreRef.current = batch.length === 7;
@@ -72,7 +107,7 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
         setLoading(false);
       }
     }
-  }, []);
+  }, [readRotation,rememberBatch]);
 
   useEffect(() => {
     if (!viewerLoaded) return;
@@ -85,6 +120,11 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
     const token = session.current;
     page.current = 0;
     seen.current.clear();
+    creatorCounts.current.clear();
+    countedPosts.current.clear();
+    previousCreator.current=undefined;
+    rememberedFirstBatch.current=false;
+    rotationLoaded.current=false;
     loadingRef.current = false;
     moreRef.current = true;
     setMore(true);
