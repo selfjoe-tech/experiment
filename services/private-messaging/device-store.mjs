@@ -42,3 +42,10 @@ export async function enrollLocalDevice(account){
   await transact("readwrite",s=>s.add({account,device}));
   return await loadLocalDevice(account);
 }
+
+export async function saveRecoveredDevice(account,device){
+ if(await loadLocalDevice(account))throw Error("Existing identity must not be replaced");
+ const pub=await inspectPublicDevice(device.publicDevice);
+ if(pub.account!==account||device.decryptionKey?.extractable!==false||device.signingKey?.extractable!==false)throw Error("Invalid restored device");
+ await transact("readwrite",s=>s.add({account,device}));return loadLocalDevice(account);
+}
