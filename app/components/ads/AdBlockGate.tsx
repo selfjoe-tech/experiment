@@ -199,9 +199,11 @@ function AdAccessCheck({ children }: { children: ReactNode }) {
             <section role="alertdialog" aria-modal="true" aria-labelledby="adblock-title" aria-describedby="adblock-description" className="w-full max-w-[430px] rounded-2xl border border-white/10 bg-[#14151a] p-7 text-center shadow-2xl sm:p-10">
               <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-pink-500/10 text-pink-400"><ShieldAlert size={32}/></div>
               <h1 id="adblock-title" className="mt-5 text-2xl font-semibold">{state === "unsupported" ? "Unsupported browser" : state === "unavailable" ? "Advertising unavailable" : "Ad blocker detected"}</h1>
-              <p id="adblock-description" className="mt-3 text-sm leading-6 text-white/65">{state === "unsupported" ? "Goongram does not support this browser. Please use a different browser with ads enabled." : state === "unavailable" ? "We could not verify that advertising is available. Check your connection, disable content blockers, or try again later." : "Goongram relies on advertising to remain free and support its creators. Disable your ad blocker or allow ads for goongram.com to continue."}</p>
+              <p id="adblock-description" className="mt-3 text-sm leading-6 text-white/65">{state === "unsupported" ? "This browser is not supported by Goongram." : state === "unavailable" ? "We could not verify that advertising is available. Check your connection, disable content blockers, or try again later." : "Goongram relies on advertising to remain free and support its creators. Disable your ad blocker or allow ads for goongram.com to continue."}</p>
+              {state !== "unsupported" && <>
               <button autoFocus type="button" onClick={recheck} className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-pink-500 px-4 text-sm font-semibold text-white hover:bg-pink-600 focus-visible:outline-2 focus-visible:outline-white"><RefreshCw size={17}/> Check again</button>
               <p className="mt-4 text-xs text-white/45">You can also reload the page after changing your browser settings.</p>
+              </>}
             </section>
           )}
         </div>
