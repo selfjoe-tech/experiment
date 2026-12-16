@@ -35,7 +35,7 @@ type Props = {
   allowDownload?: boolean;
   initialMode?: "options" | "share" | "report-step1";
   extraActions?: React.ReactNode;
-  presentation?: "default" | "reels";
+  presentation?: "default" | "reels" | "carousel";
 };
 
 type Mode = "options" | "shortcuts" | "share" | "report-step1" | "report-step2" | "report-done";
@@ -89,7 +89,7 @@ export default function VideoOptionsModal({
   extraActions,
   presentation = "default",
 }: Props) {
-  const reels = presentation === "reels";
+  const reels = presentation !== "default";
   const openerRef = useRef<HTMLElement | null>(null);
   const [origin, setOrigin] = useState("");
   const [copied, setCopied] = useState<"embed" | "share" | null>(null);
@@ -242,7 +242,7 @@ export default function VideoOptionsModal({
               </div>
               <div className="border-t border-white/10 pt-1">
                 {extraActions}
-                <button type="button" onClick={()=>setMode("shortcuts")} className={rowClass}><span className="flex items-center gap-3"><Keyboard size={23} strokeWidth={1.7}/>Keyboard shortcuts</span><ChevronRight size={17} className="text-white/40"/></button>
+                {presentation==="reels"&&<button type="button" onClick={()=>setMode("shortcuts")} className={rowClass}><span className="flex items-center gap-3"><Keyboard size={23} strokeWidth={1.7}/>Keyboard shortcuts</span><ChevronRight size={17} className="text-white/40"/></button>}
                 {allowEmbed && <button type="button" onClick={()=>{setShowEmbedCode(true);setMode("share");}} className={rowClass}><span className="flex items-center gap-3"><Code2 size={23} strokeWidth={1.7}/>Embed</span><ChevronRight size={17} className="text-white/40"/></button>}
                 {allowDownload && (videoDownloadHref ? <a href={videoDownloadHref} onClick={onClose} className={rowClass}><span className="flex items-center gap-3"><Download size={23} strokeWidth={1.7}/>Download video</span></a> : videoUrl ? <button type="button" onClick={handleDownload} disabled={dlLoading} className={rowClass}><span className="flex items-center gap-3"><Download size={23} strokeWidth={1.7}/>{dlLoading?"Downloading…":"Download image"}</span></button> : null)}
                 {dlError && <p role="alert" className="px-2 text-xs text-red-400">{dlError}</p>}

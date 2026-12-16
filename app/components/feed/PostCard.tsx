@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
-  ArrowUpRight, Bookmark, Check, Eye, Heart, Loader2, MessageCircle, Pause, Play,
+  ArrowUpRight, Bookmark, Check, Ellipsis, Eye, Heart, Loader2, MessageCircle, Pause, Play,
   Send, Volume2, VolumeX, X
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -46,8 +46,9 @@ function commentTotal(comments: CommentNode[]): number {
   return comments.reduce((count, node) => count + 1 + commentTotal(node.replies ?? []), 0);
 }
 
-export default function PostCard({ post, viewerId, prioritizeImage = false }: { post: HomePost; viewerId: string | null; prioritizeImage?: boolean }) {
+export default function PostCard({ post, viewerId, prioritizeImage = false, presentation = "feed" }: { post: HomePost; viewerId: string | null; prioritizeImage?: boolean; presentation?: "feed" | "carousel-detail" }) {
   const router = useRouter();
+  const detail = presentation === "carousel-detail" && post.type === "carousel";
   const mediaRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const burstTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -76,6 +77,7 @@ export default function PostCard({ post, viewerId, prioritizeImage = false }: { 
   const [commentBusy, setCommentBusy] = useState(false);
   const [commentsError, setCommentsError] = useState("");
   const [optionsOpen, setOptionsOpen] = useState(false);
+  const [optionsMode,setOptionsMode] = useState<"options"|"share">("options");
   const [following, setFollowing] = useState(false);
   const [followBusy, setFollowBusy] = useState(false);
   const isMe = !!viewerId && viewerId === post.ownerId;
@@ -272,8 +274,8 @@ export default function PostCard({ post, viewerId, prioritizeImage = false }: { 
     ? remainingTime(Math.max(0, videoDuration - playedSeconds))
     : "—:—";
 
-  return <article className="w-full border-b border-white/10 pb-5 pt-3 text-white sm:pb-6 [content-visibility:auto] [contain-intrinsic-size:auto_720px]">
-    {post.type !== "video" && <header className="flex h-[57px] items-center gap-3 px-1">
+  return <article className={detail?"carousel-detail-post mx-auto w-full max-w-[1050px] text-white":"w-full border-b border-white/10 pb-5 pt-3 text-white sm:pb-6 [content-visibility:auto] [contain-intrinsic-size:auto_720px]"}>
+    {post.type !== "video" && <header className={detail?"carousel-detail-creator flex min-h-[72px] items-center gap-3 px-4":"flex h-[57px] items-center gap-3 px-1"}>
       <a href={"/" + encodeURIComponent(post.username)} className="shrink-0 rounded-full bg-gradient-to-tr from-amber-400 p-[2px]">
         <Image unoptimized src={post.avatar} width={40} height={40} alt={post.username} className="h-10 w-10 rounded-full border-2 border-[#0b0d10] object-cover" />
       </a>
@@ -284,11 +286,12 @@ export default function PostCard({ post, viewerId, prioritizeImage = false }: { 
           <span className="text-white/35">·</span><time className="shrink-0 text-white/50" dateTime={post.createdAt}>{timeAgo(post.createdAt)}</time>
         </div>
       </div>
-      {canFollow && !following && <button type="button" onClick={toggleFollow} disabled={followBusy} className="pr-2 text-xs font-semibold text-[#8ea4ff] hover:text-white">{followBusy ? "..." : "Follow"}</button>}
+      {canFollow && (detail||!following) && <button type="button" onClick={toggleFollow} disabled={followBusy} aria-pressed={following} className={detail?"shrink-0 rounded-md border border-white/20 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-50":"pr-2 text-xs font-semibold text-[#8ea4ff] hover:text-white"}>{followBusy ? "..." : following?"Following":"Follow"}</button>}
+      {detail&&<button type="button" aria-label="Post options" onClick={()=>{setOptionsMode("options");setOptionsOpen(true);}} className="grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"><Ellipsis size={23}/></button>}
     </header>}
 
-    <div ref={mediaRef} className={`relative flex aspect-[4/5] max-h-[650px] w-full items-center justify-center overflow-hidden rounded-md ${post.type === "image" ? "mt-2 bg-[#090a0c]" : "bg-black"}`} onDoubleClick={post.type === "image" ? doubleClickVideo : undefined}>
-      {post.type === "carousel" ? <HomeCarousel items={post.carouselItems||[]} visible={visible} viewerId={viewerId} id={post.id} onLike={()=>void toggleLike(true)}/> : post.type === "video" ?
+    <div ref={mediaRef} className={detail?"carousel-detail-media relative flex w-full items-center justify-center overflow-hidden bg-black":`relative flex aspect-[4/5] max-h-[650px] w-full items-center justify-center overflow-hidden rounded-md ${post.type === "image" ? "mt-2 bg-[#090a0c]" : "bg-black"}`} onDoubleClick={post.type === "image" ? doubleClickVideo : undefined}>
+      {post.type === "carousel" ? <HomeCarousel items={post.carouselItems||[]} visible={visible} viewerId={viewerId} id={post.id} onLike={()=>void toggleLike(true)} detail={detail}/> : post.type === "video" ?
         ((nearby || visible) ? <video ref={videoRef} src={visible ? post.src : undefined} poster={poster} loop playsInline muted={muted} preload={visible ? "metadata" : "none"}
           onLoadedMetadata={event => {
             const duration = event.currentTarget.duration;
@@ -359,12 +362,13 @@ export default function PostCard({ post, viewerId, prioritizeImage = false }: { 
       </div>}
     </div>
 
-    <div className="flex items-center gap-4 px-1 pt-3">
+    <div className={detail?"carousel-detail-info min-w-0 px-4 pb-5":"contents"}>
+    <div className={detail?"flex min-h-14 items-center gap-4 border-b border-white/10 py-2":"flex items-center gap-4 px-1 pt-3"}>
       <button type="button" aria-label={liked ? "Unlike post" : "Like post"} aria-pressed={liked} disabled={busy} onClick={() => void toggleLike()} className="transition-transform duration-200 hover:scale-110 active:scale-90">
         <Heart size={26} strokeWidth={1.9} className={liked ? "fill-[#ff325a] text-[#ff325a] goon-feed-liked" : "text-white"}/>
       </button>
       <button type="button" aria-label="Comments" onClick={() => setCommentsOpen(true)} className="transition-transform hover:scale-110 active:scale-90"><MessageCircle size={26} strokeWidth={1.9}/></button>
-      <button type="button" aria-label="Share and post options" onClick={() => setOptionsOpen(true)} className="transition-transform hover:scale-110 active:scale-90"><Send size={25} strokeWidth={1.9}/></button>
+      <button type="button" aria-label="Share and post options" onClick={() => {setOptionsMode(detail?"share":"options");setOptionsOpen(true);}} className="transition-transform hover:scale-110 active:scale-90"><Send size={25} strokeWidth={1.9}/></button>
       {post.type === "video" && (
         <a href={`/watch/${post.id}`} onClick={()=>noteInterest(viewerId,post.id,"open")} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 text-[12px] font-semibold text-white transition hover:bg-white/20" aria-label="Watch full video">
           Watch full video <ArrowUpRight size={15} aria-hidden="true"/>
@@ -375,20 +379,21 @@ export default function PostCard({ post, viewerId, prioritizeImage = false }: { 
         <Bookmark size={26} strokeWidth={1.9} className={bookmarked ? "fill-white" : ""}/>
       </button>
     </div>
-    <div className="flex items-center gap-4 px-1 pt-2 text-[13px]">
+    <div className={detail?"flex flex-wrap items-center gap-4 pt-4 text-sm":"flex items-center gap-4 px-1 pt-2 text-[13px]"}>
       <span className="font-semibold">{compact(likes)} {likes === 1 ? "like" : "likes"}</span>
       <span className="inline-flex items-center gap-1.5 text-white/50"><Eye size={15}/> {compact(post.views)} views</span>
     </div>
-    {(post.description || post.title) && <p className="px-1 pt-1 text-[13px] leading-5 text-white/90">
+    {(post.description || post.title) && <p className={detail?"break-words whitespace-pre-wrap pt-3 text-sm leading-6 text-white/90":"px-1 pt-1 text-[13px] leading-5 text-white/90"}>
       <a href={"/" + encodeURIComponent(post.username)} className="mr-2 font-semibold">{post.username}</a>
       {post.description || post.title}
     </p>}
-    {post.hashtags.length > 0 && <div className="px-1 pt-1 text-[13px] text-[#8da8d2]">{post.hashtags.slice(0,8).map((tag,index) => {
+    {post.hashtags.length > 0 && <div className={detail?"break-words pt-2 text-sm text-[#9bbcff]":"px-1 pt-1 text-[13px] text-[#8da8d2]"}>{post.hashtags.slice(0,8).map((tag,index) => {
       const label = tag.replace(/^#/, "").trim();
       return <a key={tag + index} href={`/explore/niches/${encodeURIComponent(label.toLowerCase().replace(/\s+/g, "-"))}`} className="mr-2 inline-block transition hover:text-white">#{label}</a>;
     })}</div>}
-    <button type="button" onClick={() => setCommentsOpen(true)} className="px-1 pt-2 text-left text-[13px] text-white/50">View comments</button>
-    <button type="button" onClick={() => setCommentsOpen(true)} className="block px-1 pt-2 text-left text-[12px] text-white/40">Add a comment...</button>
+    <button type="button" onClick={() => setCommentsOpen(true)} className={detail?"block py-4 text-left text-sm font-medium text-white/65 hover:text-white":"px-1 pt-2 text-left text-[13px] text-white/50"}>View comments</button>
+    <button type="button" onClick={() => setCommentsOpen(true)} className={detail?"flex min-h-12 w-full items-center gap-3 rounded-lg border border-white/15 bg-white/[.035] px-3 text-left text-sm text-white/65 hover:bg-white/5":"block px-1 pt-2 text-left text-[12px] text-white/40"}>{detail&&<MessageCircle size={18}/>}Add a comment...</button>
+    </div>
 
     <Dialog open={commentsOpen} onOpenChange={setCommentsOpen}>
       <DialogContent showCloseButton={false} className="flex max-h-[88dvh] w-[calc(100%-1rem)] max-w-xl flex-col gap-0 overflow-hidden rounded-2xl border border-white/10 bg-[#111216] p-0 text-white shadow-[0_30px_100px_rgba(0,0,0,.7)] data-[state=open]:duration-300">
@@ -429,6 +434,6 @@ export default function PostCard({ post, viewerId, prioritizeImage = false }: { 
       </DialogContent>
     </Dialog>
 
-    {optionsOpen && <VideoOptionsModal open={optionsOpen} onClose={() => setOptionsOpen(false)} mediaId={post.id} videoUrl={post.src} sharePath={post.type === "video" ? `/watch/${post.id}` : post.type==="carousel"?`/carousel/${post.id}`:`/image/${post.id}`} allowEmbed={post.type === "video"} allowDownload={post.type === "image"}/>}
+    {optionsOpen && <VideoOptionsModal open={optionsOpen} onClose={() => setOptionsOpen(false)} mediaId={post.id} videoUrl={post.src} initialMode={optionsMode} presentation={detail?"carousel":"default"} sharePath={post.type === "video" ? `/watch/${post.id}` : post.type==="carousel"?`/carousel/${post.id}`:`/image/${post.id}`} allowEmbed={post.type === "video"} allowDownload={post.type === "image"}/>}
   </article>;
 }
