@@ -14,6 +14,7 @@ import { Ellipsis, Search, X, Trash2 } from "lucide-react";
 
 import { useInView } from "@/app/components/media/useInView";
 import LazyVideo from "@/app/components/media/LazyVideo";
+import ManageCarouselModal from "@/app/components/profile/ManageCarouselModal";
 import {
   MANAGE_PAGE_SIZE,
   MediaTab,
@@ -301,7 +302,22 @@ const [debouncedSearch, setDebouncedSearch] = useState("");
       )}
 
       {/* Edit/Delete modal */}
-      {selected && (
+      {selected && selected.mediaType === "carousel" && !selected.isAd && (
+        <ManageCarouselModal
+          key={selected.id}
+          media={selected}
+          onClose={() => setSelected(null)}
+          onUpdated={(updated) => {
+            setItems((prev) => prev.map((m) => m.id === updated.id && !m.isAd ? updated : m));
+            setSelected(null);
+          }}
+          onDeleted={(id) => {
+            setItems((prev) => prev.filter((m) => m.id !== id || m.isAd));
+            setSelected(null);
+          }}
+        />
+      )}
+      {selected && (selected.mediaType !== "carousel" || selected.isAd) && (
         <EditMediaModal
           media={selected}
           onClose={() => setSelected(null)}
@@ -580,6 +596,8 @@ function ManageMediaCard({
           <button
             type="button"
             onClick={onOpenModal}
+            aria-label={item.mediaType === "carousel" ? "Edit carousel" : "Edit media"}
+            title={item.mediaType === "carousel" ? "Edit carousel" : "Edit media"}
             className="shrink-0 h-9 w-9 rounded-full border border-white/40 flex items-center justify-center text-white hover:bg-white/10"
           >
             <Ellipsis className="h-4 w-4" />
