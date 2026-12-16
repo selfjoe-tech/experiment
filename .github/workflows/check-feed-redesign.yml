@@ -64,11 +64,11 @@ jobs:
       - name: Validate canonical sitemap routes
         run: node --experimental-strip-types --test tests/sitemapRoutes.test.mjs
       - name: Check carousel and Reels shortcut regressions
-        run: node --experimental-strip-types --test tests/carousels.test.mjs tests/reelsShortcuts.test.mjs
+        run: node --experimental-strip-types --test tests/carousels.test.mjs tests/reelsShortcuts.test.mjs tests/carouselSelection.test.mjs
       - name: Check carousel TypeScript diagnostics
         run: |
           npx tsc --noEmit > carousel-ts-diagnostics.txt 2>&1 || true
-          if grep -E '^(app/(api/carousels/|carousel/|upload/UploadPage|components/(upload/CarouselUploadPreview|feed/HomeCarousel|profile/ProfileCarouselGrid))|lib/(carousels|client/mediaUploads|server/homeInitialFeed)\\.ts).*error TS' carousel-ts-diagnostics.txt; then exit 1; fi
+          if grep -E '^(app/(api/carousels/|carousel/|upload/UploadPage|components/(upload/CarouselUploadPreview|feed/HomeCarousel|profile/ProfileCarouselGrid))|lib/(carousels|carouselSelection|client/mediaUploads|server/homeInitialFeed)\\.ts).*error TS' carousel-ts-diagnostics.txt; then exit 1; fi
       - name: Check home ranking and refresh rotation
         run: node --experimental-strip-types --test tests/homeRanking.test.mjs tests/homeRotation.test.mjs tests/feedRanking.test.mjs
       - name: Check profile availability regression

@@ -248,15 +248,12 @@ export default function UploadPage() {
     setPrepError(null);
     const invalid=validateSelection(files);
     if(invalid){setPrepError(invalid);return;}
-    if(files.length>1){
-      setPostFlow(null);setVideoFile(null);setVideoUrl(null);setImageFiles([]);setCarouselFiles(files);return;
-    }
-    if(files[0].type.startsWith("video/"))void handlePickVideo(files[0]);
-    else handlePickImages(files);
+    setPostFlow(null);setVideoFile(null);setVideoUrl(null);setImageFiles([]);setCarouselFiles(files);
   }
 
-  if(carouselFiles.length>1 && !postFlow){
-    return <CarouselUploadPreview files={carouselFiles} onBack={()=>setCarouselFiles([])} onNext={ordered=>{
+  if(carouselFiles.length>0 && !postFlow){
+    return <CarouselUploadPreview files={carouselFiles} onChange={setCarouselFiles} onBack={()=>setCarouselFiles([])} onNext={ordered=>{
+      if(ordered.length===1&&ordered[0].type.startsWith("video/")){void handlePickVideo(ordered[0]);return;}
       setCarouselFiles(ordered);
       setPostFlow({kind:"images",images:{files:ordered,order:ordered.map((_,i)=>i),coverIndex:0}});
     }}/>;

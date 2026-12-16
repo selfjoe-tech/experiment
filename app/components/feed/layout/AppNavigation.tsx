@@ -118,7 +118,7 @@ export function DesktopNavigation() {
           onItemSelected={() => { setSearchOpen(false); setSearchQuery(""); }} />
       </div>
     </div>}
-    {profileOpen && <div className="fixed inset-0 z-[100] grid place-items-center bg-black/80 p-4 backdrop-blur-sm" onMouseDown={e => { if(e.target===e.currentTarget) setProfileOpen(false); }}>
+    {profileOpen && <div className="fixed inset-0 z-[100] grid place-items-center bg-black/80 p-4 backdrop-blur-sm" onClick={e => { if(e.target===e.currentTarget) setProfileOpen(false); }}>
       <div role="dialog" aria-modal="true" aria-label="More menu" className="relative max-h-[90dvh] w-full max-w-[430px] overflow-y-auto rounded-2xl border border-white/10 bg-[#17181b] text-white shadow-[0_24px_100px_rgba(0,0,0,.75)]">
         <button type="button" aria-label="Close profile menu" onClick={() => setProfileOpen(false)} className="absolute right-3 top-3 z-10 rounded-full p-2 hover:bg-white/10"><X size={18}/></button>
         <div className="border-b border-white/10 px-5 py-4 text-sm font-semibold">More options</div>
