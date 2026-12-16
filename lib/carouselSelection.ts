@@ -1,4 +1,4 @@
-import {validateSelection} from "./carousels";
+import {validateSelection} from "./carousels.ts";
 export function moveSelection<T>(items:readonly T[],from:number,to:number):T[]{
  const next=[...items];
  if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||to<0||from>=next.length||to>=next.length||from===to)return next;
