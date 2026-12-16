@@ -1,7 +1,7 @@
 name: Private messaging crypto prototype
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/dm-device-crypto-foundation]
 permissions:
   contents: read
 jobs:
@@ -14,4 +14,4 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: node --test tests/dmCrypto.test.mjs
+      - run: node --test tests/dmCrypto.test.mjs tests/dmDeviceLink.test.mjs
