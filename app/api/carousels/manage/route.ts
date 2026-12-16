@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { parseCarouselItems } from "@/lib/carousels";
 import { selectExistingCarouselItems } from "@/lib/manageCarousel";
 
@@ -17,7 +18,7 @@ async function ownedCarousel(id: number) {
   if (!row) return { error: json({ error: "Carousel not found." }, 404) } as const;
   const items = parseCarouselItems(row.carousel_items);
   if (!items.length) return { error: json({ error: "This carousel has invalid media data." }, 409) } as const;
-  return { db, row, items, user } as const;
+  return { row, items, user } as const;
 }
 
 export async function GET(request: Request) {
@@ -39,7 +40,7 @@ export async function PATCH(request: Request) {
         body.tags.length > 10) return json({ error: "Invalid carousel details." }, 400);
     const result = await ownedCarousel(body.id);
     if ("error" in result) return result.error;
-    const { db, row, items, user } = result;
+    const { row, items, user } = result;
     if (JSON.stringify(body.original) !== JSON.stringify(items.map(item => item.src)))
       return json({ error: "This carousel changed elsewhere. Close the editor and reopen it." }, 409);
     const next = selectExistingCarouselItems(items, body.order);
@@ -54,13 +55,19 @@ export async function PATCH(request: Request) {
       description: body.description,
       tags: body.tags,
     };
-    const { data: saved, error } = await db.from("media").update(payload)
+    // The authenticated role can only update description/tags. Use the existing
+    // server-only privileged client after verified authentication, ownership and
+    // existing-item validation. Never grant broad client writes to media paths.
+    const admin = getSupabaseAdmin();
+    const { data: saved, error } = await admin.from("media").update(payload)
       .eq("id", row.id).eq("owner_id", user.id).eq("media_type", "carousel")
       .eq("carousel_items", JSON.stringify(row.carousel_items))
       .select("id,storage_path,description,tags").maybeSingle();
     if (error) {
       console.error("[manage-carousel] update failed", error.code);
-      return json({ error: "Could not save carousel changes." }, 409);
+      if (error.code === "23505") return json({ error: "The selected cover is already used by another carousel." }, 409);
+      if (error.code === "23514") return json({ error: "The updated carousel does not meet the media requirements." }, 422);
+      return json({ error: "Could not save carousel changes. Please try again." }, 503);
     }
     if (!saved) return json({ error: "Carousel changed elsewhere or is no longer editable. Reopen the editor." }, 409);
     return json({ ok: true, items: next, storagePath: saved.storage_path, description: saved.description, tags: saved.tags });
