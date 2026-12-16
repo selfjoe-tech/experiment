@@ -329,6 +329,7 @@ function isSafeExternalUrl(url: string) {
                   className={`inline-flex h-9 items-center gap-2 rounded-lg px-5 text-sm font-semibold transition-colors ${following ? "bg-white/10 text-white hover:bg-white/15" : "bg-[#ff365e] text-white hover:bg-[#ed2651]"}`}>
                   <UserPlus size={16}/>{followBusy ? "Saving..." : following ? "Following" : "Follow"}
                 </button>}
+                {process.env.NEXT_PUBLIC_DM_ENABLED==="true" && profileId && viewerId!==profileId && <a href={`https://messages.goongram.com/?to=${encodeURIComponent(username)}`} rel="noreferrer" className="inline-flex h-9 items-center rounded-lg bg-white/10 px-5 text-sm font-semibold hover:bg-white/15">Message</a>}
                 {viewerId === profileId && <a href="/edit-profile" className="inline-flex h-9 items-center rounded-lg bg-white/10 px-5 text-sm font-semibold hover:bg-white/15">Edit profile</a>}
                 <button type="button" onClick={() => void shareProfile()} aria-label="Share profile"
                   className="inline-flex h-9 items-center gap-2 rounded-lg bg-white/10 px-4 text-sm font-semibold transition-colors hover:bg-white/15">
