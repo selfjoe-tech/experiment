@@ -40,6 +40,7 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
   const moreRef = useRef(initial ? initial.posts.length === 7 : true);
   const session = useRef(0);
   const creatorCounts = useRef(new Map<string,number>());
+  const countedPosts = useRef(new Set<number>());
   const previousCreator = useRef<string | undefined>(undefined);
   const recentIds = useRef<number[]>([]);
   const rotationLoaded = useRef(false);
@@ -55,6 +56,8 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
   const rememberBatch = useCallback((batch:HomePost[]) => {
     if (!batch.length) return;
     for (const post of batch) {
+      if (countedPosts.current.has(post.id)) continue;
+      countedPosts.current.add(post.id);
       const creator=post.ownerId||post.username;
       creatorCounts.current.set(creator,(creatorCounts.current.get(creator)||0)+1);
       previousCreator.current=creator;
@@ -118,6 +121,7 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
     page.current = 0;
     seen.current.clear();
     creatorCounts.current.clear();
+    countedPosts.current.clear();
     previousCreator.current=undefined;
     rememberedFirstBatch.current=false;
     rotationLoaded.current=false;

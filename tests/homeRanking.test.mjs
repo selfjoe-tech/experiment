@@ -34,3 +34,8 @@ test("cross-batch creator penalties discourage adjacent repeats",()=>{
  const rows=[{...row(1,1,"a"),owner_id:"previous"},{...row(2,1,"a"),owner_id:"new"}];
  assert.equal(rankHome(rows,1,undefined,now,()=>0,{previousCreator:"previous",creatorCounts:new Map([["previous",3]])})[0].id,2);
 });
+
+test("refresh changes the leading creator even with more posts by the same account",()=>{
+ const rows=[{...row(1,1,"a"),owner_id:"first"},{...row(2,0.01,"a"),owner_id:"first"},{...row(3,1,"a"),owner_id:"second"}];
+ assert.equal(rankHome(rows,2,undefined,now,()=>0,{recentIds:[1]})[0].owner_id,"second");
+});

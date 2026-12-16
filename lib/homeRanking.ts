@@ -42,6 +42,7 @@ export function rankHome<T extends RankingRow>(rows:T[],limit:number,a=buildAffi
   const score=3.8*Math.exp(-age/8)+Math.min(3.6,Math.max(-2,rel+0.5*(a.creators.get(creator)||0)))+Math.min(0.65,Math.log1p(Math.max(0,r.like_count||0))/10)-2.5*(a.watched.get(Number(r.id))||0);
   return {r,age,creator,score,views:Math.max(0,Number(r.view_count)||0)};
  });
+ const previousTopCreator=pool.find(p=>Number(p.r.id)===rotation.recentIds?.[0])?.creator;
  const size=Math.min(Math.max(0,Math.floor(limit)),pool.length),fresh=Math.ceil(size*HOME_CONFIG.freshShare),out:T[]=[],counts=new Map<string,number>();
  const type=(r:RankingRow)=> (r as RankingRow & {media_type?:string}).media_type||"";
  for(let i=0;i<size;i++){
@@ -73,7 +74,7 @@ export function rankHome<T extends RankingRow>(rows:T[],limit:number,a=buildAffi
    const newCreators=eligible.filter(p=>!counts.has(p.creator));
    if(newCreators.length)eligible=newCreators;
   }
-  const prev=out.length?owner(out[out.length-1]):rotation.previousCreator;
+  const prev=out.length?owner(out[out.length-1]):rotation.previousCreator??previousTopCreator;
   const nonAdjacent=eligible.filter(p=>!prev||p.creator!==prev);
   if(nonAdjacent.length)eligible=nonAdjacent;
   const chosen=eligible.map(p=>{
