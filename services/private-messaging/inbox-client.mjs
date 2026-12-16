@@ -22,10 +22,11 @@ export function createInboxClient({client,account,local,getPinnedFingerprint,rem
   return result;
  }
  async function seal(room,id,version,body){
-  check(room.status==="accepted"&&uuid(room.id)&&uuid(room.peer),"Conversation unavailable");
+  check((room.status==="accepted"||room.status==="pending")&&uuid(room.id)&&uuid(room.peer),"Conversation unavailable");
   return encryptMessage({local,recipient:room.peer,pins:await pins(room.peer),metadata:{conversation:room.id,id,sender:account,version},body});
  }
  async function send(room,{text="",replyTo=null,forwarded=false,photos=[]}){
+  check(room.status==='accepted'||(room.status==='pending'&&Number(room.last_seq||0)===0&&!photos.length),'Wait for the recipient to accept');
   const id=crypto.randomUUID();
   // Verify devices before uploading any attachment.
   await pins(room.peer);
