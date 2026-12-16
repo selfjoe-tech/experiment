@@ -3,7 +3,7 @@ import {encryptMessage,decryptMessage,verifyDevice} from "./crypto.mjs";
 import {uploadEncryptedPhoto,downloadEncryptedPhoto} from "./photo-storage.mjs";
 const uuid=x=>typeof x==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x);
 const check=(x,m)=>{if(!x)throw new Error(m);};
-export function createInboxClient({client,account,local,getPinnedFingerprint}){
+export function createInboxClient({client,account,local,getPinnedFingerprint,rememberFirstSeenDevice}){
  check(uuid(account)&&local.publicDevice.account===account&&typeof getPinnedFingerprint==="function","Device unavailable");
  const rpc=async(name,args)=>{const r=await client.rpc(name,args);if(r.error)throw new Error("Messaging operation rejected");return r.data;};
  const action=(name,args={})=>rpc("dm_transport_v1",{action:name,args});
@@ -14,7 +14,7 @@ export function createInboxClient({client,account,local,getPinnedFingerprint}){
   const rows=(await Promise.all([directory(account),directory(peer)])).flat().filter(r=>r.revoked_at==null);
   const result=[];
   for(const row of rows){
-   const expectedFingerprint=await getPinnedFingerprint(row.device.account,row.device.device);
+   const expectedFingerprint=await getPinnedFingerprint(row.device.account,row.device.device) || (rememberFirstSeenDevice?await rememberFirstSeenDevice(row.device):null);
    check(expectedFingerprint,"Verify all active devices before sending");
    const device=await verifyDevice(row.device,expectedFingerprint);
    result.push({device,expectedFingerprint});
@@ -44,7 +44,7 @@ export function createInboxClient({client,account,local,getPinnedFingerprint}){
   const devices=await directory(row.sender);
   const matching=devices.find(d=>d.device.fingerprint===header.kid);
   check(matching,"Unknown sender device");
-  const expectedFingerprint=await getPinnedFingerprint(row.sender,matching.device.device);
+  const expectedFingerprint=await getPinnedFingerprint(row.sender,matching.device.device) || (rememberFirstSeenDevice?await rememberFirstSeenDevice(matching.device):null);
   check(expectedFingerprint,"Unverified sender device");
   // Historical messages signed by a revoked device are not trusted automatically.
   check(!matching.revoked_at,"Sender device revoked; history verification required");
