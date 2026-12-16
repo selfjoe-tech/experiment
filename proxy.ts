@@ -2,6 +2,7 @@ import { authCookieOptions } from "./lib/supabase/authCookieOptions";
 import { createServerClient } from "@supabase/ssr";
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAdminJwt } from "./lib/adminJwt";
+import { isAdAccessExempt, isUnsupportedBrowser } from "./lib/browserAccess";
 
 function copyResponseCookies(
   source: NextResponse,
@@ -14,6 +15,15 @@ function copyResponseCookies(
 
 export async function proxy(request: NextRequest) {
   if (request.nextUrl.pathname === "/manifest.webmanifest") return NextResponse.next();
+  // Reject identified unsupported browsers before authentication or rendering.
+  // Do not cache a browser-specific denial in a shared CDN cache.
+  if (process.env.NEXT_PUBLIC_ADBLOCK_GATE_DISABLED !== "true" &&
+      !isAdAccessExempt(request.nextUrl.pathname) &&
+      isUnsupportedBrowser(request.headers.get("user-agent") || "", request.headers.get("sec-ch-ua") || "")) {
+    return new NextResponse(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Unsupported browser</title></head><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#08080b;color:white;font:16px system-ui,sans-serif"><main style="max-width:400px;margin:24px;padding:32px;border:1px solid #333;border-radius:20px;background:#14151a;text-align:center"><h1>Unsupported browser</h1><p>This browser is not supported by Goongram. Please open goongram.com in a different browser with advertising enabled.</p><p style="color:#aaa;font-size:14px">Account and legal pages remain available.</p></main></body></html>`, {
+      status: 403, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", "Vary": "User-Agent, Sec-CH-UA", "X-Robots-Tag": "noindex" },
+    });
+  }
   let supabaseResponse = NextResponse.next({ request });
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;

@@ -3,13 +3,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AD_SCRIPT_URL, decideAdAccess, type AccessDecision } from "@/lib/adAccess";
 import { usePathname } from "next/navigation";
+import { isAdAccessExempt, isUnsupportedBrowser } from "@/lib/browserAccess";
 import { ShieldAlert, RefreshCw } from "lucide-react";
 
 type GateState = "checking" | AccessDecision;
 
-// Keep essential account, legal and upload operations accessible even when
-// the publisher's advertising is unavailable.
-const EXEMPT = /^\/(?:api|_next|admin|auth|app|upload|verify|edit-profile|earn|preferences|privacy|terms|contact|ads|logout|reset-password)(?:\/|$)/;
 
 function cosmeticProbe(): boolean {
   const control = document.createElement("div");
@@ -33,17 +31,17 @@ function cosmeticProbe(): boolean {
   }
 }
 
-async function isBrave(): Promise<boolean> {
+async function isDeniedBrowser(): Promise<boolean> {
   const browser = navigator as Navigator & {
     brave?: { isBrave?: () => Promise<boolean> };
     userAgentData?: { brands?: { brand: string }[] };
   };
-  if (/\\bBrave\\//i.test(browser.userAgent) ||
-      browser.userAgentData?.brands?.some(entry => entry.brand.toLowerCase() === "brave")) return true;
+  const brands = browser.userAgentData?.brands?.map(entry => '"' + entry.brand + '"').join(", ") ?? "";
+  if (isUnsupportedBrowser(browser.userAgent, brands)) return true;
   try {
     return await Promise.race([
       browser.brave?.isBrave?.() ?? Promise.resolve(false),
-      new Promise<boolean>(resolve => window.setTimeout(() => resolve(false), 700)),
+      new Promise<boolean>(resolve => window.setTimeout(() => resolve(false), 1000)),
     ]);
   } catch { return false; }
 }
@@ -88,10 +86,29 @@ function livePlacementHidden() {
   return false;
 }
 
+function waitForLoader(signal: AbortSignal): Promise<boolean> {
+  const status = () => document.documentElement.dataset.juicyLoader;
+  if (status() === "loaded") return Promise.resolve(true);
+  if (status() === "error" || signal.aborted) return Promise.resolve(false);
+  return new Promise(resolve => {
+    const finish = (ok: boolean) => {
+      window.removeEventListener("goongram:juicy-loader", changed);
+      signal.removeEventListener("abort", aborted);
+      resolve(ok);
+    };
+    const changed = () => { if (status() === "loaded" || status() === "error") finish(status() === "loaded"); };
+    const aborted = () => finish(false);
+    window.addEventListener("goongram:juicy-loader", changed);
+    signal.addEventListener("abort", aborted, { once: true });
+    changed();
+    if (signal.aborted) aborted();
+  });
+}
+
 async function checkAccess(signal: AbortSignal, mounted: boolean): Promise<AccessDecision> {
-  if (await isBrave()) return "brave";
+  if (await isDeniedBrowser()) return "unsupported";
   if (cosmeticProbe() || (mounted && livePlacementHidden())) return "blocked";
-  const probeSignal = AbortSignal.any([signal, AbortSignal.timeout(3500)]);
+  const probeSignal = AbortSignal.any([signal, AbortSignal.timeout(5000)]);
   const [control, bait, vendor] = await Promise.all([
     textProbe("/connectivity-probe.txt", probeSignal),
     textProbe("/ads/ad-banner.txt", probeSignal),
@@ -99,13 +116,13 @@ async function checkAccess(signal: AbortSignal, mounted: boolean): Promise<Acces
   ]);
   const firstPartyBlocked = control === "ok" && bait === "failed";
   if (firstPartyBlocked) return "blocked";
-  const loaderFailed = mounted && document.documentElement.dataset.juicyLoader === "error";
-  const vendorReachable = vendor && !loaderFailed;
+  const loaderReady = await waitForLoader(AbortSignal.any([signal, AbortSignal.timeout(6500)]));
+  const vendorReachable = vendor && loaderReady;
   let healthy = false;
   if (!vendorReachable && control === "ok") {
     healthy = await providerHealthy(AbortSignal.any([signal, AbortSignal.timeout(4500)]));
     // Retry the browser request once before classifying a transient failure.
-    if (healthy && !loaderFailed && await vendorProbe(AbortSignal.any([signal, AbortSignal.timeout(3000)]))) return "allowed";
+    if (healthy && loaderReady && await vendorProbe(AbortSignal.any([signal, AbortSignal.timeout(3500)]))) return "allowed";
   }
   return decideAdAccess({ brave: false, cosmetic: false, firstPartyBlocked,
     vendorReachable, controlReachable: control === "ok", vendorHealthy: healthy });
@@ -127,14 +144,14 @@ function AdAccessCheck({ children }: { children: ReactNode }) {
       try {
         const result = await checkAccess(abort.signal, mounted.current);
         if (!active) return;
-        // A confirmed provider outage or uncertain network must not be labeled
-        // ad blocking. Existing sessions remain usable during an outage.
-        const next = result === "unavailable" ? "allowed" : result;
+        // Strict policy: never grant access when ad availability is unverified.
+        // Distinguish connectivity/provider failures from confirmed blocking.
+        const next = result;
         if (next === "allowed") mounted.current = true;
         else locked.current = true;
         setState(next);
       } catch {
-        if (active) { mounted.current = true; setState("allowed"); }
+        if (active) { locked.current = true; setState("unavailable"); }
       } finally { running = false; }
     };
     const timer = window.setTimeout(run, 180);
@@ -160,7 +177,7 @@ function AdAccessCheck({ children }: { children: ReactNode }) {
   const recheck = () => {
     // A previously mounted document has one-use ad zones; reload so that
     // legitimate placements can initialize normally after disabling a blocker.
-    if (mounted.current) { window.location.reload(); return; }
+    if (mounted.current || document.documentElement.dataset.juicyLoader === "error") { window.location.reload(); return; }
     locked.current = false;
     setState("checking");
     setAttempt(value => value + 1);
@@ -181,8 +198,8 @@ function AdAccessCheck({ children }: { children: ReactNode }) {
           ) : (
             <section role="alertdialog" aria-modal="true" aria-labelledby="adblock-title" aria-describedby="adblock-description" className="w-full max-w-[430px] rounded-2xl border border-white/10 bg-[#14151a] p-7 text-center shadow-2xl sm:p-10">
               <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-pink-500/10 text-pink-400"><ShieldAlert size={32}/></div>
-              <h1 id="adblock-title" className="mt-5 text-2xl font-semibold">{state === "brave" ? "Unsupported browser" : "Ad blocker detected"}</h1>
-              <p id="adblock-description" className="mt-3 text-sm leading-6 text-white/65">{state === "brave" ? "Goongram does not support Brave. Please open goongram.com in another browser with ads enabled." : "Goongram relies on advertising to remain free and support its creators. Disable your ad blocker or allow ads for goongram.com to continue."}</p>
+              <h1 id="adblock-title" className="mt-5 text-2xl font-semibold">{state === "unsupported" ? "Unsupported browser" : state === "unavailable" ? "Advertising unavailable" : "Ad blocker detected"}</h1>
+              <p id="adblock-description" className="mt-3 text-sm leading-6 text-white/65">{state === "unsupported" ? "Goongram does not support this browser. Please use a different browser with ads enabled." : state === "unavailable" ? "We could not verify that advertising is available. Check your connection, disable content blockers, or try again later." : "Goongram relies on advertising to remain free and support its creators. Disable your ad blocker or allow ads for goongram.com to continue."}</p>
               <button autoFocus type="button" onClick={recheck} className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-pink-500 px-4 text-sm font-semibold text-white hover:bg-pink-600 focus-visible:outline-2 focus-visible:outline-white"><RefreshCw size={17}/> Check again</button>
               <p className="mt-4 text-xs text-white/45">You can also reload the page after changing your browser settings.</p>
             </section>
@@ -195,6 +212,6 @@ function AdAccessCheck({ children }: { children: ReactNode }) {
 
 export default function AdBlockGate({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  if (process.env.NEXT_PUBLIC_ADBLOCK_GATE_DISABLED === "true" || EXEMPT.test(pathname)) return <>{children}</>;
+  if (process.env.NEXT_PUBLIC_ADBLOCK_GATE_DISABLED === "true" || isAdAccessExempt(pathname)) return <>{children}</>;
   return <AdAccessCheck>{children}</AdAccessCheck>;
 }
