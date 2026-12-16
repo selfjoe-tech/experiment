@@ -16,6 +16,7 @@ import { useRecommendationWatchTime } from "@/app/hooks/useRecommendationWatchTi
 import { useNearVideoPoster } from "@/app/hooks/useNearVideoPoster";
 import { addCommentForMedia, fetchCommentsForMedia, toggleCommentLikeForMedia, type CommentNode } from "@/lib/actions/comments";
 import { checkMediaBookmarked, toggleMediaBookmark } from "@/lib/actions/bookmarks";
+import {carouselWatchHref,carouselStartIndex} from "@/lib/carouselDownloads";
 import CarouselDownloadDialog from "@/app/components/feed/CarouselDownloadDialog";
 import HomeCarousel from "@/app/components/feed/HomeCarousel";
 import VideoOptionsModal from "@/app/components/feed/VideoOptionsModal";
@@ -47,7 +48,7 @@ function commentTotal(comments: CommentNode[]): number {
   return comments.reduce((count, node) => count + 1 + commentTotal(node.replies ?? []), 0);
 }
 
-export default function PostCard({ post, viewerId, prioritizeImage = false, presentation = "feed" }: { post: HomePost; viewerId: string | null; prioritizeImage?: boolean; presentation?: "feed" | "carousel-detail" }) {
+export default function PostCard({ post, viewerId, prioritizeImage = false, presentation = "feed", initialCarouselIndex=0, initialCarouselSeconds=0 }: { post: HomePost; viewerId: string | null; prioritizeImage?: boolean; presentation?: "feed" | "carousel-detail"; initialCarouselIndex?:number; initialCarouselSeconds?:number }) {
   const router = useRouter();
   const detail = presentation === "carousel-detail" && post.type === "carousel";
   const mediaRef = useRef<HTMLDivElement>(null);
@@ -78,7 +79,8 @@ export default function PostCard({ post, viewerId, prioritizeImage = false, pres
   const [commentBusy, setCommentBusy] = useState(false);
   const [commentsError, setCommentsError] = useState("");
   const [optionsOpen, setOptionsOpen] = useState(false);
-  const [carouselIndex,setCarouselIndex]=useState(0);
+  const [carouselIndex,setCarouselIndex]=useState(()=>carouselStartIndex(initialCarouselIndex,post.carouselItems?.length||0));
+  const [carouselSeconds,setCarouselSeconds]=useState(0);
   const [downloadIndex,setDownloadIndex]=useState<number|null>(null);
   const [optionsMode,setOptionsMode] = useState<"options"|"share">("options");
   const [following, setFollowing] = useState(false);
@@ -294,7 +296,7 @@ export default function PostCard({ post, viewerId, prioritizeImage = false, pres
     </header>}
 
     <div ref={mediaRef} className={detail?"carousel-detail-media relative flex w-full items-center justify-center overflow-hidden bg-black":`relative flex aspect-[4/5] max-h-[650px] w-full items-center justify-center overflow-hidden rounded-md ${post.type === "image" ? "mt-2 bg-[#090a0c]" : "bg-black"}`} onDoubleClick={post.type === "image" ? doubleClickVideo : undefined}>
-      {post.type === "carousel" ? <HomeCarousel items={post.carouselItems||[]} visible={visible} viewerId={viewerId} id={post.id} onLike={()=>void toggleLike(true)} detail={detail} onIndexChange={detail?setCarouselIndex:undefined} onDownload={detail?setDownloadIndex:undefined}/> : post.type === "video" ?
+      {post.type === "carousel" ? <HomeCarousel items={post.carouselItems||[]} visible={visible} viewerId={viewerId} id={post.id} onLike={()=>void toggleLike(true)} detail={detail} initialIndex={initialCarouselIndex} initialSeconds={initialCarouselSeconds} onIndexChange={setCarouselIndex} onPlaybackChange={detail?undefined:(index,seconds)=>{setCarouselIndex(index);setCarouselSeconds(seconds);}} onDownload={detail?setDownloadIndex:undefined}/> : post.type === "video" ?
         ((nearby || visible) ? <video ref={videoRef} src={visible ? post.src : undefined} poster={poster} loop playsInline muted={muted} preload={visible ? "metadata" : "none"}
           onLoadedMetadata={event => {
             const duration = event.currentTarget.duration;
@@ -366,7 +368,7 @@ export default function PostCard({ post, viewerId, prioritizeImage = false, pres
     </div>
 
     <div className={detail?"carousel-detail-info min-w-0 px-4 pb-5":"contents"}>
-    <div className={detail?"flex min-h-14 items-center gap-4 border-b border-white/10 py-2":"flex items-center gap-4 px-1 pt-3"}>
+    <div className={detail?"flex min-h-14 items-center gap-4 border-b border-white/10 py-2":"flex flex-wrap items-center gap-3 px-1 pt-3 sm:gap-4"}>
       <button type="button" aria-label={liked ? "Unlike post" : "Like post"} aria-pressed={liked} disabled={busy} onClick={() => void toggleLike()} className="transition-transform duration-200 hover:scale-110 active:scale-90">
         <Heart size={26} strokeWidth={1.9} className={liked ? "fill-[#ff325a] text-[#ff325a] goon-feed-liked" : "text-white"}/>
       </button>
@@ -377,6 +379,7 @@ export default function PostCard({ post, viewerId, prioritizeImage = false, pres
           Watch full video <ArrowUpRight size={15} aria-hidden="true"/>
         </a>
       )}
+      {!detail&&post.type==="carousel"&&<a href={carouselWatchHref(post.id,carouselIndex,carouselSeconds)} onClick={()=>noteInterest(viewerId,post.id,"open")} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-white/20 bg-white/10 px-2.5 text-[11px] font-semibold text-white transition hover:bg-white/20 sm:text-xs" aria-label="Watch everything">Watch everything <ArrowUpRight size={14}/></a>}
       {detail&&<button type="button" aria-label="Choose carousel items to download" title="Download carousel items" onClick={()=>setDownloadIndex(carouselIndex)} className="transition-transform hover:scale-110 active:scale-90"><Download size={24} strokeWidth={1.9}/></button>}
       <div className="flex-1"/>
       <button type="button" aria-label={bookmarked ? "Remove bookmark" : "Bookmark"} aria-pressed={bookmarked} disabled={bookmarkBusy} onClick={() => void toggleBookmark()} className="transition-transform hover:scale-110 active:scale-90">

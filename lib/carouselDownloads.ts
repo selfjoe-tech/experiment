@@ -13,3 +13,21 @@ export function formatPlaybackTime(seconds:number){
  const whole=Math.floor(Number.isFinite(seconds)?Math.max(0,seconds):0),h=Math.floor(whole/3600),m=Math.floor(whole/60)%60,s=String(whole%60).padStart(2,"0");
  return h?h+":"+String(m).padStart(2,"0")+":"+s:m+":"+s;
 }
+
+export const CAROUSEL_PREVIEW_SECONDS=30;
+export function carouselPlaybackParams(item:unknown,start:unknown){
+ const index=typeof item==="string"&&/^\d{1,3}$/.test(item)?Number(item):0;
+ const seconds=typeof start==="string"&&/^\d{1,7}(?:\.\d{1,3})?$/.test(start)?Number(start):0;
+ return {index:Math.min(9,index),seconds:Math.min(86400,seconds)};
+}
+export function carouselStartIndex(index:number,count:number){
+ return Number.isSafeInteger(index)&&index>=0&&index<count?index:0;
+}
+export function carouselWatchHref(id:number,index:number,seconds:number){
+ const item=carouselStartIndex(index,10);
+ const time=Number.isFinite(seconds)?Math.max(0,Math.min(CAROUSEL_PREVIEW_SECONDS,seconds)):0;
+ return "/carousel/"+id+"?item="+item+"&s="+Math.round(time*1000)/1000;
+}
+export function shouldStopCarouselPreview(detail:boolean,time:number,duration:number){
+ return !detail&&Number.isFinite(duration)&&duration>CAROUSEL_PREVIEW_SECONDS&&time>=CAROUSEL_PREVIEW_SECONDS;
+}
