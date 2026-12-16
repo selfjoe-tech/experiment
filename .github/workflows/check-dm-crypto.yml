@@ -14,4 +14,4 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: node --test tests/dmCrypto.test.mjs
+      - run: node --test tests/dmCrypto.test.mjs tests/dmDeviceLink.test.mjs
