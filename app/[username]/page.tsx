@@ -13,7 +13,7 @@ const valid = (s:string) => /^[a-zA-Z0-9._]{1,40}$/.test(s) && !RESERVED.has(s.t
 async function movedProfile(username:string):Promise<string|null>{
  // Redirect history is private under RLS; perform this lookup only on the server.
  const db=getSupabaseAdmin();
- const {data}=await db.from("profile_username_redirects").select("profile_id").ilike("old_username",username).maybeSingle();
+ const {data}=await db.from("profile_username_redirects").select("profile_id").ilike("old_username",username.replace(/[\\%_]/g,"\\$&")).maybeSingle();
  if(!data?.profile_id)return null;
  const {data:current}=await db.from("profiles").select("username").eq("id",data.profile_id).maybeSingle();
  return current?.username || null;
@@ -47,6 +47,7 @@ export default async function ProfilePage({params}:Props){
   if(renamed&&renamed.toLowerCase()!==username.toLowerCase())permanentRedirect(encodeUsername(renamed));
   notFound();
  }
+ if(profile.username!==username)permanentRedirect(encodeUsername(profile.username));
  const page=absolute(encodeUsername(profile.username));
  const description=profile.bio?.trim();
  const image=publicHttps(profile.avatar_url);
