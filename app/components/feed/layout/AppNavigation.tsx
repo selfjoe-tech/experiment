@@ -8,11 +8,12 @@ import {
   Clapperboard, CircleDollarSign, Bookmark, X, ChevronRight, Download, Megaphone, type LucideIcon,
 } from "lucide-react";
 import { getUserProfileFromCookies } from "@/lib/actions/auth";
+import { getDMAccess } from "@/lib/actions/dmAccess";
 import SearchOverlay from "@/app/components/search/SearchOverlay";
 import ProfileMenuContent from "@/app/components/profile/ProfileMenuContent";
 import { usePwa } from "@/app/components/pwa/PwaProvider";
 
-type Viewer = { username: string | null; avatarUrl: string | null };
+type Viewer = { username: string | null; avatarUrl: string | null; dmAccess?: boolean };
 const EMPTY_VIEWER: Viewer = { username: null, avatarUrl: null };
 const UPLOAD_URL = "/upload";
 
@@ -21,7 +22,7 @@ function useViewer() {
   useEffect(() => {
     let active = true;
     getUserProfileFromCookies()
-      .then((profile) => { if (active) setViewer(profile); })
+      .then(async (profile) => { if (active) setViewer(profile); if(profile.username){const dmAccess=await getDMAccess();if(active)setViewer({...profile,dmAccess});} })
       .catch(() => { if (active) setViewer(EMPTY_VIEWER); });
     return () => { active = false; };
   }, []);
@@ -33,7 +34,7 @@ const NAV: Array<{ label: string; href: string; icon: LucideIcon }> = [
   { label: "Search", href: "#search", icon: Search },
   { label: "Explore", href: "/explore/videos", icon: Compass },
   { label: "Reels", href: "/reels", icon: Clapperboard },
-  ...(process.env.NEXT_PUBLIC_DM_ENABLED==="true" ? [{label:"Messages",href:"https://messages.goongram.com/",icon:MessageCircle}] : []),
+  {label:"Messages",href:"https://messages.goongram.com/",icon:MessageCircle},
   { label: "Earn", href: "/monetization", icon: CircleDollarSign },
   { label: "History", href: "/history", icon: Bookmark },
   { label: "Create", href: UPLOAD_URL, icon: PlusSquare },
@@ -72,13 +73,13 @@ export function DesktopNavigation() {
         <Image unoptimized src="/icons/logo7.png" width={42} height={42} alt="" aria-hidden="true" className={`h-10 w-10 object-contain ${navExpanded ? "hidden" : "block"}`} />
       </a>
       <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto [scrollbar-width:none]" aria-label="Main navigation">
-        {NAV.filter(item => !installed || item.href !== "/app").map(({ label, href, icon: Icon }) => {
+        {NAV.filter(item => (!installed || item.href !== "/app") && (item.label !== "Messages" || viewer.dmAccess)).map(({ label, href, icon: Icon }) => {
           const selected = isActive(pathname, href) || (href === "/monetization" && pathname.startsWith("/earn"));
           const onClick = href === "#search" ? () => setSearchOpen(true) : undefined;
           const cls = `group flex h-[52px] w-full shrink-0 items-center gap-4 rounded-lg px-3 text-[15px] transition-colors duration-150 hover:bg-white/[.075] focus-visible:outline-2 focus-visible:outline-[#8ea4ff] ${navExpanded ? "justify-start" : "justify-center"} ${selected ? "bg-white/[.065] font-semibold text-white" : "font-normal text-white/80"}`;
           const inner = <><Icon size={25} strokeWidth={selected ? 2.5 : 1.8} className="shrink-0" /><span className={navExpanded ? "min-w-0 truncate whitespace-nowrap" : "hidden"}>{label}</span></>;
           return onClick ? <button key={label} type="button" aria-label={label} onClick={onClick} className={cls}>{inner}</button>
-            : <a key={label} href={href} aria-label={label} aria-current={selected ? "page" : undefined} className={cls}>{inner}</a>;
+            : <a key={label} href={href} rel={label==="Messages"?"noreferrer":undefined} aria-label={label} aria-current={selected ? "page" : undefined} className={cls}>{inner}</a>;
         })}
         {viewer.username ? (
           <a href={`/${encodeURIComponent(viewer.username)}`} className={`group flex h-[52px] items-center gap-4 rounded-lg px-3 text-[15px] hover:bg-white/[0.07] ${navExpanded ? "justify-start" : "justify-center"}`}>
@@ -151,7 +152,7 @@ export function MobileNavigation({ hidden = false }: { hidden?: boolean }) {
       </a>
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
         <button type="button" aria-label="Search" onClick={() => setSearchOpen(true)} className="grid h-9 w-8 place-items-center"><Search size={23} strokeWidth={1.8}/></button>
-        {process.env.NEXT_PUBLIC_DM_ENABLED==="true"&&<a href="https://messages.goongram.com/" rel="noreferrer" aria-label="Messages" className="grid h-9 w-8 place-items-center"><MessageCircle size={23}/></a>}
+        {viewer.dmAccess&&<a href="https://messages.goongram.com/" rel="noreferrer" aria-label="Messages" className="grid h-9 w-8 place-items-center"><MessageCircle size={23}/></a>}
         <button type="button" aria-label="Open menu" onClick={() => setMenuOpen(true)} className="grid h-9 w-8 place-items-center"><Menu size={24} strokeWidth={1.8}/></button>
         <a href={viewer.username ? `/${encodeURIComponent(viewer.username)}` : "/auth/login"}
           aria-label={viewer.username ? "Open my profile" : "Log in"}

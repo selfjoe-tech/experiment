@@ -29,6 +29,7 @@ import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
 import { VerifiedBadgeIcon } from "@/app/components/icons/VerifiedBadgeIcon";
 import { verify } from "crypto";
 import { getUserProfileFromCookies, getVerified, getUserIdFromCookies } from "@/lib/actions/auth";
+import { getDMAccess } from "@/lib/actions/dmAccess";
 import { FollowCounts, getFollowCountsByUsername, getMyFollowCounts, getUserProfileByUsername, checkIsFollowing, toggleFollowUser } from "@/lib/actions/social";
 import { Skeleton } from "@/components/ui/skeleton";
 import Image from "next/image";
@@ -68,6 +69,7 @@ const [overlayVideos, setOverlayVideos] = useState<Video[]>([]);
         const [avatar, setAvatar] = useState("");
         const [profileId, setProfileId] = useState<string | null>(null);
         const [viewerId, setViewerId] = useState<string | null>(null);
+        const [dmTarget,setDMTarget]=useState<string|null>(null);
         const [following, setFollowing] = useState(false);
         const [followBusy, setFollowBusy] = useState(false);
           const [followCountsLoading, setFollowCountsLoading] = useState(true);
@@ -228,7 +230,8 @@ const handleVideoClick = (video: any, index?: number, currentItems?: any[]) => {
       if (!cancelled) {
         setViewerId(currentViewer);
         if (currentViewer && profile.id && currentViewer !== profile.id) {
-          setFollowing(await checkIsFollowing(profile.id).catch(() => false));
+          const [follows,dmAllowed]=await Promise.all([checkIsFollowing(profile.id).catch(()=>false),getDMAccess(username).catch(()=>false)]);
+          if(!cancelled){setFollowing(follows);setDMTarget(dmAllowed?username:null);}
         }
       }
       setAvatar(profile.avatarUrl || "/avatar-placeholder.png");
@@ -329,7 +332,7 @@ function isSafeExternalUrl(url: string) {
                   className={`inline-flex h-9 items-center gap-2 rounded-lg px-5 text-sm font-semibold transition-colors ${following ? "bg-white/10 text-white hover:bg-white/15" : "bg-[#ff365e] text-white hover:bg-[#ed2651]"}`}>
                   <UserPlus size={16}/>{followBusy ? "Saving..." : following ? "Following" : "Follow"}
                 </button>}
-                {process.env.NEXT_PUBLIC_DM_ENABLED==="true" && profileId && viewerId!==profileId && <a href={`https://messages.goongram.com/?to=${encodeURIComponent(username)}`} rel="noreferrer" className="inline-flex h-9 items-center rounded-lg bg-white/10 px-5 text-sm font-semibold hover:bg-white/15">Message</a>}
+                {dmTarget===username && viewerId && profileId && viewerId!==profileId && <a href={`https://messages.goongram.com/?to=${encodeURIComponent(username)}`} rel="noreferrer" className="inline-flex h-9 items-center rounded-lg bg-white/10 px-5 text-sm font-semibold hover:bg-white/15">Message</a>}
                 {viewerId === profileId && <a href="/edit-profile" className="inline-flex h-9 items-center rounded-lg bg-white/10 px-5 text-sm font-semibold hover:bg-white/15">Edit profile</a>}
                 <button type="button" onClick={() => void shareProfile()} aria-label="Share profile"
                   className="inline-flex h-9 items-center gap-2 rounded-lg bg-white/10 px-4 text-sm font-semibold transition-colors hover:bg-white/15">
