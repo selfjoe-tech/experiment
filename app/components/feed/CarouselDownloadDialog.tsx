@@ -23,13 +23,13 @@ export default function CarouselDownloadDialog({items,id,username,initialIndex,o
   finally{if(abort.current===controller){abort.current=null;setWorking(false);}}
  }
  function start(){const indices=selectedCarouselIndices(selected,items.length);if(!indices.length)return;setQueue(indices);void prepare(indices,0);}
- function next(){if(position+1<queue.length)void prepare(queue,position+1);else{setComplete(true);setQueue([]);setSelected([]);}}
+ function next(){if(position+1<queue.length)void prepare(queue,position+1);else{setComplete(true);setQueue([]);setSelected([]);setReady(null);}}
  const toggle=(index:number)=>setSelected(current=>current.includes(index)?current.filter(i=>i!==index):[...current,index]);
  return <Dialog open={open} onOpenChange={v=>{if(!v)close();}}>
   <DialogContent className="flex max-h-[88dvh] w-[calc(100%-1.5rem)] max-w-lg flex-col gap-0 overflow-y-auto rounded-2xl border-white/10 bg-[#151619] p-0 text-white" showCloseButton>
    <div className="border-b border-white/10 px-5 py-5 pr-12"><DialogTitle>Download carousel</DialogTitle><DialogDescription className="mt-2 text-xs leading-5 text-white/55">Choose the photos and videos you want. Each downloaded copy includes the creator’s Goongram watermark.</DialogDescription></div>
    {!queue.length?<div className="space-y-4 p-5">
-    {complete&&<p role="status" className="rounded-lg bg-white/5 p-3 text-sm">Selected items prepared. Choose more to download again.</p>}
+    {complete&&<p role="status" className="rounded-lg bg-white/5 p-3 text-sm">Download selection finished. Choose more items to prepare another download.</p>}
     <div className="flex items-center justify-between text-xs"><span className="text-white/60">{selected.length} of {items.length} selected</span><button type="button" onClick={()=>setSelected(selected.length===items.length?[]:items.map((_,i)=>i))} className="font-medium text-[#8ea4ff]">{selected.length===items.length?"Deselect all":"Select all"}</button></div>
     <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">{items.map((item,index)=><button key={item.src} type="button" aria-pressed={selected.includes(index)} aria-label={"Select "+(item.type==="video"?"video ":"photo ")+(index+1)} onClick={()=>toggle(index)} className={"relative aspect-square overflow-hidden rounded-lg border-2 bg-black "+(selected.includes(index)?"border-[#8ea4ff]":"border-white/10")}>
      {item.type==="image"?<img src={item.src} alt="" loading="lazy" className="h-full w-full object-cover"/>:<video src={item.src} preload="metadata" muted playsInline aria-hidden="true" className="pointer-events-none h-full w-full object-cover"/>}
