@@ -1,6 +1,6 @@
 import {createClient} from "@/lib/supabase/server";
 import {presignR2,r2KeyFromPublicUrl} from "@/lib/server/r2";
-import {parseCarouselItems,MEDIA_MIME,MAX_CAROUSEL_BYTES} from "@/lib/carousels";
+import {parseCarouselItems,MEDIA_MIME} from "@/lib/carousels";
 export const runtime="nodejs";
 export const maxDuration=60;
 const audiences=["straight","gay","trans","bisexual","lesbian","animated"];
@@ -21,12 +21,10 @@ export async function POST(request:Request){
    if(JSON.stringify(parseCarouselItems(existing.data.carousel_items))!==JSON.stringify(items))return json({error:"This cover is already used by another carousel."},409);
    return json({id:existing.data.id});
   }
-  let bytes=0;
   for(let i=0;i<keys.length;i++){
    const response=await fetch(presignR2({key:keys[i]!,method:"HEAD"}),{method:"HEAD",redirect:"error",cache:"no-store",signal:AbortSignal.timeout(3000)});
    const type=response.headers.get("content-type")?.split(";")[0]||"",size=Number(response.headers.get("content-length"));
    if(!response.ok||!Object.prototype.hasOwnProperty.call(MEDIA_MIME,type)||!type.startsWith(items[i].type+"/")||!keys[i]!.endsWith("."+MEDIA_MIME[type])||!Number.isSafeInteger(size)||size<1||size>(items[i].type==="video"?100:20)*1024*1024)return json({error:"A media file could not be verified."},409);
-   bytes+=size;if(bytes>MAX_CAROUSEL_BYTES)return json({error:"Carousel exceeds the total size limit."},413);
   }
   const saved=await db.from("media").insert({owner_id:user.id,media_type:"carousel",audience,title:description.slice(0,80),description,tags,storage_path:items[0].src,carousel_items:items,duration_seconds:null}).select("id").single();
   if(saved.error){console.error("[carousel] publish failed",saved.error.code);return json({error:"Could not publish carousel. Please retry."},503);}
