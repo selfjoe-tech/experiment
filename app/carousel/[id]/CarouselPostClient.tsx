@@ -8,7 +8,7 @@ import DesktopShell from "@/app/components/feed/layout/DesktopShell";
 import MobileChrome from "@/app/components/feed/layout/MobileChrome";
 import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
 
-export default function CarouselPostClient({id}:{id:number}){
+export default function CarouselPostClient({id,initialIndex=0,initialSeconds=0}:{id:number;initialIndex?:number;initialSeconds?:number}){
  const [post,setPost]=useState<HomePost|null>(null),[viewer,setViewer]=useState<string|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(false),[attempt,setAttempt]=useState(0);
  useEffect(()=>{
   let active=true;setLoading(true);setError(false);setPost(null);
@@ -30,7 +30,7 @@ export default function CarouselPostClient({id}:{id:number}){
     {loading?<div role="status" aria-label="Loading post" className="mx-auto grid w-full max-w-[1050px] animate-pulse overflow-hidden border-white/10 sm:rounded-xl sm:border lg:grid-cols-[1.55fr_1fr]">
       <div className="aspect-[4/5] max-h-[72dvh] bg-white/[.045]"/>
       <div className="space-y-5 bg-[#111317] p-5"><div className="flex items-center gap-3"><div className="h-11 w-11 rounded-full bg-white/10"/><div className="h-3 w-28 rounded bg-white/10"/></div><div className="h-3 w-3/4 rounded bg-white/10"/><div className="h-3 w-1/2 rounded bg-white/10"/></div>
-     </div>:post?<PostCard key={post.id} post={post} viewerId={viewer} prioritizeImage presentation="carousel-detail"/>:
+     </div>:post?<PostCard key={`${post.id}:${initialIndex}:${initialSeconds}`} post={post} viewerId={viewer} prioritizeImage presentation="carousel-detail" initialCarouselIndex={initialIndex} initialCarouselSeconds={initialSeconds}/>:
      <section className="mx-auto max-w-lg px-6 py-24 text-center">
       <div className="mx-auto mb-5 grid h-16 w-16 place-items-center rounded-full border border-white/15 bg-white/5"><Images size={28} strokeWidth={1.5}/></div>
       <h2 className="text-lg font-semibold">{error?"Could not load post":"Post unavailable"}</h2>
