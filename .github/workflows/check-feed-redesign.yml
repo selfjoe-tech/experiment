@@ -64,7 +64,7 @@ jobs:
       - name: Validate canonical sitemap routes
         run: node --experimental-strip-types --test tests/sitemapRoutes.test.mjs
       - name: Check carousel and Reels shortcut regressions
-        run: node --experimental-strip-types --test tests/carousels.test.mjs tests/reelsShortcuts.test.mjs
+        run: node --experimental-strip-types --test tests/carousels.test.mjs tests/reelsShortcuts.test.mjs tests/carouselSelection.test.mjs
       - name: Check carousel TypeScript diagnostics
         run: |
           npx tsc --noEmit > carousel-ts-diagnostics.txt 2>&1 || true

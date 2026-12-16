@@ -239,7 +239,7 @@ export default function ReportsClient({
 
       {/* Modal, controlled fully in client state (no URL changes) */}
       {activeReport && activeReport.media && (
-        <div className="fixed inset-0 z-[80] bg-black/70 backdrop-blur flex items-center justify-center px-4">
+        <div className="fixed inset-0 z-[80] bg-black/70 backdrop-blur flex items-center justify-center px-4" onClick={event=>{if(event.target===event.currentTarget) setActiveReportId(null);}}>
           <div className="w-full max-w-3xl rounded-2xl bg-[#111] border border-white/10 p-4 space-y-4">
             <div className="flex items-center justify-between">
               <div className="text-sm font-semibold">

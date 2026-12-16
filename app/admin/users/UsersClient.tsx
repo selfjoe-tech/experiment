@@ -174,7 +174,7 @@ export default function UsersClient({
 
       {/* Confirm delete modal */}
       {confirmUserId && (
-        <div className="fixed inset-0 z-[90] bg-black/70 backdrop-blur flex items-center justify-center px-4">
+        <div className="fixed inset-0 z-[90] bg-black/70 backdrop-blur flex items-center justify-center px-4" onClick={event=>{if(event.target===event.currentTarget) closeConfirm();}}>
           <div className="w-full max-w-sm rounded-2xl bg-[#111] border border-white/10 p-4 space-y-4 text-sm">
             <div className="flex items-center justify-between">
               <div className="font-semibold">Delete user</div>

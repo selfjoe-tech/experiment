@@ -15,3 +15,16 @@ html{background:#000}.app{grid-template-columns:76px minmax(300px,35%) minmax(0,
 
 /* Two-pane chat, without an extra navigation rail. */
 .app{grid-template-columns:minmax(300px,35%) minmax(0,1fr)}.recipient-picker{width:min(94vw,526px);height:min(540px,86dvh);overflow:hidden}.recipient-picker[open]{display:flex;flex-direction:column}.recipient-picker .dialog-head{flex-shrink:0;padding:12px 24px}.recipient-search{display:flex;align-items:center;gap:8px;border-radius:24px;background:#252525;margin:4px 24px 14px;padding:0 14px;min-height:42px;color:#8f8f8f;font-size:14px;flex-shrink:0}.recipient-search input{background:transparent;border:0;min-width:0;flex:1;outline:none;font-size:16px;padding:10px 0}.recipient-results{overflow:auto;flex:1;padding:0 16px 12px;min-height:0}.dialog-body .recipient-row{display:flex;align-items:center;gap:12px;border:0;text-align:left;border-radius:12px;padding:8px;min-height:56px}.recipient-row .avatar{width:40px;height:40px}.recipient-name{display:flex;flex-direction:column;gap:3px;min-width:0}.recipient-name strong,.recipient-name small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.recipient-name strong{font-size:15px}.recipient-name small{color:#929292;font-size:14px}.request-banner{align-self:center;max-width:340px;text-align:center;color:#b9b9b9;font-size:13px;margin:12px 0}.request-banner .primary{margin:8px 4px}.request-banner .secondary{margin:8px 4px}@media(max-width:850px){.app{grid-template-columns:290px minmax(0,1fr)}}@media(max-width:650px){.app{display:block}.recipient-picker{height:min(540px,88dvh)}}
+
+/* Dialogs stay inside the viewport. Only vertical scrolling is allowed. */
+dialog.dialog-body{box-sizing:border-box;max-width:calc(100vw - 24px);max-width:calc(100dvw - 24px);max-height:calc(100dvh - 28px);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
+dialog.dialog-body *{min-width:0}
+.dialog-body h2,.dialog-body p,.dialog-body button,.dialog-body a,.dialog-body label{overflow-wrap:anywhere;white-space:normal}
+.dialog-body .dialog-head,.details-top{max-width:100%;gap:12px}
+.dialog-body .dialog-head .icon,.details-top .icon{flex-shrink:0}
+.dialog-body .gallery-grid,.dialog-body .recipient-results,.dialog-body .search-results{max-width:100%;overflow-x:hidden}
+.dialog-body .gallery-link,.dialog-body .search-result,.dialog-body .recipient-name{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.dialog-body .more-popover{max-width:calc(100% - 28px);overflow-x:hidden}
+.dialog-body .recipient-search{min-width:0;max-width:calc(100% - 48px)}
+.dialog-body .full-photo{max-width:100%;height:auto}
+.recipient-picker[open]{overflow-x:hidden;overflow-y:hidden}

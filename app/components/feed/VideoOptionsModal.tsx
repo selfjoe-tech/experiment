@@ -564,7 +564,7 @@ export default function VideoOptionsModal({
   );
   return (
     <Portal>
-      <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/80 px-3 backdrop-blur-sm">
+      <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/80 px-3 backdrop-blur-sm" onClick={event=>{if(event.target===event.currentTarget) onClose();}}>
         <div className={baseCardClass}>{content}</div>
       </div>
     </Portal>
