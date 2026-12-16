@@ -6,3 +6,31 @@ test("recent uploads outrank older viral posts",()=>{const rows=[...Array.from({
 test("recent watch time and likes adapt interests",()=>{const rows=[row(1,1,"a"),row(2,1,"b"),row(3,1,"b")];const a=buildAffinity(rows,[{id:1,kind:"like",at:now-14*86400000}],[{id:2,kind:"watch",at:now,seconds:30,ratio:1}],now);assert.ok(a.tags.get("b")>a.tags.get("a"));assert.equal(rankHome(rows,1,a,now,()=>0)[0].id,3);});
 
 test("selected niche search affects recommendations without retaining raw query text",()=>{const rows=[row(1,1,"a"),row(2,1,"b")];const a=buildAffinity(rows,[],[{id:0,kind:"search",tag:"b",at:now}],now);assert.equal(rankHome(rows,1,a,now,()=>0)[0].id,2);});
+
+test("refresh rotation favors posts outside prior batches",()=>{
+ const rows=Array.from({length:24},(_,i)=>row(i+1,1,"same"));
+ const first=rankHome(rows,7,undefined,now,()=>0.3);
+ const second=rankHome(rows,7,undefined,now,()=>0.3,{recentIds:first.map(r=>r.id)});
+ assert.equal(second.length,7);assert.ok(second.every(r=>!first.some(f=>f.id===r.id)));
+});
+test("dominant uploader does not crowd out available creators",()=>{
+ const rows=[...Array.from({length:24},(_,i)=>({...row(i+1,0.1,"same",1000),owner_id:"dominant"})),...Array.from({length:6},(_,i)=>({...row(i+40,10,"other"),owner_id:"creator-"+i}))];
+ const result=rankHome(rows,7,undefined,now,()=>0.2);
+ assert.equal(new Set(result.map(r=>r.owner_id)).size,7);
+});
+test("different randomness rotates equal-quality candidates",()=>{
+ const rows=Array.from({length:18},(_,i)=>row(i+1,1,"same"));
+ const generator=seed=>()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296;};
+ const a=rankHome(rows,7,undefined,now,generator(41)).map(r=>r.id);
+ const b=rankHome(rows,7,undefined,now,generator(91)).map(r=>r.id);
+ assert.notDeepEqual(a,b);assert.equal(new Set(a).size,7);assert.equal(new Set(b).size,7);
+});
+test("small inventories remain usable after refresh and media mix stays intact",()=>{
+ const rows=[row(1,1,"same"),row(2,1,"same"),{...row(3,20,"same"),media_type:"image"}];
+ const result=rankHome(rows,7,undefined,now,()=>0.5,{recentIds:[1,2,3]});
+ assert.equal(result.length,3);assert.ok(result.some(r=>r.media_type==="image"));
+});
+test("cross-batch creator penalties discourage adjacent repeats",()=>{
+ const rows=[{...row(1,1,"a"),owner_id:"previous"},{...row(2,1,"a"),owner_id:"new"}];
+ assert.equal(rankHome(rows,1,undefined,now,()=>0,{previousCreator:"previous",creatorCounts:new Map([["previous",3]])})[0].id,2);
+});

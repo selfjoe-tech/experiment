@@ -3,6 +3,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { rankHome, HOME_CONFIG } from "@/lib/homeRanking";
+import { HOME_ROTATION_COOKIE, parseHomeRotation } from "@/lib/homeRotation";
 import { loadHomeAffinity } from "@/lib/homeAffinityQuery";
 import { parseCarouselItems } from "@/lib/carousels";
 import type { HomePost } from "@/lib/actions/homeFeed";
@@ -34,6 +35,8 @@ export async function getHomeInitialFeed(): Promise<{
     const db = await createClient();
     const { data: { user } } = await db.auth.getUser();
     const viewerId = user?.id ?? null;
+    const store = await cookies();
+    const recentIds = parseHomeRotation(store.get(HOME_ROTATION_COOKIE)?.value);
     let preferences: string[] = [];
 
     if (viewerId) {
@@ -42,7 +45,6 @@ export async function getHomeInitialFeed(): Promise<{
       preferences = normalize(data?.preferences);
     }
     if (!preferences.length) {
-      const store = await cookies();
       preferences = cookiePreferences(store.get("preferences")?.value);
     }
     if (!preferences.length) preferences = ["straight"];
@@ -60,12 +62,20 @@ export async function getHomeInitialFeed(): Promise<{
 
     const affinity=await loadHomeAffinity(db,viewerId);
     const cutoff=new Date(Date.now()-HOME_CONFIG.maxAgeDays*86400000).toISOString();
-    const queries=[query().order("created_at",{ascending:false}).order("id",{ascending:false}).limit(HOME_CONFIG.recentPool),query().gte("created_at",cutoff).order("like_count",{ascending:false,nullsFirst:false}).limit(14),query().in("media_type",["image","carousel"]).order("created_at",{ascending:false}).limit(8)];
+    const queries=[
+      query().order("created_at",{ascending:false}).order("id",{ascending:false}).limit(HOME_CONFIG.recentPool),
+      query().gte("created_at",cutoff).order("like_count",{ascending:false,nullsFirst:false}).order("id",{ascending:false}).limit(14),
+      query().in("media_type",["image","carousel"]).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(18),
+      query().order("view_count",{ascending:true,nullsFirst:true}).order("id",{ascending:false}).limit(HOME_CONFIG.discoveryPool),
+      query().lt("created_at",new Date(Date.now()-HOME_CONFIG.freshDays*86400000).toISOString()).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(HOME_CONFIG.olderPool),
+      query().lt("created_at",cutoff).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(HOME_CONFIG.olderPool)
+    ];
     if(affinity.topTags.length)queries.push(query().gte("created_at",cutoff).overlaps("tags",affinity.topTags).order("created_at",{ascending:false}).limit(HOME_CONFIG.affinityPool));
     if(affinity.topCreators.length)queries.push(query().gte("created_at",cutoff).in("owner_id",affinity.topCreators).order("created_at",{ascending:false}).limit(HOME_CONFIG.affinityPool));
     const pools=await Promise.all(queries);
     if(pools[0].error)throw pools[0].error;
-    const rows=rankHome(pools.flatMap(r=>r.error?[]:r.data||[]),PAGE_SIZE,affinity);
+    const candidates=pools.flatMap(r=>r.error?[]:r.data||[]).filter(r=>r.media_type!=="carousel"||parseCarouselItems(r.carousel_items).length>1);
+    const rows=rankHome(candidates,PAGE_SIZE,affinity,Date.now(),Math.random,{recentIds});
     let liked = new Set<number>();
     if (viewerId && rows.length) {
       const ids = rows.map(r => Number(r.id));
