@@ -274,7 +274,7 @@ export default function SearchOverlay({ query, onQueryChange, onItemSelected }: 
     </div>
 
     {openedImage && <div className="fixed inset-0 z-[160] flex flex-col items-center justify-center bg-black/95 p-4 sm:p-8"
-      role="dialog" aria-modal="true" aria-label="Image preview" onMouseDown={e => {
+      role="dialog" aria-modal="true" aria-label="Image preview" onClick={e => {
         if (e.target === e.currentTarget) setOpenedImage(null);
       }}>
       <button type="button" aria-label="Close image preview" onClick={() => setOpenedImage(null)}

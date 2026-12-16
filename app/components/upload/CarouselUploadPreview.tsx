@@ -5,7 +5,8 @@ import {MAX_CAROUSEL_ITEMS,MEDIA_MIME} from "@/lib/carousels";
 import {appendSelection,moveSelection} from "@/lib/carouselSelection";
 
 type Item={id:number;file:File};
-type Drag={id:number;pointer:number;x:number;y:number;active:boolean;target:number;timer:ReturnType<typeof setTimeout>|null};
+type Drag={id:number;pointer:number;x:number;y:number;active:boolean;target:number;timer:ReturnType<typeof setTimeout>|null;thumb:string;width:number};
+type DragView={id:number;target:number;x:number;y:number;thumb:string;width:number};
 function useObjectUrl(file:File|undefined){
  const [value,setValue]=useState<{file:File;url:string}|null>(null);
  useEffect(()=>{if(!file)return;const url=URL.createObjectURL(file);setValue({file,url});return()=>URL.revokeObjectURL(url);},[file]);
@@ -35,7 +36,7 @@ function MediaThumbnail({file}:{file:File}){
 }
 export default function CarouselUploadPreview({files,onBack,onChange,onNext}:{files:File[];onBack:()=>void;onChange:(files:File[])=>void;onNext:(files:File[])=>void}){
  const [items,setItems]=useState<Item[]>(()=>files.map((file,id)=>({file,id})));
- const [selected,setSelected]=useState(0),[error,setError]=useState(""),[dropActive,setDropActive]=useState(false),[dragView,setDragView]=useState<{id:number;target:number}|null>(null);
+ const [selected,setSelected]=useState(0),[error,setError]=useState(""),[dropActive,setDropActive]=useState(false),[dragView,setDragView]=useState<DragView|null>(null);
  const nextId=useRef(files.length),fileInput=useRef<HTMLInputElement>(null),grid=useRef<HTMLDivElement>(null),drag=useRef<Drag|null>(null),depth=useRef(0);
  const index=Math.max(0,items.findIndex(i=>i.id===selected)),active=items[index],url=useObjectUrl(active?.file);
  const commit=(next:Item[])=>{setItems(next);onChange(next.map(i=>i.file));};
@@ -52,9 +53,10 @@ export default function CarouselUploadPreview({files,onBack,onChange,onNext}:{fi
  useEffect(()=>()=>{if(drag.current?.timer)clearTimeout(drag.current.timer);},[]);
  function begin(e:ReactPointerEvent<HTMLButtonElement>,id:number){
   if(!e.isPrimary||e.button!==0||drag.current)return;
-  const d:Drag={id,pointer:e.pointerId,x:e.clientX,y:e.clientY,active:false,target:id,timer:null};drag.current=d;
+  const thumb=e.currentTarget.querySelector("img")?.src||"";
+  const d:Drag={id,pointer:e.pointerId,x:e.clientX,y:e.clientY,active:false,target:id,timer:null,thumb,width:e.currentTarget.getBoundingClientRect().width};drag.current=d;
   grid.current?.setPointerCapture(e.pointerId);
-  if(e.pointerType!=="mouse")d.timer=setTimeout(()=>{if(drag.current!==d)return;d.active=true;setSelected(id);setDragView({id,target:id});},250);
+  if(e.pointerType!=="mouse")d.timer=setTimeout(()=>{if(drag.current!==d)return;d.active=true;setSelected(id);setDragView({id,target:id,x:d.x,y:d.y,thumb:d.thumb,width:d.width});},250);
  }
  function pointerMove(e:ReactPointerEvent<HTMLDivElement>){
   const d=drag.current;if(!d||d.pointer!==e.pointerId)return;
@@ -64,11 +66,12 @@ export default function CarouselUploadPreview({files,onBack,onChange,onNext}:{fi
   e.preventDefault();
   const tile=document.elementFromPoint(e.clientX,e.clientY)?.closest<HTMLElement>("[data-carousel-item]");
   if(tile&&grid.current?.contains(tile))d.target=Number(tile.dataset.carouselItem);
-  setDragView({id:d.id,target:d.target});
+  setDragView({id:d.id,target:d.target,x:e.clientX,y:e.clientY,thumb:d.thumb,width:d.width});
+  if(e.clientY<48)window.scrollBy({top:-14,behavior:"instant"});else if(e.clientY>window.innerHeight-48)window.scrollBy({top:14,behavior:"instant"});
  }
  function pointerUp(e:ReactPointerEvent<HTMLDivElement>){
   const d=drag.current;if(!d||d.pointer!==e.pointerId)return;
-  if(d.active)reorder(d.id,d.target);else setSelected(d.id);
+  if(d.active){const tile=document.elementFromPoint(e.clientX,e.clientY)?.closest<HTMLElement>("[data-carousel-item]");if(tile&&grid.current?.contains(tile))reorder(d.id,Number(tile.dataset.carouselItem));}else setSelected(d.id);
   cancelDrag();
  }
  const isFiles=(e:ReactDragEvent)=>Array.from(e.dataTransfer.types).includes("Files");
@@ -95,5 +98,6 @@ export default function CarouselUploadPreview({files,onBack,onChange,onNext}:{fi
    {error&&<p role="alert" className="mt-3 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</p>}
    {dropActive&&<div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-2xl border-2 border-pink-400 bg-black/65"><div className="rounded-xl bg-[#202126] px-5 py-4 text-sm font-semibold">Drop to add to this post</div></div>}
   </section>
+  {dragView&&<div aria-hidden="true" className="pointer-events-none fixed z-[220] flex -translate-x-1/2 -translate-y-1/2 items-center justify-center overflow-hidden rounded-xl border-2 border-pink-400 bg-[#202126] shadow-2xl" style={{left:dragView.x,top:dragView.y,width:dragView.width,height:dragView.width}}>{dragView.thumb?<img src={dragView.thumb} alt="" draggable={false} className="h-full w-full object-cover"/>:<Video className="text-white/60"/>}</div>}
  </div>;
 }
