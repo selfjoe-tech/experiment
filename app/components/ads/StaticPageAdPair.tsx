@@ -1,7 +1,8 @@
 
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import JuicyBanner from "@/app/components/ads/JuicyBanner";
 import { Mail } from "lucide-react";
 import { usePathname } from "next/navigation";
 import AdDismissButton from "@/app/components/ads/AdDismissButton";
@@ -12,7 +13,7 @@ import { XIcon } from "@/app/components/ui/ContactUs";
  * Four existing JuicyAds publisher zones.
  * Original 308×2592 dimensions are preserved.
  *
- * Every placement stays mounted once per page. The visible close button
+ * Request each unique zone only when its placement is visible. Every placement stays mounted once per page. The visible close button
  * dismisses this group without reloading ads or removing home-only links.
  */
 
@@ -50,43 +51,6 @@ function StaticAd({
   zone: Zone;
   compactOnMobile: boolean;
 }) {
-  const requested = useRef(false);
-
-  useEffect(() => {
-    if (requested.current) return;
-
-    requested.current = true;
-
-    try {
-      (
-        window.adsbyjuicy =
-          window.adsbyjuicy || []
-      ).push({
-        adzone: zone.id,
-      });
-
-      if (
-        new URLSearchParams(
-          window.location.search
-        ).has("adsDebug")
-      ) {
-        console.info(
-          "[Goon Gram ads] queued static zone",
-          zone.id,
-          window.location.pathname
-        );
-      }
-    } catch (error) {
-      requested.current = false;
-
-      console.warn(
-        "[Goon Gram ads] unable to queue static zone",
-        zone.id,
-        error
-      );
-    }
-  }, [zone.id]);
-
   return (
     <section
       aria-label={zone.title}
@@ -109,16 +73,7 @@ function StaticAd({
           }
         `}
       >
-        <ins
-          id={String(zone.id)}
-          data-width="308"
-          data-height="2592"
-          className="block"
-          style={{
-            width: 308,
-            minHeight: 2592,
-          }}
-        />
+        <JuicyBanner zone={zone.id} width={308} height={2592} />
       </div>
     </section>
   );

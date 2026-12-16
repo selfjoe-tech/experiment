@@ -116,7 +116,9 @@ async function checkAccess(signal: AbortSignal, mounted: boolean): Promise<Acces
   ]);
   const firstPartyBlocked = control === "ok" && bait === "failed";
   if (firstPartyBlocked) return "blocked";
-  const loaderReady = await waitForLoader(AbortSignal.any([signal, AbortSignal.timeout(6500)]));
+  // Initial preflight verifies the vendor URL without executing the script.
+  // The real loader runs only after the ad-bearing document is mounted.
+  const loaderReady = !mounted || await waitForLoader(AbortSignal.any([signal, AbortSignal.timeout(10000)]));
   const vendorReachable = vendor && loaderReady;
   let healthy = false;
   if (!vendorReachable && control === "ok") {
@@ -137,6 +139,7 @@ function AdAccessCheck({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     let running = false;
+    let verifyTimer: number | undefined;
     const abort = new AbortController();
     const run = async () => {
       if (running || locked.current || document.visibilityState !== "visible") return;
@@ -147,9 +150,13 @@ function AdAccessCheck({ children }: { children: ReactNode }) {
         // Strict policy: never grant access when ad availability is unverified.
         // Distinguish connectivity/provider failures from confirmed blocking.
         const next = result;
+        const firstMount = next === "allowed" && !mounted.current;
         if (next === "allowed") mounted.current = true;
         else locked.current = true;
         setState(next);
+        // Verify actual script execution immediately after mounting; the
+        // timed check also catches a loader that never emits an event.
+        if (firstMount) verifyTimer = window.setTimeout(() => { void run(); }, 50);
       } catch {
         if (active) { locked.current = true; setState("unavailable"); }
       } finally { running = false; }
@@ -158,7 +165,7 @@ function AdAccessCheck({ children }: { children: ReactNode }) {
     const interval = window.setInterval(run, 60_000);
     const onVisible = () => { if (document.visibilityState === "visible") void run(); };
     const onLoader = () => {
-      if (document.documentElement.dataset.juicyLoader === "error") void run();
+      if (mounted.current) void run();
     };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);
@@ -166,6 +173,7 @@ function AdAccessCheck({ children }: { children: ReactNode }) {
     return () => {
       active = false;
       window.clearTimeout(timer);
+      if (verifyTimer !== undefined) window.clearTimeout(verifyTimer);
       window.clearInterval(interval);
       abort.abort();
       document.removeEventListener("visibilitychange", onVisible);

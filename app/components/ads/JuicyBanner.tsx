@@ -89,7 +89,8 @@ export default function JuicyBanner({ zone, width, height, enabled = true }: Pro
       observation = new IntersectionObserver(entries => {
         if (entries.some(entry => entry.isIntersecting && entry.intersectionRatio > 0)) request();
       });
-      observation.observe(wrapper);
+      const viewport = wrapper.closest<HTMLElement>("[data-publisher-zone]") ?? wrapper;
+      observation.observe(viewport);
     };
     if (ageGate && !ageAllowed()) {
       ageObserver = new MutationObserver(() => {
