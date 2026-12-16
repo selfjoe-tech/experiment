@@ -3,7 +3,7 @@ import {encryptMessage,decryptMessage,verifyDevice} from "./crypto.mjs";
 import {uploadEncryptedPhoto,downloadEncryptedPhoto} from "./photo-storage.mjs";
 const uuid=x=>typeof x==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x);
 const check=(x,m)=>{if(!x)throw new Error(m);};
-export function createInboxClient({client,account,local,getPinnedFingerprint}){
+export function createInboxClient({client,account,local,getPinnedFingerprint,rememberFirstSeenDevice}){
  check(uuid(account)&&local.publicDevice.account===account&&typeof getPinnedFingerprint==="function","Device unavailable");
  const rpc=async(name,args)=>{const r=await client.rpc(name,args);if(r.error)throw new Error("Messaging operation rejected");return r.data;};
  const action=(name,args={})=>rpc("dm_transport_v1",{action:name,args});
@@ -14,7 +14,7 @@ export function createInboxClient({client,account,local,getPinnedFingerprint}){
   const rows=(await Promise.all([directory(account),directory(peer)])).flat().filter(r=>r.revoked_at==null);
   const result=[];
   for(const row of rows){
-   const expectedFingerprint=await getPinnedFingerprint(row.device.account,row.device.device);
+   const expectedFingerprint=await getPinnedFingerprint(row.device.account,row.device.device) || (rememberFirstSeenDevice?await rememberFirstSeenDevice(row.device):null);
    check(expectedFingerprint,"Verify all active devices before sending");
    const device=await verifyDevice(row.device,expectedFingerprint);
    result.push({device,expectedFingerprint});
@@ -44,14 +44,14 @@ export function createInboxClient({client,account,local,getPinnedFingerprint}){
   const devices=await directory(row.sender);
   const matching=devices.find(d=>d.device.fingerprint===header.kid);
   check(matching,"Unknown sender device");
-  const expectedFingerprint=await getPinnedFingerprint(row.sender,matching.device.device);
+  const expectedFingerprint=await getPinnedFingerprint(row.sender,matching.device.device) || (rememberFirstSeenDevice?await rememberFirstSeenDevice(matching.device):null);
   check(expectedFingerprint,"Unverified sender device");
   // Historical messages signed by a revoked device are not trusted automatically.
   check(!matching.revoked_at,"Sender device revoked; history verification required");
   const body=await decryptMessage({local,senderPin:{device:matching.device,expectedFingerprint},recipient:row.sender===account?room.peer:account,metadata:{conversation:room.id,id:row.id,sender:row.sender,version:row.version},envelope:row.envelope});
   return {...row,body};
  }
- return {register,inbox:()=>action("inbox"),request:peer=>action("request",{peer}),accept:room=>action("accept",{conversation_id:room.id}),decline:room=>action("decline",{conversation_id:room.id}),block:peer=>action("block",{peer}),fetch:async(room,before_seq)=>Promise.all((await action("fetch",{conversation_id:room.id,...(before_seq?{before_seq}:{})})).map(async row=>{try{return await open(room,row);}catch{return {...row,body:null,locked:true};}})),send,
+ return {register,preview:async(room)=>room.preview_message?open(room,room.preview_message):null,inbox:()=>action("inbox"),request:peer=>action("request",{peer}),accept:room=>action("accept",{conversation_id:room.id}),decline:room=>action("decline",{conversation_id:room.id}),block:peer=>action("block",{peer}),fetch:async(room,before_seq)=>Promise.all((await action("fetch",{conversation_id:room.id,...(before_seq?{before_seq}:{})})).map(async row=>{try{return await open(room,row);}catch{return {...row,body:null,locked:true};}})),send,
  edit:async(room,row,text)=>{check(row.sender===account&&row.body&&!row.unsent_at,"Message unavailable");const envelope=await seal(room,row.id,row.version+1,{...row.body,text});return action("edit",{conversation_id:room.id,id:row.id,version:row.version,envelope});},
  unsend:(room,row)=>action("unsend",{conversation_id:room.id,id:row.id}),hide:(room,row)=>action("hide",{conversation_id:room.id,id:row.id}),read:(room,row)=>action("read",{conversation_id:room.id,seq:row.seq}),
  // Re-encrypt text when forwarding. Photo forwarding requires new reservations and fresh photo keys.
