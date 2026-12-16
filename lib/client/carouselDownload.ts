@@ -51,13 +51,13 @@ export async function prepareCarouselDownload(item:CarouselItem,id:number,index:
  const source=await fetchMedia(item,opts);opts.onProgress(25);
  let blob:Blob;
  if(item.type==="video"){
-  opts.onStage("Preparing watermarked video…");
+  opts.onStage("Preparing video…");
   const {watermarkDownloadVideo}=await import("@/lib/client/uploadWatermark");
   const file=new File([source],carouselDownloadName(id,index,"video"),{type:source.type});
-  const result=await watermarkDownloadVideo(file,creator,{signal:opts.signal,onProgress:r=>opts.onProgress(Math.min(99,25+Math.round(r*74))),onStage:opts.onStage});
+  const result=await watermarkDownloadVideo(file,creator,{signal:opts.signal,onProgress:r=>opts.onProgress(Math.min(99,25+Math.round(r*74))),onStage:()=>opts.onStage("Preparing video…")});
   blob=result.file;
  }else{
-  opts.onStage("Adding image watermark…");
+  opts.onStage("Preparing image…");
   blob=await watermarkPhoto(source,"goongram.com/"+creator,opts.signal);
  }
  opts.signal.throwIfAborted();
