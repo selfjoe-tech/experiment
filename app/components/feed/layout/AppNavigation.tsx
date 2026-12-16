@@ -70,11 +70,11 @@ export function DesktopNavigation() {
         <Image unoptimized src="/icons/goon.png" width={150} height={65} alt="Goon Gram" className={`h-auto max-h-14 w-[145px] object-contain object-left ${navExpanded ? "block" : "hidden"}`} />
         <Image unoptimized src="/icons/logo7.png" width={42} height={42} alt="" aria-hidden="true" className={`h-10 w-10 object-contain ${navExpanded ? "hidden" : "block"}`} />
       </a>
-      <nav className="flex flex-1 flex-col gap-1" aria-label="Main navigation">
+      <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto [scrollbar-width:none]" aria-label="Main navigation">
         {NAV.filter(item => !installed || item.href !== "/app").map(({ label, href, icon: Icon }) => {
           const selected = isActive(pathname, href) || (href === "/monetization" && pathname.startsWith("/earn"));
           const onClick = href === "#search" ? () => setSearchOpen(true) : undefined;
-          const cls = `group flex h-[52px] w-full shrink-0 items-center gap-4 rounded-lg px-3 text-[15px] transition-colors duration-150 hover:bg-white/[.075] ${navExpanded ? "justify-start" : "justify-center"} ${selected ? "font-semibold text-white" : "font-normal text-white/75"}`;
+          const cls = `group flex h-[52px] w-full shrink-0 items-center gap-4 rounded-lg px-3 text-[15px] transition-colors duration-150 hover:bg-white/[.075] focus-visible:outline-2 focus-visible:outline-[#8ea4ff] ${navExpanded ? "justify-start" : "justify-center"} ${selected ? "bg-white/[.065] font-semibold text-white" : "font-normal text-white/80"}`;
           const inner = <><Icon size={25} strokeWidth={selected ? 2.5 : 1.8} className="shrink-0" /><span className={navExpanded ? "min-w-0 truncate whitespace-nowrap" : "hidden"}>{label}</span></>;
           return onClick ? <button key={label} type="button" aria-label={label} onClick={onClick} className={cls}>{inner}</button>
             : <a key={label} href={href} aria-label={label} aria-current={selected ? "page" : undefined} className={cls}>{inner}</a>;

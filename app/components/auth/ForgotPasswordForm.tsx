@@ -92,7 +92,7 @@ export function ForgotPasswordForm({ onBackToLogin }: { onBackToLogin: () => voi
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
-              className="bg-black border-white/30 text-white placeholder:text-white/40 h-12"
+              className="bg-[#1c1e22] border-white/15 text-white placeholder:text-white/40 h-12"
               autoFocus
             />
             {fieldErrors.email && (
@@ -112,7 +112,7 @@ export function ForgotPasswordForm({ onBackToLogin }: { onBackToLogin: () => voi
           <Button
             type="submit"
             disabled={isPending}
-            className="w-full h-12 rounded-full bg-white text-black hover:bg-white/90 font-semibold"
+            className="w-full h-12 rounded-lg bg-[#4266d8] text-white hover:bg-[#5274e4] font-semibold"
           >
             {isPending ? "Sending code..." : "Send reset code"}
           </Button>
@@ -126,7 +126,7 @@ export function ForgotPasswordForm({ onBackToLogin }: { onBackToLogin: () => voi
               type="email"
               value={email}
               readOnly
-              className="bg-black border-white/30 text-white h-12 opacity-70"
+              className="bg-[#1c1e22] border-white/15 text-white h-12 opacity-70"
             />
           </div>
 
@@ -137,7 +137,7 @@ export function ForgotPasswordForm({ onBackToLogin }: { onBackToLogin: () => voi
               value={otp}
               onChange={(e) => setOtp(e.target.value)}
               placeholder="6-digit code"
-              className="bg-black border-white/30 text-white placeholder:text-white/40 h-12"
+              className="bg-[#1c1e22] border-white/15 text-white placeholder:text-white/40 h-12"
             />
             {fieldErrors.otp && (
               <p className="text-xs text-red-400 mt-1">
@@ -155,7 +155,7 @@ export function ForgotPasswordForm({ onBackToLogin }: { onBackToLogin: () => voi
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="bg-black border-white/30 text-white placeholder:text-white/40 h-12 pr-11"
+                className="bg-[#1c1e22] border-white/15 text-white placeholder:text-white/40 h-12 pr-11"
               />
               <button
                 type="button"
@@ -186,7 +186,7 @@ export function ForgotPasswordForm({ onBackToLogin }: { onBackToLogin: () => voi
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="••••••••"
-                className="bg-black border-white/30 text-white placeholder:text-white/40 h-12 pr-11"
+                className="bg-[#1c1e22] border-white/15 text-white placeholder:text-white/40 h-12 pr-11"
               />
               <button
                 type="button"
@@ -218,7 +218,7 @@ export function ForgotPasswordForm({ onBackToLogin }: { onBackToLogin: () => voi
           <Button
             type="submit"
             disabled={isPending}
-            className="w-full h-12 rounded-full bg-white text-black hover:bg-white/90 font-semibold"
+            className="w-full h-12 rounded-lg bg-[#4266d8] text-white hover:bg-[#5274e4] font-semibold"
           >
             {isPending ? "Updating password..." : "Reset Password"}
           </Button>

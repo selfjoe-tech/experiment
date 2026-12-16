@@ -111,7 +111,7 @@ if (!username) {
     value={username}
     onChange={(e) => handleUsernameChange(e.target.value)}
     placeholder="yourname"
-    className="bg-black border-white/30 text-white placeholder:text-white/40 h-12"
+    className="bg-[#1c1e22] border-white/15 text-white placeholder:text-white/40 h-12"
     autoFocus
   />
   <p className="text-[11px] text-white/50">
@@ -152,7 +152,7 @@ if (!username) {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
-            className="bg-black border-white/30 text-white placeholder:text-white/40 h-12"
+            className="bg-[#1c1e22] border-white/15 text-white placeholder:text-white/40 h-12"
           />
           {fieldErrors.email && (
             <p className="text-xs text-red-400 mt-1">
@@ -171,7 +171,7 @@ if (!username) {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="bg-black border-white/30 text-white placeholder:text-white/40 h-12 pr-11"
+              className="bg-[#1c1e22] border-white/15 text-white placeholder:text-white/40 h-12 pr-11"
             />
             <button
               type="button"
@@ -206,7 +206,7 @@ if (!username) {
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="••••••••"
-              className="bg-black border-white/30 text-white placeholder:text-white/40 h-12 pr-11"
+              className="bg-[#1c1e22] border-white/15 text-white placeholder:text-white/40 h-12 pr-11"
             />
             <button
               type="button"
@@ -239,7 +239,7 @@ if (!username) {
         <Button
           type="submit"
           disabled={isPending}
-          className="w-full h-12 rounded-full bg-white text-black hover:bg-white/90 font-semibold"
+          className="w-full h-12 rounded-lg bg-[#4266d8] text-white hover:bg-[#5274e4] font-semibold"
         >
           {isPending ? "Signing up..." : "Sign Up"}
         </Button>
@@ -248,7 +248,7 @@ if (!username) {
           Already have an account?{" "}
           <a
             href={`/auth/login?redirect=${encodeURIComponent(redirect)}`}
-            className="text-white underline underline-offset-4"
+            className="text-[#9bbcff] font-semibold underline-offset-4 hover:underline"
           >
             Log in
           </a>

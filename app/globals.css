@@ -127,37 +127,39 @@ body::-webkit-scrollbar-thumb:hover,
 }
 
 .dark {
-  --background: oklch(0.141 0.005 285.823);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.21 0.006 285.885);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.21 0.006 285.885);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.92 0.004 286.32);
-  --primary-foreground: oklch(0.21 0.006 285.885);
-  --secondary: oklch(0.274 0.006 286.033);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.274 0.006 286.033);
-  --muted-foreground: oklch(0.705 0.015 286.067);
-  --accent: oklch(0.274 0.006 286.033);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.552 0.016 285.938);
+  color-scheme: dark;
+  --radius: .75rem;
+  --background: #0b0d10;
+  --foreground: #f5f5f5;
+  --card: #14161a;
+  --card-foreground: #f5f5f5;
+  --popover: #202226;
+  --popover-foreground: #f5f5f5;
+  --primary: #4266d8;
+  --primary-foreground: #ffffff;
+  --secondary: #24262a;
+  --secondary-foreground: #f5f5f5;
+  --muted: #1c1e22;
+  --muted-foreground: #a9abb1;
+  --accent: #2a2c30;
+  --accent-foreground: #ffffff;
+  --destructive: #e5485d;
+  --border: rgb(255 255 255 / .13);
+  --input: rgb(255 255 255 / .20);
+  --ring: #8ea4ff;
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.21 0.006 285.885);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.274 0.006 286.033);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.552 0.016 285.938);
+  --sidebar: #0b0d10;
+  --sidebar-foreground: #f5f5f5;
+  --sidebar-primary: #4266d8;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #24262a;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgb(255 255 255 / .12);
+  --sidebar-ring: #8ea4ff;
 }
 
 @layer base {
@@ -395,4 +397,20 @@ html:has(.carousel-page), body:has(.carousel-page) { background: #0b0d10; color-
  .carousel-detail-post { grid-template-columns: minmax(0,1.55fr) minmax(280px,1fr); grid-template-rows: auto minmax(0,1fr); grid-template-areas: "media creator" "media info"; }
  .carousel-detail-media { aspect-ratio: auto; height: clamp(340px, 73dvh, 740px); min-height: 0; max-height: none; border-right: 1px solid rgb(255 255 255 / .10); }
  .carousel-detail-info { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+}
+
+/* Shared social app visual foundation. Explicit media/advertisement surfaces
+   retain their own dimensions and styles. */
+html.dark { background: var(--background); }
+.dark body { min-height: 100dvh; }
+.dark :where(button,a,input,textarea,select):focus-visible {
+ outline: 2px solid #8ea4ff;
+ outline-offset: 3px;
+}
+.dark :where(input,textarea)::placeholder { color: #a9abb1; }
+@media (max-width: 767px) {
+ .dark :where(input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select) { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+ .social-auth-panel, .social-account-panel { animation: none; }
 }

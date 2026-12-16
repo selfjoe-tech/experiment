@@ -118,7 +118,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className="dark">
       <head>
         <link rel="icon" href="/favicon.png" />
         <meta name="juicyads-site-verification" content="d154c93bad30202f17ebc96da399812a"></meta>
