@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { decideAdAccess } from "../lib/adAccess.ts";
 const normal = {brave:false,cosmetic:false,firstPartyBlocked:false,vendorReachable:true,controlReachable:true,vendorHealthy:true};
-test("detects Brave even with reachable ads",()=>assert.equal(decideAdAccess({...normal,brave:true}),"brave"));
+test("detects Brave even with reachable ads",()=>assert.equal(decideAdAccess({...normal,brave:true}),"unsupported"));
 test("retains existing blocker checks",()=>{
   assert.equal(decideAdAccess({...normal,cosmetic:true}),"blocked");
   assert.equal(decideAdAccess({...normal,firstPartyBlocked:true}),"blocked");

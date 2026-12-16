@@ -139,9 +139,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <SiteJsonLd />
         <PwaProvider>
         <AdultAgeGate>
+          <JuicyAdsLoader />
           <AdBlockGate>
             <AdDocumentNavigation />
-            <JuicyAdsLoader />
             <SitewideAd />
             {children}
             <BottomAdBanner/>
