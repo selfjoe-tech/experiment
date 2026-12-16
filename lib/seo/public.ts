@@ -68,16 +68,12 @@ export async function getPublicProfile(username: string): Promise<PublicProfile 
   if (!username || username.length > 80) return null;
   const db = await createClient();
   // Profile existence is independent of search indexing eligibility.
-  // Read only existing public profile columns through the ordinary RLS client.
   const columns = "id,username,avatar_url,bio,verified,created_at,follower_count";
   const exact = await db.from("profiles").select(columns).eq("username", username).maybeSingle();
   if (exact.error) throw new Error("Unable to load profile.");
   if (exact.data) return exact.data as PublicProfile;
-  // Escape ILIKE wildcard characters: underscores are valid in usernames.
-  const literal = username.replace(/[\\%_]/g, "\\  const { data, error } = await db.from("public_seo_profiles")
-    .select("id,username,avatar_url,bio,verified,created_at,follower_count")
-    .ilike("username", username).maybeSingle();
-  return error ? null : data as PublicProfile | null;");
+  // Escape ILIKE wildcard characters, including valid username underscores.
+  const literal = username.replace(/[\\%_]/g, "\\$&");
   const { data, error } = await db.from("profiles").select(columns).ilike("username", literal).maybeSingle();
   if (error) throw new Error("Unable to load profile.");
   return data as PublicProfile | null;
