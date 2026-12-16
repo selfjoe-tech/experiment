@@ -380,3 +380,19 @@ body:has(.reels-page) .goongram-bottom-banner > div { max-height: min(184px,22dv
  .reels-card .reels-caption { bottom: 57px; right: 8px; }
  .reels-card .reels-description,.reels-card .reels-stats { display: none; }
 }
+
+
+/* The carousel permalink uses its own dark surface, including overscroll. */
+html:has(.carousel-page), body:has(.carousel-page) { background: #0b0d10; color-scheme: dark; }
+.carousel-detail-post { background: #111317; display: grid; grid-template-areas: "creator" "media" "info"; grid-template-columns: minmax(0,1fr); }
+.carousel-detail-creator { grid-area: creator; border-bottom: 1px solid rgb(255 255 255 / .10); }
+.carousel-detail-media { grid-area: media; aspect-ratio: 4/5; max-height: min(74dvh, 720px); min-height: 200px; }
+.carousel-detail-info { grid-area: info; }
+@media (min-width: 640px) {
+ .carousel-detail-post { border: 1px solid rgb(255 255 255 / .12); border-radius: 12px; overflow: hidden; }
+}
+@media (min-width: 1024px) {
+ .carousel-detail-post { grid-template-columns: minmax(0,1.55fr) minmax(280px,1fr); grid-template-rows: auto minmax(0,1fr); grid-template-areas: "media creator" "media info"; }
+ .carousel-detail-media { aspect-ratio: auto; height: clamp(340px, 73dvh, 740px); min-height: 0; max-height: none; border-right: 1px solid rgb(255 255 255 / .10); }
+ .carousel-detail-info { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+}
