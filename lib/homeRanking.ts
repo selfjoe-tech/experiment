@@ -55,7 +55,7 @@ export function rankHome<T extends RankingRow>(rows:T[],limit:number,a=buildAffi
   const current=available.filter(p=>p.age<=HOME_CONFIG.maxAgeDays);
   // Fresh slots preserve relevance; discovery slots see the wider inventory.
   let eligible=explore?available:recent.length?recent:current.length?current:available;
-  const photoSlot=i===Math.min(size-1,3)&&!out.some(r=>["image","carousel"].includes(type(r)));
+  const photoSlot=i===Math.min(size-1,3)&&!out.some(r=>["image","carousel"].includes(type(r)))&&pool.some(p=>["image","carousel"].includes(type(p.r)));
   if(photoSlot){
    const photos=available.filter(p=>["image","carousel"].includes(type(p.r)));
    const repeatedPhotos=pool.filter(p=>["image","carousel"].includes(type(p.r)));
