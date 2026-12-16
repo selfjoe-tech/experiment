@@ -65,10 +65,10 @@ export default function PreferencePage() {
   };
 
   return (
-    <main className="min-h-screen bg-black text-white flex items-center justify-center px-4">
+    <main className="min-h-dvh bg-[#0b0d10] text-white flex items-center justify-center px-4 py-8">
       <form
         onSubmit={onSubmit}
-        className="w-full max-w-md rounded-2xl border border-white/10 bg-black/80 px-6 py-7 space-y-5 shadow-2xl"
+        className="w-full max-w-md rounded-2xl border border-white/10 bg-[#14161a] px-6 py-7 space-y-5"
       >
         <h1 className="text-xl font-semibold">Choose your preferences</h1>
         <p className="text-sm text-white/70">
@@ -80,7 +80,7 @@ export default function PreferencePage() {
           {OPTIONS.map((opt) => (
             <label
               key={opt.value}
-              className="flex items-center gap-3 text-sm cursor-pointer"
+              className="flex min-h-12 items-center gap-3 rounded-lg border border-white/10 bg-white/[.025] px-3 text-sm cursor-pointer hover:bg-white/5"
             >
               <input
                 type="checkbox"
@@ -100,7 +100,7 @@ export default function PreferencePage() {
         <Button
           type="submit"
           disabled={isPending || selected.length === 0 || !initialLoaded}
-          className="w-full h-11 rounded-full bg-white text-black hover:bg-white/90 font-semibold"
+          className="w-full h-11 rounded-lg bg-[#4266d8] text-white hover:bg-[#5274e4] font-semibold"
         >
           {isPending ? "Saving..." : "Done"}
         </Button>

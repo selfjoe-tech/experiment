@@ -57,7 +57,7 @@ export function LoginForm({ onShowForgot }: { onShowForgot: () => void }) {
             value={identifier}
             onChange={(e) => setIdentifier(e.target.value)}
             placeholder="you@example.com"
-            className="bg-black border-white/30 text-white placeholder:text-white/40 h-12"
+            className="bg-[#1c1e22] border-white/15 text-white placeholder:text-white/40 h-12"
             autoFocus
           />
           {fieldErrors.identifier && (
@@ -77,7 +77,7 @@ export function LoginForm({ onShowForgot }: { onShowForgot: () => void }) {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="bg-black border-white/30 text-white placeholder:text-white/40 h-12 pr-11"
+              className="bg-[#1c1e22] border-white/15 text-white placeholder:text-white/40 h-12 pr-11"
             />
             <button
               type="button"
@@ -117,7 +117,7 @@ export function LoginForm({ onShowForgot }: { onShowForgot: () => void }) {
         <Button
           type="submit"
           disabled={isPending}
-          className="w-full h-12 rounded-full bg-white text-black hover:bg-white/90 font-semibold"
+          className="w-full h-12 rounded-lg bg-[#4266d8] text-white hover:bg-[#5274e4] font-semibold"
         >
           {isPending ? "Logging in..." : "Log In"}
         </Button>
@@ -126,7 +126,7 @@ export function LoginForm({ onShowForgot }: { onShowForgot: () => void }) {
           New to Goon Gram?{" "}
           <a
             href={`/auth/signup?redirect=${encodeURIComponent(redirect)}`}
-            className="text-white underline underline-offset-4"
+            className="text-[#9bbcff] font-semibold underline-offset-4 hover:underline"
           >
             Sign up now.
           </a>
