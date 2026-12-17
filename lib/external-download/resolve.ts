@@ -71,10 +71,10 @@ function providerError(status: number, body: Record<string, unknown>): Extractor
   // Do not retry a confirmed unavailable/restricted post (including tombstones).
   const tombstone = obj(body.status);
   const reason = [body.message, tombstone.type, tombstone.reason, tombstone.text].filter(x => typeof x === "string").join(" ");
-  if (tombstone.type === "tombstone" ||
-      /private|protected|restricted|withheld|suspended|deleted|login|age.restrict/i.test(reason)) {
+  if (/private|protected|restricted|withheld|suspended|deleted|login|age.restrict/i.test(reason)) {
     return new ExtractorError("This post is private, deleted, or otherwise unavailable. Only accessible public videos can be downloaded.", 403, "POST_UNAVAILABLE", status);
   }
+  if (tombstone.type === "tombstone") return new ExtractorError("The video provider could not retrieve this post. Confirm the original public post is still available.", 422, "UPSTREAM_UNAVAILABLE", status);
   // A bare HTTP denial can be a provider/API failure, not proof that the post is private.
   // Do not retry around access denials or use authenticated/private endpoints.
   if (status === 401 || status === 403) return new ExtractorError("The video provider refused this request. If the original post is publicly accessible, try again later or use its authorized download link.", 502, "PROVIDER_ACCESS_DENIED", status);
@@ -128,10 +128,38 @@ async function fetchPublicXPost(id: string): Promise<Record<string, unknown>> {
 }
 
 // Use the provider's documented public post endpoints and exact MP4 variants.
+async function fetchOfficialPublicXPost(id: string): Promise<Record<string, unknown>> {
+  const token = process.env.X_PUBLIC_API_BEARER_TOKEN;
+  if (!token) throw new ExtractorError("Official public lookup is not configured.", 502, "PROVIDER_ERROR");
+  const query = new URLSearchParams({
+    expansions:"attachments.media_keys,author_id",
+    "tweet.fields":"attachments,author_id,withheld",
+    "media.fields":"media_key,type,width,height,duration_ms,preview_image_url,variants",
+    "user.fields":"username,protected,withheld",
+  });
+  const payload = await getJson("https://api.x.com/2/tweets/" + id + "?" + query, {Authorization:"Bearer "+token});
+  const post = obj(payload.data), includes = obj(payload.includes);
+  const author = (Array.isArray(includes.users)?includes.users:[]).map(obj).find(u=>u.id===post.author_id);
+  if (post.id!==id || !author || author.protected!==false || post.withheld || author.withheld) {
+    throw new ExtractorError("This post could not be verified as public.", 403, "POST_UNAVAILABLE");
+  }
+  const keys = obj(post.attachments).media_keys;
+  const first = (Array.isArray(includes.media)?includes.media:[]).map(obj).find(m=>Array.isArray(keys)&&keys.includes(m.media_key)&&["video","animated_gif"].includes(String(m.type)));
+  if (!first) throw new ExtractorError("No downloadable video was found in this public post.", 422, "NO_VIDEO");
+  const formats = (Array.isArray(first.variants)?first.variants:[]).map(obj).filter(v=>v.content_type==="video/mp4").map(v=>({url:v.url,container:"mp4",bitrate:v.bit_rate}));
+  return {id:post.id,text:post.text,author:{screen_name:author.username},media:{videos:[{formats,duration:number(first.duration_ms)!==null?Number(first.duration_ms)/1000:null,thumbnail_url:first.preview_image_url}]}};
+}
+
 async function viaFxTwitter(url: string): Promise<ResolvedExternalVideo> {
   const id = new URL(url).pathname.match(/\/status\/(\d+)/)?.[1];
   if (!id) throw new ExtractorError("Invalid X post.", 400, "INVALID_URL");
-  const tweet = await fetchPublicXPost(id);
+  let tweet: Record<string, unknown>;
+  try { tweet = await fetchPublicXPost(id); }
+  catch (error) {
+    // Official app-authorized public lookup, never user credentials or private endpoints.
+    if (!(error instanceof ExtractorError) || !["UPSTREAM_NOT_FOUND","UPSTREAM_UNAVAILABLE","PROVIDER_NETWORK","PROVIDER_ERROR","PROVIDER_RESPONSE","PROVIDER_ACCESS_DENIED"].includes(error.code) || !process.env.X_PUBLIC_API_BEARER_TOKEN) throw error;
+    tweet = await fetchOfficialPublicXPost(id);
+  }
   const media = obj(tweet.media);
   const videos = Array.isArray(media.videos) ? media.videos : [];
   const first = obj(videos[0]);
