@@ -10,8 +10,8 @@ html {
 /* Compact sitewide scrollbars for both WebKit/Blink and Firefox.
    Keep intentional .scrollbar-none and [scrollbar-width:none] overrides. */
 :root {
-  --goongram-scrollbar: #ec4899;
-  --goongram-scrollbar-hover: #f472b6;
+  --goongram-scrollbar: #4266d8;
+  --goongram-scrollbar-hover: #8ea4ff;
 }
 
 html, body, * {
@@ -47,6 +47,19 @@ body::-webkit-scrollbar-thumb:hover,
 
 
 @theme inline {
+  /* Legacy pink utilities use the existing primary blue palette. */
+  --color-pink: #4266d8;
+  --color-pink-50: #eef2ff;
+  --color-pink-100: #e0e7ff;
+  --color-pink-200: #c7d2fe;
+  --color-pink-300: #a5b4fc;
+  --color-pink-400: #8ea4ff;
+  --color-pink-500: #4266d8;
+  --color-pink-600: #3555bd;
+  --color-pink-700: #3049a4;
+  --color-pink-800: #253b86;
+  --color-pink-900: #1c2e6a;
+  --color-pink-950: #14224e;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
@@ -414,3 +427,6 @@ html.dark { background: var(--background); }
 @media (prefers-reduced-motion: reduce) {
  .social-auth-panel, .social-account-panel { animation: none; }
 }
+
+:is(button,a):is([class~="bg-[#ec4899]"],[class~="bg-[#ff365e]"],[class~="bg-[#f472b6]"],[class~="bg-[#db2777]"],[class~="bg-[#ff4081]"],[style*="background-color: pink"],[style*="background-color:pink"]) { background-color: #4266d8 !important; color: white; }
+:is(button,a):is([class~="bg-[#ec4899]"],[class~="bg-[#ff365e]"],[class~="bg-[#f472b6]"],[class~="bg-[#db2777]"],[class~="bg-[#ff4081]"],[style*="background-color: pink"],[style*="background-color:pink"]):hover { background-color: #3555bd !important; }

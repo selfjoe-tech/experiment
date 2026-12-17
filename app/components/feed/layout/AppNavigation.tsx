@@ -8,7 +8,7 @@ import {
   Clapperboard, CircleDollarSign, Bookmark, X, ChevronRight, Download, Megaphone, type LucideIcon,
 } from "lucide-react";
 import { getUserProfileFromCookies } from "@/lib/actions/auth";
-import { getDMAccess } from "@/lib/actions/dmAccess";
+
 import SearchOverlay from "@/app/components/search/SearchOverlay";
 import ProfileMenuContent from "@/app/components/profile/ProfileMenuContent";
 import { usePwa } from "@/app/components/pwa/PwaProvider";
@@ -22,7 +22,7 @@ function useViewer() {
   useEffect(() => {
     let active = true;
     getUserProfileFromCookies()
-      .then(async (profile) => { if (active) setViewer(profile); if(profile.username){const dmAccess=await getDMAccess();if(active)setViewer({...profile,dmAccess});} })
+      .then(profile => { if (active) setViewer(profile); })
       .catch(() => { if (active) setViewer(EMPTY_VIEWER); });
     return () => { active = false; };
   }, []);
@@ -73,7 +73,7 @@ export function DesktopNavigation() {
         <Image unoptimized src="/icons/logo7.png" width={42} height={42} alt="" aria-hidden="true" className={`h-10 w-10 object-contain ${navExpanded ? "hidden" : "block"}`} />
       </a>
       <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto [scrollbar-width:none]" aria-label="Main navigation">
-        {NAV.filter(item => (!installed || item.href !== "/app") && (item.label !== "Messages" || viewer.dmAccess)).map(({ label, href, icon: Icon }) => {
+        {NAV.filter(item => (!installed || item.href !== "/app") && (item.label !== "Messages" || process.env.NEXT_PUBLIC_DM_ENABLED !== "false")).map(({ label, href, icon: Icon }) => {
           const selected = isActive(pathname, href) || (href === "/monetization" && pathname.startsWith("/earn"));
           const onClick = href === "#search" ? () => setSearchOpen(true) : undefined;
           const cls = `group flex h-[52px] w-full shrink-0 items-center gap-4 rounded-lg px-3 text-[15px] transition-colors duration-150 hover:bg-white/[.075] focus-visible:outline-2 focus-visible:outline-[#8ea4ff] ${navExpanded ? "justify-start" : "justify-center"} ${selected ? "bg-white/[.065] font-semibold text-white" : "font-normal text-white/80"}`;
@@ -143,7 +143,7 @@ export function MobileNavigation({ hidden = false }: { hidden?: boolean }) {
     { href: "/reels", icon: Clapperboard, label: "Reels" },
     { href: UPLOAD_URL, icon: PlusSquare, label: "Upload" },
     { href: "/explore/videos", icon: Compass, label: "Explore" },
-    { href: "/monetization", icon: CircleDollarSign, label: "Earn" },
+    ...(process.env.NEXT_PUBLIC_DM_ENABLED === "false" ? [{ href: "/monetization", icon: CircleDollarSign, label: "Earn" }] : [{ href: "https://messages.goongram.com/", icon: MessageCircle, label: "Messages" }]),
   ];
   return <>
     <header className="fixed inset-x-0 top-0 z-40 flex h-[58px] items-center justify-between gap-1 border-b border-white/10 bg-[#0b0d10]/95 px-2 text-white backdrop-blur-xl sm:px-4 lg:hidden">
@@ -152,7 +152,7 @@ export function MobileNavigation({ hidden = false }: { hidden?: boolean }) {
       </a>
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
         <button type="button" aria-label="Search" onClick={() => setSearchOpen(true)} className="grid h-9 w-8 place-items-center"><Search size={23} strokeWidth={1.8}/></button>
-        {viewer.dmAccess&&<a href="https://messages.goongram.com/" rel="noreferrer" aria-label="Messages" className="grid h-9 w-8 place-items-center"><MessageCircle size={23}/></a>}
+
         <button type="button" aria-label="Open menu" onClick={() => setMenuOpen(true)} className="grid h-9 w-8 place-items-center"><Menu size={24} strokeWidth={1.8}/></button>
         <a href={viewer.username ? `/${encodeURIComponent(viewer.username)}` : "/auth/login"}
           aria-label={viewer.username ? "Open my profile" : "Log in"}
@@ -171,7 +171,7 @@ export function MobileNavigation({ hidden = false }: { hidden?: boolean }) {
               <Icon size={25} strokeWidth={2}/>
             </span>
           </a> :
-          <a key={label} href={href} aria-label={label} aria-current={selected ? "page" : undefined}
+          <a key={label} href={href} rel={label === "Messages" ? "noreferrer" : undefined} aria-label={label} aria-current={selected ? "page" : undefined}
             className={`flex h-[49px] w-14 flex-col items-center justify-start gap-0.5 pt-1 ${selected ? "text-white" : "text-white/55"}`}>
             <Icon size={23} strokeWidth={selected?2.5:1.8} className="shrink-0 transition-transform active:scale-90"/>
             <span className={`max-w-full truncate text-[10px] leading-[14px] ${selected ? "font-semibold" : "font-normal"}`}>{label}</span>

@@ -24,6 +24,7 @@ import SortDropdown, { SortKey } from "@/app/components/explore/SortDropdown";
 import type { Video } from "@/app/components/feed/types";
 import FullscreenVideoOverlay from "@/app/components/feed/FullscreenVideoOverlay";
 import ProfileCarouselGrid from "@/app/components/profile/ProfileCarouselGrid";
+import ProfileConnectionsModal, { type ConnectionTab } from "@/app/components/profile/ProfileConnectionsModal";
 import UserGrid from "@/app/components/profile/UserGrid";
 import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
 import { VerifiedBadgeIcon } from "@/app/components/icons/VerifiedBadgeIcon";
@@ -70,6 +71,7 @@ const [overlayVideos, setOverlayVideos] = useState<Video[]>([]);
         const [profileId, setProfileId] = useState<string | null>(null);
         const [viewerId, setViewerId] = useState<string | null>(null);
         const [dmTarget,setDMTarget]=useState<string|null>(null);
+        const [connectionsTab,setConnectionsTab]=useState<ConnectionTab|null>(null);
         const [following, setFollowing] = useState(false);
         const [followBusy, setFollowBusy] = useState(false);
           const [followCountsLoading, setFollowCountsLoading] = useState(true);
@@ -211,6 +213,10 @@ const handleVideoClick = (video: any, index?: number, currentItems?: any[]) => {
 
  useEffect(() => {
   let cancelled = false;
+  setConnectionsTab(null);
+  setDMTarget(null);
+  setProfileId(null);
+  setFollowCountsLoading(true);
 
   (async () => {
     try {
@@ -322,14 +328,14 @@ function isSafeExternalUrl(url: string) {
                 </div>
               ) : (
                 <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/75">
-                  <span><strong className="text-white">{formatCount(followCounts?.followers)}</strong> followers</span>
-                  <span><strong className="text-white">{formatCount(followCounts?.following)}</strong> following</span>
+                  <button type="button" disabled={!profileId} onClick={()=>setConnectionsTab("followers")} className="rounded text-left hover:text-white hover:underline disabled:opacity-60"><strong className="text-white">{formatCount(followCounts?.followers)}</strong> followers</button>
+                  <button type="button" disabled={!profileId} onClick={()=>setConnectionsTab("following")} className="rounded text-left hover:text-white hover:underline disabled:opacity-60"><strong className="text-white">{formatCount(followCounts?.following)}</strong> following</button>
                   <span><strong className="text-white">{formatCount(followCounts?.views)}</strong> views</span>
                 </div>
               )}
               <div className="mt-5 flex flex-wrap items-center gap-2">
                 {viewerId !== profileId && <button type="button" onClick={() => void changeFollow()} disabled={followBusy}
-                  className={`inline-flex h-9 items-center gap-2 rounded-lg px-5 text-sm font-semibold transition-colors ${following ? "bg-white/10 text-white hover:bg-white/15" : "bg-[#ff365e] text-white hover:bg-[#ed2651]"}`}>
+                  className={`inline-flex h-9 items-center gap-2 rounded-lg px-5 text-sm font-semibold transition-colors ${following ? "bg-white/10 text-white hover:bg-white/15" : "bg-[#4266d8] text-white hover:bg-[#3555bd]"}`}>
                   <UserPlus size={16}/>{followBusy ? "Saving..." : following ? "Following" : "Follow"}
                 </button>}
                 {dmTarget===username && viewerId && profileId && viewerId!==profileId && <a href={`https://messages.goongram.com/?to=${encodeURIComponent(username)}`} rel="noreferrer" className="inline-flex h-9 items-center rounded-lg bg-white/10 px-5 text-sm font-semibold hover:bg-white/15">Message</a>}
@@ -414,6 +420,7 @@ function isSafeExternalUrl(url: string) {
       {/* ===== Actions Modal ===== */}
       
 
+      {connectionsTab && profileId && <ProfileConnectionsModal key={profileId} username={username} profileId={profileId} viewerId={viewerId} initialTab={connectionsTab} onClose={()=>setConnectionsTab(null)} onFollowChange={()=>{void getFollowCountsByUsername(username).then(setFollowCounts); if(viewerId && viewerId!==profileId) void checkIsFollowing(profileId).then(setFollowing);}}/>}
       <FullscreenVideoOverlay
                 open={overlayOpen}
                 onClose={() => setOverlayOpen(false)}
