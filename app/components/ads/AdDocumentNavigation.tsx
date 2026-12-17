@@ -104,7 +104,7 @@ export default function AdDocumentNavigation() {
     previousPathname.current = pathname;
     if (!pageContainsPublisherAds(pathname)) return;
     const destination = new URL(window.location.href);
-    if (previous !== AD_BREAK_PATH && shouldShowNavigationAdBreak(destination)) {
+    if (previous !== AD_BREAK_PATH && pageContainsPublisherAds(previous) && shouldShowNavigationAdBreak(destination)) {
       window.location.replace(AD_BREAK_PATH + "?next=" + encodeURIComponent(destination.pathname + destination.search + destination.hash));
     } else window.location.reload();
   }, [pathname]);

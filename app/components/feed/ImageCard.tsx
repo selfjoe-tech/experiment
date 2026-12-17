@@ -1,5 +1,6 @@
 // app/components/explore/ImageCard.tsx
 "use client";
+import { relativePostTime } from "@/lib/postTime";
 
 import {
   Eye,
@@ -484,6 +485,7 @@ export default function ImageCard({
               <div className="text-sm font-semibold truncate">
                 {username}
               </div>
+              {data?.createdAt && <time dateTime={data.createdAt} className="block text-[11px] text-white/60">{relativePostTime(data.createdAt)}</time>}
             </a>
 
             {data?.ownerId && data.ownerId !== currentId && (
