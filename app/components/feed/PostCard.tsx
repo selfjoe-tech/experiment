@@ -301,29 +301,28 @@ export default function PostCard({ post, viewerId, prioritizeImage = false, pres
         <button type="button" onClick={clickVideo} aria-label={playing ? "Pause video; double click to like" : "Play video; double click to like"} className="absolute inset-0 z-[5] touch-manipulation cursor-pointer bg-transparent focus-visible:outline-2 focus-visible:outline-white"/>
         {/* Creator information and original runtime sit ON the video, not outside it. */}
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-28 bg-gradient-to-b from-black/65 via-black/20 to-transparent" aria-hidden="true" />
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 px-3 pt-3 sm:px-4 sm:pt-4">
-          <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-2.5">
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-1 px-2 pt-3 sm:px-4 sm:pt-4">
+          <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2.5">
             <StoryAvatar username={post.username} src={post.avatar} ownerId={post.ownerId} size={40}/>
             <div className="min-w-0">
               <div className="flex min-w-0 items-center gap-1.5 text-[12px] font-semibold text-white drop-shadow-md sm:text-[13px]">
                 <a href={`/${encodeURIComponent(post.username)}`} className="truncate hover:underline">{post.username}</a>
                 {post.verified && <span aria-label="Verified creator" className="shrink-0 text-sky-300"><Check size={14}/></span>}
+                {canFollow && <button type="button" onClick={toggleFollow}
+                  aria-pressed={following} disabled={followBusy}
+                  className="ml-0.5 shrink-0 rounded-md bg-white/15 px-2 py-1 text-[11px] font-semibold text-white backdrop-blur-sm hover:bg-white/25 disabled:opacity-60">
+                  {followBusy ? "..." : following?"Following":"Follow"}
+                </button>}
               </div>
               <time dateTime={post.createdAt} className="text-[11px] text-white/80 drop-shadow-md">{timeAgo(post.createdAt)}</time>
             </div>
-            <div className="flex-1"/>
-            {canFollow && <button type="button" onClick={toggleFollow}
-              disabled={followBusy}
-              className="ml-0.5 shrink-0 rounded-md bg-white/15 px-2 py-1 text-[11px] font-semibold text-white backdrop-blur-sm hover:bg-white/25 disabled:opacity-60">
-              {followBusy ? "..." : following?"Following":"Follow"}
-            </button>}
           </div>
-          <button type="button" aria-label="Post options" onClick={()=>{setOptionsMode("options");setOptionsOpen(true);}} className="pointer-events-auto shrink-0 p-1"><Ellipsis size={23}/></button>
-          <div className="absolute right-3 top-16 shrink-0 rounded-md bg-black/45 px-2.5 py-1.5 text-[12px] font-semibold tabular-nums text-white backdrop-blur-sm"
+          <div className="shrink-0 rounded-md bg-black/45 px-1.5 sm:px-2.5 py-1.5 text-[12px] font-semibold tabular-nums text-white backdrop-blur-sm"
             aria-label={`Original video time remaining: ${originalRemaining}`}
             title="Time remaining in original video">
             {originalRemaining}
           </div>
+          <button type="button" aria-label="Post options" onClick={()=>{setOptionsMode("options");setOptionsOpen(true);}} className="pointer-events-auto shrink-0 p-1"><Ellipsis size={23}/></button>
         </div>
         {!previewEnded && <button type="button" onClick={toggleVideoPlayback}
           className="absolute bottom-4 left-4 z-20 rounded-full bg-black/55 p-2.5 text-white/90 backdrop-blur-sm transition hover:scale-105"

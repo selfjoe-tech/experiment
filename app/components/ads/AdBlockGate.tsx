@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AD_SCRIPT_URL, decideAdAccess, type AccessDecision } from "@/lib/adAccess";
 import { usePathname } from "next/navigation";
 import { isAdAccessExempt, isUnsupportedBrowser } from "@/lib/browserAccess";
-import { ShieldAlert, RefreshCw } from "lucide-react";
+import { ShieldAlert, RefreshCw, WifiOff } from "lucide-react";
 
 type GateState = "checking" | AccessDecision;
 
@@ -108,23 +108,31 @@ function waitForLoader(signal: AbortSignal): Promise<boolean> {
 async function checkAccess(signal: AbortSignal, mounted: boolean): Promise<AccessDecision> {
   if (await isDeniedBrowser()) return "unsupported";
   if (cosmeticProbe() || (mounted && livePlacementHidden())) return "blocked";
+  if (!navigator.onLine) return "unavailable";
   const probeSignal = AbortSignal.any([signal, AbortSignal.timeout(5000)]);
   const [control, bait, vendor] = await Promise.all([
     textProbe("/connectivity-probe.txt", probeSignal),
     textProbe("/ads/ad-banner.txt", probeSignal),
     vendorProbe(probeSignal),
   ]);
+  if (probeSignal.aborted || control !== "ok" || bait === "unknown") return "unavailable";
   const firstPartyBlocked = control === "ok" && bait === "failed";
   if (firstPartyBlocked) return "blocked";
   // Initial preflight verifies the vendor URL without executing the script.
   // The real loader runs only after the ad-bearing document is mounted.
-  const loaderReady = !mounted || await waitForLoader(AbortSignal.any([signal, AbortSignal.timeout(10000)]));
+  const loaderSignal = AbortSignal.any([signal, AbortSignal.timeout(10000)]);
+  const loaderReady = !mounted || await waitForLoader(loaderSignal);
+  if (loaderSignal.aborted) return "unavailable";
   const vendorReachable = vendor && loaderReady;
   let healthy = false;
   if (!vendorReachable && control === "ok") {
     healthy = await providerHealthy(AbortSignal.any([signal, AbortSignal.timeout(4500)]));
     // Retry the browser request once before classifying a transient failure.
-    if (healthy && loaderReady && await vendorProbe(AbortSignal.any([signal, AbortSignal.timeout(3500)]))) return "allowed";
+    if (healthy && loaderReady) {
+      const retrySignal = AbortSignal.any([signal, AbortSignal.timeout(3500)]);
+      if (await vendorProbe(retrySignal)) return "allowed";
+      if (retrySignal.aborted) return "unavailable";
+    }
   }
   return decideAdAccess({ brave: false, cosmetic: false, firstPartyBlocked,
     vendorReachable, controlReachable: control === "ok", vendorHealthy: healthy });
@@ -205,12 +213,12 @@ function AdAccessCheck({ children }: { children: ReactNode }) {
             </div>
           ) : (
             <section role="alertdialog" aria-modal="true" aria-labelledby="adblock-title" aria-describedby="adblock-description" className="w-full max-w-[430px] rounded-2xl border border-white/10 bg-[#14151a] p-7 text-center shadow-2xl sm:p-10">
-              <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-pink-500/10 text-pink-400"><ShieldAlert size={32}/></div>
-              <h1 id="adblock-title" className="mt-5 text-2xl font-semibold">{state === "unsupported" ? "Unsupported browser" : state === "unavailable" ? "Advertising unavailable" : "Ad blocker detected"}</h1>
-              <p id="adblock-description" className="mt-3 text-sm leading-6 text-white/65">{state === "unsupported" ? "This browser is not supported by Goongram." : state === "unavailable" ? "We could not verify that advertising is available. Check your connection, disable content blockers, or try again later." : "Goongram relies on advertising to remain free and support its creators. Disable your ad blocker or allow ads for goongram.com to continue."}</p>
+              <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-pink-500/10 text-pink-400">{state === "unavailable" ? <WifiOff size={32}/> : <ShieldAlert size={32}/>}</div>
+              <h1 id="adblock-title" className="mt-5 text-2xl font-semibold">{state === "unsupported" ? "Unsupported browser" : state === "unavailable" ? "Slow internet" : "Ad blocker detected"}</h1>
+              <p id="adblock-description" className="mt-3 text-sm leading-6 text-white/65">{state === "unsupported" ? "This browser is not supported by Goongram." : state === "unavailable" ? "Please check your internet connection." : "Goongram relies on advertising to remain free and support its creators. Disable your ad blocker or allow ads for goongram.com to continue."}</p>
               {state !== "unsupported" && <>
               <button autoFocus type="button" onClick={recheck} className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-pink-500 px-4 text-sm font-semibold text-white hover:bg-pink-600 focus-visible:outline-2 focus-visible:outline-white"><RefreshCw size={17}/> Check again</button>
-              <p className="mt-4 text-xs text-white/45">You can also reload the page after changing your browser settings.</p>
+              {state === "blocked" && <p className="mt-4 text-xs text-white/45">You can also reload the page after changing your browser settings.</p>}
               </>}
             </section>
           )}
