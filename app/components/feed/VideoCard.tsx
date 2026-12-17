@@ -1,4 +1,5 @@
 "use client";
+import {StoryAvatar} from "@/app/components/stories/StoryProvider";
 
 import Image from "next/image";
 import { noteInterest } from "@/lib/client/homeInterests";
@@ -827,9 +828,9 @@ useEffect(() => {
       <div className={`goongram-video-caption reels-caption pointer-events-none absolute inset-x-3 z-30 space-y-3 pr-[72px] text-white sm:left-6 ${fillContainer ? "bottom-[calc(72px+env(safe-area-inset-bottom))] lg:bottom-3" : "bottom-3"}`}>
         <div className="reels-creator flex flex-wrap items-center gap-2">
           <div className="flex min-w-0 max-w-full items-center gap-2">
+          <StoryAvatar username={video.username} src={video.avatar} ownerId={video.ownerId} size={40}/>
           <Link href={`/${encodeURIComponent(video.username)}`} className="flex min-w-0 items-center gap-2.5">
-            <Image unoptimized src={video.avatar || "/avatar-placeholder.png"} width={36} height={36}
-              alt="" className="h-9 w-9 shrink-0 rounded-full border-2 border-white/80 object-cover shadow-md"/>
+            
             <span className="max-w-[160px] truncate text-sm font-bold drop-shadow-md">@{video.username}</span>
             {video.verified && <VerifiedBadgeIcon/>}
           </Link>

@@ -1,4 +1,5 @@
 "use client";
+import {StoryTray} from "@/app/components/stories/StoryProvider";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
@@ -170,6 +171,7 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
 
           <PwaInstallBanner/>
           <div className="space-y-0 px-3 sm:px-0">
+            <StoryTray/>
             {mode==="following" && !viewerId && viewerLoaded ? <div className="py-24 text-center">
               <h2 className="text-lg font-semibold">See posts from people you follow</h2><p className="mt-2 text-sm text-white/50">Log in to view your following feed.</p>
               <a href="/auth/login" className="mt-6 inline-block rounded-lg bg-[#8ea4ff] px-5 py-2.5 text-sm font-semibold text-black">Log in</a>

@@ -1,5 +1,6 @@
 // app/profile/[username]/page.tsx
 "use client";
+import {StoryAvatar} from "@/app/components/stories/StoryProvider";
 
 import React, { useState, useEffect, useRef } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -301,17 +302,7 @@ function isSafeExternalUrl(url: string) {
           {/* Left: avatar + name + stats + button */}
           <div className="flex-1 min-w-0">
             <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-start sm:gap-12">
-              <div className="h-24 w-24 shrink-0 overflow-hidden rounded-full border-[3px] border-[#0b0d10] bg-gradient-to-tr from-pink-500 to-violet-600 p-[2px] sm:h-36 sm:w-36">
-
-                  <Image
-                  src={avatar || "/avatar-placeholder.png"}
-                  height={150}
-                  width={150}
-                  alt={`${username}' avatar on Goon Gram - Porn videos`} 
-                  className="h-full w-full rounded-full object-cover"
-                  loading="lazy"              
-                  />
-              </div>
+              <StoryAvatar username={username} src={avatar} ownerId={profileId} size={144} className="!h-24 !w-24 sm:!h-36 sm:!w-36" profilePage/>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <div className="truncate text-xl font-semibold tracking-tight sm:text-2xl">

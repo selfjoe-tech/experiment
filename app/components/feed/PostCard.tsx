@@ -1,4 +1,5 @@
 "use client";
+import {StoryAvatar} from "@/app/components/stories/StoryProvider";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { relativePostTime as timeAgo } from "@/lib/postTime";
@@ -273,9 +274,7 @@ export default function PostCard({ post, viewerId, prioritizeImage = false, pres
 
   return <article className={detail?"carousel-detail-post mx-auto w-full max-w-[1050px] text-white":"w-full border-b border-white/10 pb-5 pt-3 text-white sm:pb-6 [content-visibility:auto] [contain-intrinsic-size:auto_720px]"}>
     {post.type !== "video" && <header className={detail?"carousel-detail-creator flex min-h-[72px] items-center gap-3 px-4":"flex h-[57px] items-center gap-3 px-1"}>
-      <a href={"/" + encodeURIComponent(post.username)} className="shrink-0 rounded-full bg-gradient-to-tr from-amber-400 p-[2px]">
-        <Image unoptimized src={post.avatar} width={40} height={40} alt={post.username} className="h-10 w-10 rounded-full border-2 border-[#0b0d10] object-cover" />
-      </a>
+      <StoryAvatar username={post.username} src={post.avatar} ownerId={post.ownerId} size={44}/>
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2 text-[13px]">
           <a href={"/" + encodeURIComponent(post.username)} className="truncate font-semibold hover:opacity-80">{post.username}</a>
@@ -304,11 +303,7 @@ export default function PostCard({ post, viewerId, prioritizeImage = false, pres
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-28 bg-gradient-to-b from-black/65 via-black/20 to-transparent" aria-hidden="true" />
         <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 px-3 pt-3 sm:px-4 sm:pt-4">
           <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-2.5">
-            <a href={`/${encodeURIComponent(post.username)}`} aria-label={`Open ${post.username}'s profile`}
-              className="shrink-0 rounded-full border border-white/50 bg-black/25 p-[2px]">
-              <Image unoptimized src={post.avatar} width={36} height={36} alt={post.username}
-                className="h-9 w-9 rounded-full object-cover" />
-            </a>
+            <StoryAvatar username={post.username} src={post.avatar} ownerId={post.ownerId} size={40}/>
             <div className="min-w-0">
               <div className="flex min-w-0 items-center gap-1.5 text-[12px] font-semibold text-white drop-shadow-md sm:text-[13px]">
                 <a href={`/${encodeURIComponent(post.username)}`} className="truncate hover:underline">{post.username}</a>

@@ -1,4 +1,5 @@
 "use client";
+import {StoryAvatar} from "@/app/components/stories/StoryProvider";
 
 import Image from "next/image";
 import { noteInterest } from "@/lib/client/homeInterests";
@@ -1398,29 +1399,7 @@ export default function WatchVideoCard({
         {/* Creator */}
 
         <div className="flex items-center gap-3 min-w-0">
-          <a href={`/${video.username}`}>
-            <div
-              className="
-                h-10
-                w-10
-                shrink-0
-                overflow-hidden
-                rounded-full
-                bg-white/60
-              "
-            >
-              <Image
-                src={
-                  video.avatar ||
-                  "/avatar-placeholder.png"
-                }
-                alt={`Goon Gram avatar by ${video.username}`}
-                width={40}
-                height={40}
-                className="h-full w-full object-cover"
-              />
-            </div>
-          </a>
+          <StoryAvatar username={video.username} src={video.avatar} ownerId={video.ownerId} size={44}/>
 
           <a
             href={`/${video.username}`}
