@@ -63,6 +63,7 @@ export default function PostCard({ post, viewerId, prioritizeImage = false, pres
   const [bookmarked, setBookmarked] = useState(false);
   const [bookmarkBusy, setBookmarkBusy] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [expandedCaption,setExpandedCaption]=useState(false);
   const [comments, setComments] = useState<CommentNode[]>([]);
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentDraft, setCommentDraft] = useState("");
@@ -283,7 +284,7 @@ export default function PostCard({ post, viewerId, prioritizeImage = false, pres
         </div>
       </div>
       {canFollow && (detail||!following) && <button type="button" onClick={toggleFollow} disabled={followBusy} aria-pressed={following} className={detail?"shrink-0 rounded-md border border-white/20 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-50":"pr-2 text-xs font-semibold text-[#8ea4ff] hover:text-white"}>{followBusy ? "..." : following?"Following":"Follow"}</button>}
-      {detail&&<button type="button" aria-label="Post options" onClick={()=>{setOptionsMode("options");setOptionsOpen(true);}} className="grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"><Ellipsis size={23}/></button>}
+      {<button type="button" aria-label="Post options" onClick={()=>{setOptionsMode("options");setOptionsOpen(true);}} className="grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"><Ellipsis size={23}/></button>}
     </header>}
 
     <div ref={mediaRef} className={detail?"carousel-detail-media relative flex w-full items-center justify-center overflow-hidden bg-black":`relative flex aspect-[4/5] max-h-[650px] w-full items-center justify-center overflow-hidden rounded-md ${post.type === "image" ? "mt-2 bg-[#090a0c]" : "bg-black"}`} onDoubleClick={post.type === "image" ? doubleClickVideo : undefined}>
@@ -302,7 +303,7 @@ export default function PostCard({ post, viewerId, prioritizeImage = false, pres
         {/* Creator information and original runtime sit ON the video, not outside it. */}
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-28 bg-gradient-to-b from-black/65 via-black/20 to-transparent" aria-hidden="true" />
         <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 px-3 pt-3 sm:px-4 sm:pt-4">
-          <div className="pointer-events-auto flex min-w-0 items-center gap-2.5">
+          <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-2.5">
             <a href={`/${encodeURIComponent(post.username)}`} aria-label={`Open ${post.username}'s profile`}
               className="shrink-0 rounded-full border border-white/50 bg-black/25 p-[2px]">
               <Image unoptimized src={post.avatar} width={36} height={36} alt={post.username}
@@ -313,18 +314,17 @@ export default function PostCard({ post, viewerId, prioritizeImage = false, pres
                 <a href={`/${encodeURIComponent(post.username)}`} className="truncate hover:underline">{post.username}</a>
                 {post.verified && <span aria-label="Verified creator" className="shrink-0 text-sky-300"><Check size={14}/></span>}
               </div>
-              <time dateTime={post.createdAt}
-                className="mt-0.5 block text-[11px] text-white/80 drop-shadow-md">
-                {timeAgo(post.createdAt)}
-              </time>
+              <time dateTime={post.createdAt} className="text-[11px] text-white/80 drop-shadow-md">{timeAgo(post.createdAt)}</time>
             </div>
-            {canFollow && !following && <button type="button" onClick={toggleFollow}
+            <div className="flex-1"/>
+            {canFollow && <button type="button" onClick={toggleFollow}
               disabled={followBusy}
               className="ml-0.5 shrink-0 rounded-md bg-white/15 px-2 py-1 text-[11px] font-semibold text-white backdrop-blur-sm hover:bg-white/25 disabled:opacity-60">
-              {followBusy ? "..." : "Follow"}
+              {followBusy ? "..." : following?"Following":"Follow"}
             </button>}
           </div>
-          <div className="shrink-0 rounded-md bg-black/45 px-2.5 py-1.5 text-[12px] font-semibold tabular-nums text-white backdrop-blur-sm"
+          <button type="button" aria-label="Post options" onClick={()=>{setOptionsMode("options");setOptionsOpen(true);}} className="pointer-events-auto shrink-0 p-1"><Ellipsis size={23}/></button>
+          <div className="absolute right-3 top-16 shrink-0 rounded-md bg-black/45 px-2.5 py-1.5 text-[12px] font-semibold tabular-nums text-white backdrop-blur-sm"
             aria-label={`Original video time remaining: ${originalRemaining}`}
             title="Time remaining in original video">
             {originalRemaining}
@@ -360,8 +360,8 @@ export default function PostCard({ post, viewerId, prioritizeImage = false, pres
 
     <div className={detail?"carousel-detail-info min-w-0 px-4 pb-5":"contents"}>
     <div className={detail?"flex min-h-14 items-center gap-4 border-b border-white/10 py-2":"flex flex-wrap items-center gap-3 px-1 pt-3 sm:gap-4"}>
-      <button type="button" aria-label={liked ? "Unlike post" : "Like post"} aria-pressed={liked} disabled={busy} onClick={() => void toggleLike()} className="transition-transform duration-200 hover:scale-110 active:scale-90">
-        <Heart size={26} strokeWidth={1.9} className={liked ? "fill-[#ff325a] text-[#ff325a] goon-feed-liked" : "text-white"}/>
+      <button type="button" aria-label={liked ? "Unlike post" : "Like post"} aria-pressed={liked} disabled={busy} onClick={() => void toggleLike()} className="inline-flex items-center gap-1.5 transition-transform duration-200 hover:scale-105 active:scale-90">
+        <Heart size={26} strokeWidth={1.9} className={liked ? "fill-[#ff325a] text-[#ff325a] goon-feed-liked" : "text-white"}/>{!detail&&<span className="text-[13px] font-semibold tabular-nums">{compact(likes)}</span>}
       </button>
       <button type="button" aria-label="Comments" onClick={() => setCommentsOpen(true)} className="transition-transform hover:scale-110 active:scale-90"><MessageCircle size={26} strokeWidth={1.9}/></button>
       <button type="button" aria-label="Share and post options" onClick={() => {setOptionsMode(detail?"share":"options");setOptionsOpen(true);}} className="transition-transform hover:scale-110 active:scale-90"><Send size={25} strokeWidth={1.9}/></button>
@@ -378,12 +378,13 @@ export default function PostCard({ post, viewerId, prioritizeImage = false, pres
       </button>
     </div>
     <div className={detail?"flex flex-wrap items-center gap-4 pt-4 text-sm":"flex items-center gap-4 px-1 pt-2 text-[13px]"}>
-      <span className="font-semibold">{compact(likes)} {likes === 1 ? "like" : "likes"}</span>
+      {detail&&<span className="font-semibold">{compact(likes)} {likes === 1 ? "like" : "likes"}</span>}
       <span className="inline-flex items-center gap-1.5 text-white/50"><Eye size={15}/> {compact(post.views)} views</span>
     </div>
     {(post.description || post.title) && <p className={detail?"break-words whitespace-pre-wrap pt-3 text-sm leading-6 text-white/90":"px-1 pt-1 text-[13px] leading-5 text-white/90"}>
       <a href={"/" + encodeURIComponent(post.username)} className="mr-2 font-semibold">{post.username}</a>
-      {post.description || post.title}
+      {detail||expandedCaption?(post.description||post.title):(post.description||post.title).slice(0,140)}
+      {!detail&&(post.description||post.title).length>140&&<button type="button" className="ml-1 text-white/50" onClick={()=>setExpandedCaption(v=>!v)}>{expandedCaption?"less":"... more"}</button>}
     </p>}
     {post.hashtags.length > 0 && <div className={detail?"break-words pt-2 text-sm text-[#9bbcff]":"px-1 pt-1 text-[13px] text-[#8da8d2]"}>{post.hashtags.slice(0,8).map((tag,index) => {
       const label = tag.replace(/^#/, "").trim();

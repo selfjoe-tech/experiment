@@ -329,6 +329,7 @@ export async function fetchVideoById(mediaId: number): Promise<Video | null> {
     avatar: data.owner?.avatar_url ?? "/avatar-placeholder.png",
     likes: data.like_count ?? 0,
     views: data.view_count ?? 0,
+    ownerId: data.owner?.id,
     verified: data.owner?.verified,
     hashtags: tags,
   } satisfies Video;

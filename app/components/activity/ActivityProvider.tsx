@@ -1,0 +1,35 @@
+"use client";
+import {createContext,useContext,useEffect,useState,useCallback,useRef,type ReactNode} from "react";
+import {usePathname} from "next/navigation";
+import {Heart,Check,X} from "lucide-react";
+import {Dialog,DialogContent,DialogTitle} from "@/components/ui/dialog";
+import {createClient} from "@/lib/supabase/client";
+import {toggleFollowUser} from "@/lib/actions/social";
+import {relativePostTime} from "@/lib/postTime";
+type Event={event_id:string;kind:"follow"|"like"|"post";actor_id:string;username:string;avatar_url:string|null;media_id:number|null;media_type:string|null;preview:string|null;created_at:string;unread:boolean};
+type Suggestion={id:string;username:string;avatar_url:string|null;verified:boolean};
+type Payload={events:Event[];suggestions:Suggestion[];viewer:string|null;checkedAt:string};
+const Context=createContext({unread:0,open:()=>{}});
+export const useActivity=()=>useContext(Context);
+const path=(e:Event)=>e.kind==="follow"?"/"+encodeURIComponent(e.username):"/"+(e.media_type==="carousel"?"carousel":e.media_type==="image"?"image":"watch")+"/"+e.media_id;
+const avatar=(url:string|null)=>url||"/avatar-placeholder.png";
+export function ActivityButton(){const a=useActivity();return <button type="button" onClick={a.open} aria-label="Notifications" className="relative grid h-9 w-8 place-items-center"><Heart size={23} strokeWidth={1.8}/>{a.unread>0&&<span className="absolute right-0 top-1 h-2.5 w-2.5 rounded-full bg-[#4266d8]"/>}</button>}
+export default function ActivityProvider({children}:{children:ReactNode}){
+ const pathname=usePathname(),[data,setData]=useState<Payload|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState(false),[visible,setVisible]=useState(false),[followed,setFollowed]=useState<string[]>([]),[busy,setBusy]=useState<string|null>(null);
+ const generation=useRef(0);
+ const load=useCallback(async()=>{const run=++generation.current;setLoading(true);setError(false);setData(null);setFollowed([]);
+  try{const db=createClient();const {data:{user}}=await db.auth.getUser();if(!user||user.is_anonymous){if(run===generation.current)setData({events:[],suggestions:[],viewer:null,checkedAt:""});return;}const {data:result,error}=await db.rpc("load_activity_v1");if(error)throw error;if(run===generation.current)setData(result as Payload);}
+  catch{if(run===generation.current)setError(true);}finally{if(run===generation.current)setLoading(false);}
+ },[]);
+ useEffect(()=>{setVisible(false);void load();return()=>{generation.current++;};},[pathname,load]);
+ useEffect(()=>{if(!visible||!data?.viewer||!data.events.some(e=>e.unread))return;const db=createClient();
+  void db.from("activity_read_state").upsert({user_id:data.viewer,read_through:data.checkedAt},{onConflict:"user_id"}).then(({error})=>{if(!error)setData(d=>d&&d.checkedAt===data.checkedAt?{...d,events:d.events.map(e=>({...e,unread:false}))}:d);});
+ },[visible,data]);
+ const unread=data?.events.filter(e=>e.unread).length||0;
+ async function follow(p:Suggestion){if(busy)return;setBusy(p.id);try{const r=await toggleFollowUser(p.id);setFollowed(v=>r.following?[...v,p.id]:v.filter(i=>i!==p.id));}catch{setError(true);}finally{setBusy(null);}}
+ return <Context.Provider value={{unread,open:()=>setVisible(true)}}>{children}<Dialog open={visible} onOpenChange={setVisible}><DialogContent showCloseButton={false} className="flex max-h-[85dvh] w-[calc(100%-1rem)] max-w-[460px] flex-col overflow-hidden rounded-xl border border-white/10 bg-[#111216] p-0 text-white"><header className="flex items-center justify-between border-b border-white/10 px-5 py-4"><DialogTitle className="text-xl font-bold">Notifications</DialogTitle><button aria-label="Close" onClick={()=>setVisible(false)}><X size={23}/></button></header><div className="min-h-0 overflow-y-auto px-4 pb-5">
+ {loading?<div className="space-y-4 py-5">{Array.from({length:5},(_,i)=><div key={i} className="flex animate-pulse items-center gap-3"><div className="h-11 w-11 rounded-full bg-white/10"/><div className="flex-1 space-y-2"><div className="h-3 w-3/4 rounded bg-white/10"/><div className="h-2 w-1/2 rounded bg-white/10"/></div></div>)}</div>:error?<div className="py-8 text-center text-sm">Could not load activity. <button onClick={()=>void load()} className="text-[#8ea4ff]">Retry</button></div>:!data?.viewer?<a href="/auth/login" className="block py-8 text-center text-[#8ea4ff]">Log in to see notifications</a>:<>
+ <h3 className="pb-3 pt-4 font-semibold">Recent activity</h3>{!data.events.length&&<p className="py-5 text-sm text-white/50">No recent notifications.</p>}{data.events.map(e=><div key={e.event_id} className="flex items-center gap-3 py-3"><a href={"/"+encodeURIComponent(e.username)}><img src={avatar(e.avatar_url)} alt="" className="h-11 w-11 rounded-full object-cover"/></a><a href={path(e)} className="min-w-0 flex-1 text-sm"><b>{e.username}</b> {e.kind==="follow"?"started following you.":e.kind==="like"?"liked your "+(e.media_type==="image"?"photo":e.media_type==="carousel"?"post":"video")+".":"shared a new "+(e.media_type==="image"?"photo":e.media_type==="carousel"?"post":"video")+"."} <span className="text-white/45">{relativePostTime(e.created_at)}</span></a>{e.preview&&/^https:\/\/media\.goongram\.com\//.test(e.preview)&&<a href={path(e)}><img src={e.preview} alt="" className="h-11 w-11 rounded object-cover"/></a>}{e.unread&&<div className="h-2 w-2 rounded-full bg-[#4266d8]"/>}</div>)}
+ <h3 className="border-t border-white/10 pb-3 pt-4 font-semibold">Suggested for you</h3>{data.suggestions.map(p=><div className="flex items-center gap-3 py-2" key={p.id}><a href={"/"+encodeURIComponent(p.username)}><img src={avatar(p.avatar_url)} alt="" className="h-10 w-10 rounded-full object-cover"/></a><a href={"/"+encodeURIComponent(p.username)} className="min-w-0 flex-1 truncate text-sm font-semibold">{p.username} {p.verified&&<Check size={13} className="inline text-[#8ea4ff]"/>}</a><button disabled={!!busy} onClick={()=>void follow(p)} className="rounded-md bg-[#4266d8] px-3 py-1.5 text-xs font-semibold">{followed.includes(p.id)?"Following":"Follow"}</button></div>)}</>}
+ </div></DialogContent></Dialog></Context.Provider>;
+}

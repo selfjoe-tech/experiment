@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { getUserProfileFromCookies } from "@/lib/actions/auth";
 
+import { ActivityButton, useActivity } from "@/app/components/activity/ActivityProvider";
 import SearchOverlay from "@/app/components/search/SearchOverlay";
 import ProfileMenuContent from "@/app/components/profile/ProfileMenuContent";
 import { usePwa } from "@/app/components/pwa/PwaProvider";
@@ -32,6 +33,7 @@ function useViewer() {
 const NAV: Array<{ label: string; href: string; icon: LucideIcon }> = [
   { label: "Home", href: "/", icon: Home },
   { label: "Search", href: "#search", icon: Search },
+  { label: "Notifications", href: "#activity", icon: Heart },
   { label: "Explore", href: "/explore/videos", icon: Compass },
   { label: "Reels", href: "/reels", icon: Clapperboard },
   {label:"Messages",href:"https://messages.goongram.com/",icon:MessageCircle},
@@ -58,6 +60,7 @@ export function DesktopNavigation() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [navExpanded, setNavExpanded] = useState(false);
+  const activity=useActivity();
 
   useEffect(() => { setProfileOpen(false); setSearchOpen(false); }, [pathname]);
 
@@ -75,9 +78,9 @@ export function DesktopNavigation() {
       <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto [scrollbar-width:none]" aria-label="Main navigation">
         {NAV.filter(item => (!installed || item.href !== "/app") && (item.label !== "Messages" || process.env.NEXT_PUBLIC_DM_ENABLED !== "false")).map(({ label, href, icon: Icon }) => {
           const selected = isActive(pathname, href) || (href === "/monetization" && pathname.startsWith("/earn"));
-          const onClick = href === "#search" ? () => setSearchOpen(true) : undefined;
+          const onClick = href === "#search" ? () => setSearchOpen(true) : href==="#activity"?activity.open:undefined;
           const cls = `group flex h-[52px] w-full shrink-0 items-center gap-4 rounded-lg px-3 text-[15px] transition-colors duration-150 hover:bg-white/[.075] focus-visible:outline-2 focus-visible:outline-[#8ea4ff] ${navExpanded ? "justify-start" : "justify-center"} ${selected ? "bg-white/[.065] font-semibold text-white" : "font-normal text-white/80"}`;
-          const inner = <><Icon size={25} strokeWidth={selected ? 2.5 : 1.8} className="shrink-0" /><span className={navExpanded ? "min-w-0 truncate whitespace-nowrap" : "hidden"}>{label}</span></>;
+          const inner = <><span className="relative"><Icon size={25} strokeWidth={selected ? 2.5 : 1.8} className="shrink-0" />{href==="#activity"&&activity.unread>0&&<span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-[#4266d8]"/>}</span><span className={navExpanded ? "min-w-0 truncate whitespace-nowrap" : "hidden"}>{label}</span></>;
           return onClick ? <button key={label} type="button" aria-label={label} onClick={onClick} className={cls}>{inner}</button>
             : <a key={label} href={href} rel={label==="Messages"?"noreferrer":undefined} aria-label={label} aria-current={selected ? "page" : undefined} className={cls}>{inner}</a>;
         })}
@@ -152,6 +155,7 @@ export function MobileNavigation({ hidden = false }: { hidden?: boolean }) {
       </a>
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
         <button type="button" aria-label="Search" onClick={() => setSearchOpen(true)} className="grid h-9 w-8 place-items-center"><Search size={23} strokeWidth={1.8}/></button>
+        <ActivityButton/>
 
         <button type="button" aria-label="Open menu" onClick={() => setMenuOpen(true)} className="grid h-9 w-8 place-items-center"><Menu size={24} strokeWidth={1.8}/></button>
         <a href={viewer.username ? `/${encodeURIComponent(viewer.username)}` : "/auth/login"}
