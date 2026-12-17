@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { relativePostTime as timeAgo } from "@/lib/postTime";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
@@ -23,16 +24,6 @@ import VideoOptionsModal from "@/app/components/feed/VideoOptionsModal";
 
 function compact(num: number) {
   return new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(num);
-}
-
-function timeAgo(date: string) {
-  const diff = Math.max(0, Date.now() - Date.parse(date));
-  if (!Number.isFinite(diff)) return "";
-  if (diff < 60_000) return "now";
-  if (diff < 3_600_000) return Math.floor(diff / 60_000) + "m";
-  if (diff < 86_400_000) return Math.floor(diff / 3_600_000) + "h";
-  if (diff < 604_800_000) return Math.floor(diff / 86_400_000) + "d";
-  return new Date(date).toLocaleDateString();
 }
 
 function remainingTime(seconds: number): string {
@@ -322,7 +313,7 @@ export default function PostCard({ post, viewerId, prioritizeImage = false, pres
                 <a href={`/${encodeURIComponent(post.username)}`} className="truncate hover:underline">{post.username}</a>
                 {post.verified && <span aria-label="Verified creator" className="shrink-0 text-sky-300"><Check size={14}/></span>}
               </div>
-              <time dateTime={post.createdAt} title={new Date(post.createdAt).toLocaleString()}
+              <time dateTime={post.createdAt}
                 className="mt-0.5 block text-[11px] text-white/80 drop-shadow-md">
                 {timeAgo(post.createdAt)}
               </time>

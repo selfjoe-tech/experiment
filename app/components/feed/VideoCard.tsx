@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { noteInterest } from "@/lib/client/homeInterests";
+import { relativePostTime } from "@/lib/postTime";
 import { useRecommendationWatchTime } from "@/app/hooks/useRecommendationWatchTime";
 import Link from "next/link";
 import React, { startTransition, useEffect, useRef, useState } from "react";
@@ -832,6 +833,7 @@ useEffect(() => {
             <span className="max-w-[160px] truncate text-sm font-bold drop-shadow-md">@{video.username}</span>
             {video.verified && <VerifiedBadgeIcon/>}
           </Link>
+          {!isSponsored && video.createdAt && <time dateTime={video.createdAt} className="shrink-0 text-[11px] text-white/75">{relativePostTime(video.createdAt)}</time>}
           {!isSponsored && video.ownerId && video.ownerId !== currentId && (
             <button type="button" onClick={() => void handleFollowClick()}
               disabled={followLoading} aria-pressed={isFollowing}
