@@ -42,7 +42,7 @@ export async function POST(req:NextRequest){
  }
  const admin=getSupabaseAdmin();
  if(b.action==="reserve"||b.action==="text"){
-  const {count,error}=await admin.from("stories").select("id",{count:"exact",head:true}).eq("owner_id",user.id).gt("expires_at",new Date().toISOString());if(error)throw error;if((count||0)>=20)return response({error:"You can add up to 20 stories in 24 hours."},429);
+  const {count,error:countError}=await admin.from("stories").select("id",{count:"exact",head:true}).eq("owner_id",user.id).gt("expires_at",new Date().toISOString());if(countError)throw countError;if((count||0)>=20)return response({error:"You can add up to 20 stories in 24 hours."},429);
   const body=typeof b.body==="string"?b.body.trim().slice(0,500):null,background=typeof b.background==="string"&&/^#[0-9a-f]{6}$/i.test(b.background)?b.background:"#202124";
   if(b.action==="text"){if(!body)return response({error:"Enter story text."},400);const {error}=await admin.from("stories").insert({owner_id:user.id,kind:"text",body,background,published:true});if(error)throw error;return response({ok:true});}
   const type=typeof b.contentType==="string"?b.contentType:"",size=Number(b.size),ext=validTypes[type];const kind=type.startsWith("video/")?"video":"image";if(!ext||!Number.isSafeInteger(size)||size<1||size>(kind==="video"?100:20)*1024*1024)return response({error:"Unsupported file or size."},400);
