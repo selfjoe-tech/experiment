@@ -329,6 +329,7 @@ export async function fetchVideoById(mediaId: number): Promise<Video | null> {
     avatar: data.owner?.avatar_url ?? "/avatar-placeholder.png",
     likes: data.like_count ?? 0,
     views: data.view_count ?? 0,
+    ownerId: data.owner?.id,
     verified: data.owner?.verified,
     hashtags: tags,
   } satisfies Video;
@@ -579,17 +580,17 @@ export async function fetchWatchSuggestions(options: {
   limit?: number;
 }): Promise<Video[]> {
   const { excludeMediaId, excludeIds = [], limit = 6 } = options;
-  if (!Number.isSafeInteger(excludeMediaId) || excludeMediaId <= 0) return [];
+  if (!Number.isSafeInteger(excludeMediaId) || excludeMediaId < 0) return [];
   const safeLimit = Math.min(8, Math.max(1, Math.floor(limit)));
-  const excluded = [...new Set([excludeMediaId, ...excludeIds.filter(id=>Number.isSafeInteger(id)&&id>0)])].slice(0,100);
+  const excluded = [...new Set([excludeMediaId,...excludeIds].filter(id=>Number.isSafeInteger(id)&&id>0))].slice(0,100);
   const [viewer,preferences] = await Promise.all([getCurrentUserId(),getEffectivePreferences()]);
   const session = readInterests(viewer);
   const affinity = await loadHomeAffinity(supabase,viewer,session);
   const baseQuery = () => {
     let q = supabase.from("media").select(`id,owner_id,storage_path,title,description,like_count,view_count,created_at,tags,
       owner:profiles!media_owner_id_fkey(id,username,avatar_url,verified)`)
-      .eq("media_type","video").not("storage_path","is",null)
-      .not("id","in","("+excluded.join(",")+")");
+      .eq("media_type","video").not("storage_path","is",null);
+    if(excluded.length)q=q.not("id","in","("+excluded.join(",")+")");
     return preferences.length===1?q.eq("audience",preferences[0]):q.in("audience",preferences);
   };
   const requests = [

@@ -1,5 +1,6 @@
 
 "use client";
+import StoryComposer from "@/app/components/stories/StoryComposer";
 
 import { useRef, useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -39,6 +40,8 @@ type PostFlow =
   | null;
 
 export default function UploadPage() {
+  const [storyMode,setStoryMode]=useState(false);
+  useEffect(()=>{if(new URLSearchParams(window.location.search).get("story")==="1")setStoryMode(true);},[]);
   const router = useRouter();
   const sp = useSearchParams();
 
@@ -256,6 +259,7 @@ export default function UploadPage() {
     setPostFlow(null);setVideoFile(null);setVideoUrl(null);setImageFiles([]);setCarouselFiles(files);
   }
 
+  if(storyMode)return <StoryComposer close={()=>{setStoryMode(false);window.history.replaceState(null,"","/upload");}}/>;
   if(carouselFiles.length>0 && !postFlow){
     return <CarouselUploadPreview files={carouselFiles} onChange={setCarouselFiles} onBack={()=>setCarouselFiles([])} onNext={ordered=>{
       if(ordered.length===1&&ordered[0].type.startsWith("video/")){void handlePickVideo(ordered[0]);return;}
@@ -392,6 +396,7 @@ export default function UploadPage() {
       </header>
 
       <div className="mx-auto max-w-[680px] px-4 py-6">
+        <div className="mb-6 grid grid-cols-2 gap-2 rounded-xl border border-white/10 p-1 text-sm font-semibold"><button className="rounded-lg bg-white/10 py-2.5" type="button">Post</button><button type="button" onClick={()=>setStoryMode(true)} className="rounded-lg py-2.5 hover:bg-white/10">Story</button></div>
         <p className="text-center text-white/90 text-base mb-6">
           Select one photo or video, or choose multiple files to create a carousel.
         </p>

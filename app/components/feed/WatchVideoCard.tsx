@@ -1,4 +1,5 @@
 "use client";
+import {StoryAvatar} from "@/app/components/stories/StoryProvider";
 
 import Image from "next/image";
 import { noteInterest } from "@/lib/client/homeInterests";
@@ -402,8 +403,11 @@ export default function WatchVideoCard({
     };
   }, [video.ownerId]);
 
+  const [followError,setFollowError]=useState("");
   const handleFollowClick = async () => {
-    if (!video.ownerId) return;
+    if (!video.ownerId || isSponsored || followLoading || video.ownerId===currentId) return;
+    if(!currentId){window.location.assign("/auth/login?redirect="+encodeURIComponent(window.location.pathname));return;}
+    setFollowError("");
 
     setFollowLoading(true);
 
@@ -413,6 +417,7 @@ export default function WatchVideoCard({
       setIsFollowing(result.following);
     } catch (error) {
       console.error("toggleFollowUser error", error);
+      setFollowError("Could not update follow. Try again.");
     } finally {
       setFollowLoading(false);
     }
@@ -1394,29 +1399,7 @@ export default function WatchVideoCard({
         {/* Creator */}
 
         <div className="flex items-center gap-3 min-w-0">
-          <a href={`/${video.username}`}>
-            <div
-              className="
-                h-10
-                w-10
-                shrink-0
-                overflow-hidden
-                rounded-full
-                bg-white/60
-              "
-            >
-              <Image
-                src={
-                  video.avatar ||
-                  "/avatar-placeholder.png"
-                }
-                alt={`Goon Gram avatar by ${video.username}`}
-                width={40}
-                height={40}
-                className="h-full w-full object-cover"
-              />
-            </div>
-          </a>
+          <StoryAvatar username={video.username} src={video.avatar} ownerId={video.ownerId} size={44}/>
 
           <a
             href={`/${video.username}`}
@@ -1433,11 +1416,12 @@ export default function WatchVideoCard({
             </div>
           </a>
 
-          {video.ownerId !== currentId && (
+          {!isSponsored && video.ownerId && video.ownerId !== currentId && (
             <button
               type="button"
               onClick={handleFollowClick}
               disabled={followLoading}
+              aria-pressed={isFollowing}
               className={`
                 shrink-0
                 rounded-full
@@ -1465,6 +1449,7 @@ export default function WatchVideoCard({
           )}
         </div>
 
+        {followError && <p role="alert" className="text-xs text-red-200">{followError}</p>}
         {/* Sponsored label */}
 
         {isSponsored && (

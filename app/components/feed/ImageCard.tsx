@@ -1,5 +1,6 @@
 // app/components/explore/ImageCard.tsx
 "use client";
+import {StoryAvatar} from "@/app/components/stories/StoryProvider";
 import { relativePostTime } from "@/lib/postTime";
 
 import {
@@ -468,17 +469,7 @@ export default function ImageCard({
       <div className="absolute inset-x-3 bottom-3 z-30 space-y-2">
         {/* creator row */}
         <div className="flex items-center gap-3">
-          <a href={`/${username}`}>
-            <div className="h-10 w-10 rounded-full bg-white/60 overflow-hidden">
-              <Image
-                src={avatar}
-                alt={username}
-                width={40}
-                height={40}
-                className="h-full w-full object-cover"
-              />
-            </div>
-          </a>
+          <StoryAvatar username={username} src={avatar} ownerId={data?.ownerId} size={44}/>
 
           <div className="flex items-center gap-3 min-w-0">
             <a href={`/${username}`}>
