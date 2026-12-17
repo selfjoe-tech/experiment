@@ -30,3 +30,7 @@ dialog.dialog-body *{min-width:0}
 .recipient-picker[open]{overflow-x:hidden;overflow-y:hidden}
 
 .dialog-body.confirmation-dialog{width:min(92vw,400px)}.confirm-copy{padding:8px 20px 18px;font-size:14px;line-height:1.5;color:#d0d0d0}.confirm-actions{display:flex;gap:10px;padding:0 14px 18px}.dialog-body .confirm-actions button{flex:1;width:auto;margin:0;border:0;border-radius:20px;padding:12px;font-weight:600}.confirm-actions .primary{background:#1d9bf0;color:white}.confirm-actions .secondary{background:#262626;color:white}
+
+/* Match the main site's compact scrollbars. */
+*{scrollbar-width:thin;scrollbar-color:#4266d8 transparent}
+@supports selector(::-webkit-scrollbar){*{scrollbar-width:auto;scrollbar-color:auto}*::-webkit-scrollbar{width:3px;height:3px}*::-webkit-scrollbar-track{background:transparent}*::-webkit-scrollbar-thumb{background:#4266d8;border-radius:999px}}

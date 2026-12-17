@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Eye, Loader2, MoreVertical, Play, RefreshCw } from "lucide-react";
 import type { Video } from "@/app/components/feed/types";
+import { relativePostTime, exactPostDate } from "@/lib/postTime";
 import { fetchVideoById, fetchWatchSuggestions, registerView } from "@/lib/actions/mediaFeed";
 import WatchVideoCard from "@/app/components/feed/WatchVideoCard";
 import WatchDesktopShell from "@/app/components/feed/layout/WatchDesktopShell";
@@ -67,6 +68,7 @@ function SuggestionCard({ video }: { video: Video }) {
           {video.verified && <VerifiedBadgeIcon />}
         </a>
         <span className="inline-flex shrink-0 items-center gap-1 text-white/60">
+          {video.createdAt && <time dateTime={video.createdAt}>{relativePostTime(video.createdAt)}</time>}
           <Eye size={13} /> {compact(video.views)}
         </span>
       </div>
@@ -115,7 +117,7 @@ function WatchRecommendations({ mediaId }: { mediaId: number }) {
     setLoadingMore(true);
     setError("");
     try {
-      const result = await fetchWatchSuggestions({ excludeMediaId: mediaId, page: 1, limit: MORE_SUGGESTIONS });
+      const result = await fetchWatchSuggestions({ excludeMediaId: mediaId, excludeIds: videos.map(item=>item.mediaId), limit: MORE_SUGGESTIONS });
       setVideos(previous => [...previous, ...result.filter(video => !previous.some(item => item.mediaId === video.mediaId))]);
       setLoadedExtra(true);
       setCanLoadMore(false);
@@ -229,6 +231,7 @@ export default function WatchClient({ mediaId, startAtSeconds = 0 }: { mediaId: 
                   className="mx-auto aspect-[9/16] max-w-none border border-white/10 shadow-[0_20px_90px_rgba(0,0,0,.55)] lg:aspect-auto lg:h-[min(82dvh,900px)] lg:max-w-none"
                   startAtSeconds={startAtSeconds}
                   isMuted={muted} toggleMute={() => setMuted(value => !value)}/>}
+            {video?.createdAt && !loading && !error && <time dateTime={video.createdAt} className="mt-3 block text-xs text-white/60">Published {exactPostDate(video.createdAt)}</time>}
           </section>
           {/* Same established sponsor zones; unrelated to player playback. */}
           <div className="relative isolate z-0 min-w-0 border-t border-white/10 pt-6 lg:border-t-0 lg:pt-[178px]">

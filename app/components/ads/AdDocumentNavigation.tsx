@@ -23,7 +23,7 @@ function pageContainsPublisherAds(pathname: string): boolean {
 // infrequent and separate from authentication, uploads and account actions.
 const AD_BREAK_PATH = "/ad-break";
 const AD_BREAK_CHANCE = 0.50;
-const AD_BREAK_COOLDOWN_MS = 10 * 60 * 1000;
+const AD_BREAK_COOLDOWN_MS = 60 * 1000;
 const AD_BREAK_LAST_SHOWN_KEY = "goongram:last-navigation-ad-break:v1";
 
 function shouldShowNavigationAdBreak(next: URL): boolean {
@@ -100,8 +100,13 @@ export default function AdDocumentNavigation() {
     // that bypass the click handler. The new document resets the pathname ref,
     // so no refresh loop occurs.
     if (previousPathname.current === pathname) return;
+    const previous = previousPathname.current;
     previousPathname.current = pathname;
-    if (pageContainsPublisherAds(pathname)) window.location.reload();
+    if (!pageContainsPublisherAds(pathname)) return;
+    const destination = new URL(window.location.href);
+    if (previous !== AD_BREAK_PATH && pageContainsPublisherAds(previous) && shouldShowNavigationAdBreak(destination)) {
+      window.location.replace(AD_BREAK_PATH + "?next=" + encodeURIComponent(destination.pathname + destination.search + destination.hash));
+    } else window.location.reload();
   }, [pathname]);
 
   return null;

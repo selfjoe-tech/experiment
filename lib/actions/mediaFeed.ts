@@ -2,6 +2,9 @@
 "use client";
 
 import { rankFeed, type Affinity } from "@/lib/feedRanking";
+import { rankHome } from "@/lib/homeRanking";
+import { loadHomeAffinity } from "@/lib/homeAffinityQuery";
+import { readInterests } from "@/lib/client/homeInterests";
 import { createClient } from "@/lib/supabase/client";
 
 const supabase = createClient();
@@ -129,7 +132,7 @@ export async function fetchTrendingVideosBatch(opts: {
   return rankFeed(results.flatMap(result => result.error ? [] : result.data ?? []), limit, affinity).map(row => {
     const owner = Array.isArray(row.owner) ? row.owner[0] : row.owner;
     return {
-      id: String(row.id), mediaId: Number(row.id), src: buildPublicUrl(row.storage_path),
+      id: String(row.id), mediaId: Number(row.id), createdAt: row.created_at, src: buildPublicUrl(row.storage_path),
       title: row.title ?? "", description: row.description ?? "", username: owner?.username ?? "unknown",
       avatar: owner?.avatar_url ?? "/avatar-placeholder.png", likes: Number(row.like_count ?? 0),
       views: Number(row.view_count ?? 0), hashtags: row.tags ?? [], verified: Boolean(owner?.verified),
@@ -267,6 +270,7 @@ export async function fetchVideoForEmbed(
   return {
     id: String(data.id),
     mediaId: data.id as number,
+    createdAt: data.created_at,
     src: publicUrl,
     title: data.title,
     description: data.description ?? "",
@@ -317,6 +321,7 @@ export async function fetchVideoById(mediaId: number): Promise<Video | null> {
   return {
     id: String(data.id),
     mediaId: data.id as number,
+    createdAt: data.created_at,
     src: publicUrl,
     title: data.title,
     description: data.description ?? "",
@@ -396,6 +401,7 @@ export async function fetchVideosByTagBatch(opts: {
     return {
       id: String(row.id),
       mediaId: row.id as number,
+      createdAt: row.created_at,
       src: publicUrl,
       title: row.title,
       description: row.description ?? "",
@@ -414,6 +420,7 @@ export async function fetchVideosByTagBatch(opts: {
 
 export type ImageMedia = {
   id: string;
+  createdAt?: string | null;
   mediaId: number;
   src: string;
   title: string;
@@ -488,6 +495,7 @@ export async function fetchImageById(
   return {
     id: String(data.id),
     mediaId: data.id as number,
+    createdAt: data.created_at,
     src: publicUrl,
     title: data.title ?? "",
     description: data.description ?? "",
@@ -523,7 +531,7 @@ export async function fetchFollowingVideosBatch({ limit, excludeIds = [] }: ForY
   const excluded = new Set(excludeIds);
   return (data ?? []).filter(row => !excluded.has(Number(row.id))).map(row => {
     const owner = Array.isArray(row.owner) ? row.owner[0] : row.owner;
-    return { id:String(row.id), mediaId:Number(row.id),src:buildPublicUrl(row.storage_path),title:row.title??"",description:row.description??"",username:owner?.username??"unknown",avatar:owner?.avatar_url??"/avatar-placeholder.png",likes:Number(row.like_count??0),views:Number(row.view_count??0),hashtags:row.tags??[],verified:Boolean(owner?.verified),ownerId:owner?.id } satisfies Video;
+    return { id:String(row.id), mediaId:Number(row.id),createdAt:row.created_at,src:buildPublicUrl(row.storage_path),title:row.title??"",description:row.description??"",username:owner?.username??"unknown",avatar:owner?.avatar_url??"/avatar-placeholder.png",likes:Number(row.like_count??0),views:Number(row.view_count??0),hashtags:row.tags??[],verified:Boolean(owner?.verified),ownerId:owner?.id } satisfies Video;
   });
 }
 
@@ -566,45 +574,43 @@ export async function registerAdView(adId: string): Promise<void> {
  */
 export async function fetchWatchSuggestions(options: {
   excludeMediaId: number;
+  excludeIds?: number[];
   page?: number;
   limit?: number;
 }): Promise<Video[]> {
-  const { excludeMediaId, page = 0, limit = 6 } = options;
+  const { excludeMediaId, excludeIds = [], limit = 6 } = options;
   if (!Number.isSafeInteger(excludeMediaId) || excludeMediaId <= 0) return [];
   const safeLimit = Math.min(8, Math.max(1, Math.floor(limit)));
-  const safePage = Math.min(1, Math.max(0, Math.floor(page)));
-
-  const { data, error } = await supabase.from("media")
-    .select(`
-      id, storage_path, title, description, like_count, view_count, tags,
-      owner:profiles!media_owner_id_fkey (
-        id, username, avatar_url, verified
-      )
-    `)
-    .eq("media_type", "video")
-    .neq("id", excludeMediaId)
-    .not("storage_path", "is", null)
-    .order("view_count", { ascending: false })
-    .order("created_at", { ascending: false })
-    .range(safePage * safeLimit, (safePage + 1) * safeLimit - 1);
-
-  if (error) throw new Error(error.message || "Could not load more videos.");
-
-  return (data ?? []).filter(row => Boolean(row.storage_path)).map(row => {
-    const owner = Array.isArray(row.owner) ? row.owner[0] : row.owner;
-    return {
-      id: String(row.id),
-      mediaId: Number(row.id),
-      src: buildPublicUrl(row.storage_path),
-      title: row.title ?? "",
-      description: row.description ?? "",
-      username: owner?.username ?? "unknown",
-      avatar: owner?.avatar_url ?? "/avatar-placeholder.png",
-      ownerId: owner?.id,
-      verified: Boolean(owner?.verified),
-      likes: Number(row.like_count ?? 0),
-      views: Number(row.view_count ?? 0),
-      hashtags: row.tags ?? [],
-    } satisfies Video;
+  const excluded = [...new Set([excludeMediaId, ...excludeIds.filter(id=>Number.isSafeInteger(id)&&id>0)])].slice(0,100);
+  const [viewer,preferences] = await Promise.all([getCurrentUserId(),getEffectivePreferences()]);
+  const session = readInterests(viewer);
+  const affinity = await loadHomeAffinity(supabase,viewer,session);
+  const baseQuery = () => {
+    let q = supabase.from("media").select(`id,owner_id,storage_path,title,description,like_count,view_count,created_at,tags,
+      owner:profiles!media_owner_id_fkey(id,username,avatar_url,verified)`)
+      .eq("media_type","video").not("storage_path","is",null)
+      .not("id","in","("+excluded.join(",")+")");
+    return preferences.length===1?q.eq("audience",preferences[0]):q.in("audience",preferences);
+  };
+  const requests = [
+    baseQuery().order("created_at",{ascending:false}).order("id",{ascending:false}).limit(60),
+    baseQuery().order("like_count",{ascending:false,nullsFirst:false}).order("id",{ascending:false}).limit(25),
+    baseQuery().order("view_count",{ascending:true,nullsFirst:true}).order("id",{ascending:false}).limit(25),
+  ];
+  if(affinity.topTags.length)requests.push(baseQuery().overlaps("tags",affinity.topTags).order("created_at",{ascending:false}).limit(35));
+  if(affinity.topCreators.length)requests.push(baseQuery().in("owner_id",affinity.topCreators).order("created_at",{ascending:false}).limit(25));
+  const results=await Promise.all(requests);
+  if(results[0].error)throw Error("Could not load more videos.");
+  const key="goongram:watch-suggestions:v2:"+(viewer||"guest");
+  let recentIds:number[]=[];
+  try{const parsed=JSON.parse(sessionStorage.getItem(key)||"[]");if(Array.isArray(parsed))recentIds=parsed.filter(x=>Number.isSafeInteger(x)&&x>0).slice(0,48);}catch{}
+  const rows=rankHome(results.flatMap(result=>result.error?[]:result.data??[]),safeLimit,affinity,Date.now(),Math.random,{recentIds});
+  try{sessionStorage.setItem(key,JSON.stringify([...new Set([...rows.map(row=>Number(row.id)),...recentIds])].slice(0,48)));}catch{}
+  return rows.map(row=>{
+    const owner=Array.isArray(row.owner)?row.owner[0]:row.owner;
+    return {id:String(row.id),mediaId:Number(row.id),src:buildPublicUrl(row.storage_path),
+      title:row.title??"",description:row.description??"",username:owner?.username??"unknown",
+      avatar:owner?.avatar_url??"/avatar-placeholder.png",ownerId:owner?.id,verified:Boolean(owner?.verified),
+      likes:Number(row.like_count??0),views:Number(row.view_count??0),hashtags:row.tags??[],createdAt:row.created_at} satisfies Video;
   });
 }

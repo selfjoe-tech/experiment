@@ -1,4 +1,5 @@
 import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
+import { relativePostTime } from "@/lib/postTime";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import DesktopShell from "@/app/components/feed/layout/DesktopShell";
@@ -47,7 +48,7 @@ export default async function PublicImagePage({params}:Props){
      {creator&&<a href={`/${encodeURIComponent(creator)}`} className="text-sm font-semibold text-white/75 hover:underline">@{creator}</a>}
      <h1 className="mt-2 text-2xl font-semibold tracking-tight">{name}</h1>
      <time dateTime={item.created_at} className="mt-2 block text-xs text-white/50">
-      Published {new Date(item.created_at).toLocaleDateString("en-US",{dateStyle:"medium"})}
+      {relativePostTime(item.created_at)}
      </time>
     </header>
     <figure className="overflow-hidden rounded-lg bg-black">

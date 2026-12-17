@@ -10,6 +10,7 @@ import {
   type HomeFeedMode, type HomePost,
 } from "@/lib/actions/homeFeed";
 import { HOME_ROTATION_COOKIE, parseHomeRotation, mergeHomeRotation } from "@/lib/homeRotation";
+import { readInterests } from "@/lib/client/homeInterests";
 import { getUserIdFromCookies } from "@/lib/actions/auth";
 import { useAutoHideHeader } from "@/app/hooks/useAutoHideHeader";
 import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
@@ -113,8 +114,9 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
     if (!viewerLoaded) return;
     if (skipFirstLoad.current && mode === "forYou") {
       skipFirstLoad.current = false;
-      // The initial server-rendered batch already represents page zero.
-      return;
+      // Keep the SSR batch for new sessions. A returning viewer may have
+      // newer watch/like signals than the server can access from cookies.
+      if(!readInterests(viewerId).length)return;
     }
     session.current += 1;
     const token = session.current;

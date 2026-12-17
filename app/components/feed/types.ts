@@ -5,6 +5,7 @@ export type FeedTab = "trending" | "following" | "new" | "forYou";
 export type Video = {
   id: string;
   mediaId: number;
+  createdAt?: string | null;
   src: string;
   title: string;
   description: string;
