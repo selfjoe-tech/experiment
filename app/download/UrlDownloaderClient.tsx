@@ -233,7 +233,7 @@ export default function UrlDownloaderClient() {
         // Resolve this public social post on Goongram's existing Vercel
         // function, then transfer video bytes using the visitor's browser.
         const data = await postJson("/api/external-download/link", {
-          url: target.url, quality: selectedQuality,
+          url: target.url, quality: selectedQuality,ticket:target.info.ticket,
         }) as { downloadUrl?: string; filename?: string; fallbackUrl?: string | null };
         if (!data.downloadUrl) throw new Error("The extractor did not return a video file.");
 
@@ -319,7 +319,7 @@ export default function UrlDownloaderClient() {
 
       {!!error && <div role="alert"
         className="flex gap-3 rounded-xl border border-rose-500/25 bg-rose-500/[.08] p-4 text-[13px] leading-6 text-rose-100">
-        <CircleAlert size={18} className="mt-0.5 shrink-0" /><p>{error}</p>
+        <CircleAlert size={18} className="mt-0.5 shrink-0" /><div><p>{error}</p>{parseExternalVideoUrl(url) && <a href={parseExternalVideoUrl(url)!.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 underline underline-offset-2">Open original post <ExternalLink size={13}/></a>}</div>
       </div>}
 
       {!!target && <section aria-label="Video download options"
