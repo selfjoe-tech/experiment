@@ -71,10 +71,13 @@ function providerError(status: number, body: Record<string, unknown>): Extractor
   // Do not retry a confirmed unavailable/restricted post (including tombstones).
   const tombstone = obj(body.status);
   const reason = [body.message, tombstone.type, tombstone.reason, tombstone.text].filter(x => typeof x === "string").join(" ");
-  if (status === 401 || status === 403 || tombstone.type === "tombstone" ||
+  if (tombstone.type === "tombstone" ||
       /private|protected|restricted|withheld|suspended|deleted|login|age.restrict/i.test(reason)) {
     return new ExtractorError("This post is private, deleted, or otherwise unavailable. Only accessible public videos can be downloaded.", 403, "POST_UNAVAILABLE", status);
   }
+  // A bare HTTP denial can be a provider/API failure, not proof that the post is private.
+  // Do not retry around access denials or use authenticated/private endpoints.
+  if (status === 401 || status === 403) return new ExtractorError("The video provider refused this request. If the original post is publicly accessible, try again later or use its authorized download link.", 502, "PROVIDER_ACCESS_DENIED", status);
   if (status === 404) return new ExtractorError("The video provider could not find this post. Confirm that the original public post still opens, then try again.", 422, "UPSTREAM_NOT_FOUND", status);
   if (status === 429) return new ExtractorError("The video provider is busy. Please try again later.", 429, "PROVIDER_BUSY", status);
   return new ExtractorError("The video provider is temporarily unavailable. Try again shortly.", 502, "PROVIDER_ERROR", status);

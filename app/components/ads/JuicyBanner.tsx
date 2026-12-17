@@ -74,22 +74,27 @@ export default function JuicyBanner({ zone, width, height, enabled = true }: Pro
 
     log("waiting-for-visibility");
     const observe = () => {
-      if (!ageAllowed() || document.visibilityState !== "visible") return;
-      // Submit already-visible fixed placements synchronously, before waiting
-      // for the asynchronous observer and potentially the vendor loader.
-      const r = wrapper.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight &&
-          r.right > 0 && r.left < window.innerWidth && wrapper.getClientRects().length &&
-          wrapper.closest("[data-feed-ad-slot=sitewide-bottom-banner]")) {
-        request();
-        return;
+      if (submitted.has(zone) || !ageAllowed() || document.visibilityState !== "visible") return;
+      // Queue visible slots during the effect, before the root loader starts.
+      // Intersect scroll-clipping ancestors too: horizontally offscreen groups
+      // must not be counted as visible or requested just because they exist.
+      const viewport = wrapper.closest<HTMLElement>("[data-publisher-zone]") ?? wrapper;
+      const rect = viewport.getBoundingClientRect();
+      let left=Math.max(0,rect.left),right=Math.min(window.innerWidth,rect.right);
+      let top=Math.max(0,rect.top),bottom=Math.min(window.innerHeight,rect.bottom);
+      for(let parent=viewport.parentElement;parent && parent!==document.body;parent=parent.parentElement){
+        const style=getComputedStyle(parent),bounds=parent.getBoundingClientRect();
+        if(/hidden|clip|auto|scroll/.test(style.overflowX)){left=Math.max(left,bounds.left);right=Math.min(right,bounds.right);}
+        if(/hidden|clip|auto|scroll/.test(style.overflowY)){top=Math.max(top,bounds.top);bottom=Math.min(bottom,bounds.bottom);}
+      }
+      if(right>left && bottom>top && viewport.getClientRects().length && getComputedStyle(viewport).visibility!=="hidden"){
+        request();return;
       }
       if (typeof IntersectionObserver === "undefined") return;
       observation?.disconnect();
       observation = new IntersectionObserver(entries => {
         if (entries.some(entry => entry.isIntersecting && entry.intersectionRatio > 0)) request();
       });
-      const viewport = wrapper.closest<HTMLElement>("[data-publisher-zone]") ?? wrapper;
       observation.observe(viewport);
     };
     if (ageGate && !ageAllowed()) {
@@ -102,6 +107,7 @@ export default function JuicyBanner({ zone, width, height, enabled = true }: Pro
     const onLoader = () => {
       if (debug) console.info("[Goon Gram ads] loader event", zone, wrapper.dataset.adStatus);
       if (document.documentElement.dataset.juicyLoader === "error" && submitted.has(zone) && !node.childElementCount) log("vendor-script-error");
+      else if (!submitted.has(zone)) observe();
     };
     window.addEventListener("goongram:juicy-loader", onLoader);
     document.addEventListener("visibilitychange", observe);

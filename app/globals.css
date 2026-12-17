@@ -22,8 +22,8 @@ html, body, * {
 html::-webkit-scrollbar,
 body::-webkit-scrollbar,
 *::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 3px;
+  height: 3px;
 }
 
 html::-webkit-scrollbar-track,
@@ -430,3 +430,9 @@ html.dark { background: var(--background); }
 
 :is(button,a):is([class~="bg-[#ec4899]"],[class~="bg-[#ff365e]"],[class~="bg-[#f472b6]"],[class~="bg-[#db2777]"],[class~="bg-[#ff4081]"],[style*="background-color: pink"],[style*="background-color:pink"]) { background-color: #4266d8 !important; color: white; }
 :is(button,a):is([class~="bg-[#ec4899]"],[class~="bg-[#ff365e]"],[class~="bg-[#f472b6]"],[class~="bg-[#db2777]"],[class~="bg-[#ff4081]"],[style*="background-color: pink"],[style*="background-color:pink"]):hover { background-color: #3555bd !important; }
+
+/* Chromium and Safari honor exact scrollbar width; Firefox uses its native thin size. */
+@supports selector(::-webkit-scrollbar) {
+ html, body, * { scrollbar-width: auto; scrollbar-color: auto; }
+ .scrollbar-none, [class~="[scrollbar-width:none]"] { scrollbar-width: none; }
+}
