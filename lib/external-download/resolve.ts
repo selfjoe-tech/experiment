@@ -71,7 +71,7 @@ function providerError(status: number, body: Record<string, unknown>): Extractor
   // Do not retry a confirmed unavailable/restricted post (including tombstones).
   const tombstone = obj(body.status);
   const reason = [body.message, tombstone.type, tombstone.reason, tombstone.text].filter(x => typeof x === "string").join(" ");
-  if (/private|protected|restricted|withheld|suspended|deleted|login|age.restrict/i.test(reason)) {
+  if (/private|protected|restricted|withheld|suspended|deleted|login|age.restrict|not.authorized|forbidden|blocked|removed/i.test(reason)) {
     return new ExtractorError("This post is private, deleted, or otherwise unavailable. Only accessible public videos can be downloaded.", 403, "POST_UNAVAILABLE", status);
   }
   if (tombstone.type === "tombstone") return new ExtractorError("The video provider could not retrieve this post. Confirm the original public post is still available.", 422, "UPSTREAM_UNAVAILABLE", status);

@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { readVideoTicket, issueVideoTicket } from "@/lib/external-download/ticket";
 import { NextResponse } from "next/server";
 import { parseExternalVideoUrl, parseVideoQuality } from "@/lib/external-download";
 import { downloadFilename, ExtractorError, isSafeProxySource, resolveExternalVideo, selectSource } from "@/lib/external-download/resolve";
@@ -7,13 +8,13 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-async function getLink(url: unknown, rawQuality: unknown) {
+async function getLink(url: unknown, rawQuality: unknown, ticket?: unknown) {
   const parsed = parseExternalVideoUrl(url);
   if (!parsed) return NextResponse.json({ error: "Invalid video post link." }, { status: 400 });
   const quality = parseVideoQuality(rawQuality);
   if (quality === null) return NextResponse.json({ error: "Invalid resolution." }, { status: 400 });
   try {
-    const video = await resolveExternalVideo(parsed.url);
+    const video = readVideoTicket(ticket, parsed.url) ?? await resolveExternalVideo(parsed.url);
     const source = selectSource(video, quality);
     const filename = downloadFilename(parsed.platform, parsed.url).replace(/\.mp4$/, source.quality === "best" ? ".mp4" : "-" + source.quality + "p.mp4");
 
@@ -24,11 +25,13 @@ async function getLink(url: unknown, rawQuality: unknown) {
     let fallbackUrl: string | null = null;
     if (secret && isSafeProxySource(source.url, parsed.platform)) {
       const expires = Math.floor(Date.now() / 1000) + 120;
-      const message = [parsed.url, String(quality), String(expires)].join("\n");
+      const relayTicket=issueVideoTicket(parsed.url,{...video,title:"",uploader:null,thumbnail:null,qualityOptions:[],qualities:[],sources:[source]});
+      const message = [parsed.url, String(quality), String(expires),relayTicket||""].join("\n");
       const signature = createHmac("sha256", secret).update(message).digest("hex");
       const params = new URLSearchParams({
         url: parsed.url, quality: String(quality),
         expires: String(expires), signature,
+        ...(relayTicket?{ticket:relayTicket}:{}),
       });
       fallbackUrl = "/api/external-download/file?" + params.toString();
     }
@@ -45,7 +48,7 @@ async function getLink(url: unknown, rawQuality: unknown) {
 
 export async function POST(request: Request) {
   const data = await request.json().catch(() => null);
-  return getLink(data?.url, data?.quality);
+  return getLink(data?.url, data?.quality,data?.ticket);
 }
 
 // Preview-only extraction probe, disabled on live production.

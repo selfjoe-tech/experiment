@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { readVideoTicket } from "@/lib/external-download/ticket";
 import { parseExternalVideoUrl, parseVideoQuality } from "@/lib/external-download";
 import {
   downloadFilename, EXTRACTOR_USER_AGENT, isSafeProxySource,
@@ -30,18 +31,19 @@ export async function GET(request: Request) {
   const quality = search.get("quality") || "best";
   const expires = search.get("expires") || "";
   const signature = search.get("signature") || "";
+  const ticket=search.get("ticket")||"";
   const parsed = parseExternalVideoUrl(raw);
   const selectedQuality = parseVideoQuality(quality);
   if (!parsed || selectedQuality === null) return bad("Invalid video request.");
   if (!/^\d{10}$/.test(expires) || Number(expires) < Date.now() / 1000 ||
       Number(expires) > Date.now() / 1000 + 120) return bad("Download link expired.", 403);
   const secret = process.env.VIDEO_DOWNLOADER_SECRET || process.env.SUPABASE_SECRET_KEY;
-  if (!secret || !validSignature([parsed.url, quality, expires].join("\n"), signature, secret)) {
+  if (!secret || !validSignature([parsed.url, quality, expires,ticket].join("\n"), signature, secret)) {
     return bad("Unauthorized download link.", 403);
   }
 
   try {
-    const info = await resolveExternalVideo(parsed.url);
+    const info = readVideoTicket(ticket,parsed.url) ?? await resolveExternalVideo(parsed.url);
     const source = selectSource(info, selectedQuality);
     if (!isSafeProxySource(source.url, parsed.platform)) return bad("This media host does not support the download relay.", 422);
 

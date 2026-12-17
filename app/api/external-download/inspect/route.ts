@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { ExtractorError, resolveExternalVideo } from "@/lib/external-download/resolve";
+import { issueVideoTicket } from "@/lib/external-download/ticket";
+import { parseExternalVideoUrl } from "@/lib/external-download";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,7 +12,8 @@ async function inspect(input: unknown) {
     const info = await resolveExternalVideo(input);
     // Do not expose raw third-party URLs until the user chooses a quality.
     const { sources: _sources, ...publicInfo } = info;
-    return NextResponse.json(publicInfo, {
+    const parsed = parseExternalVideoUrl(input);
+    return NextResponse.json({...publicInfo, ticket:parsed?issueVideoTicket(parsed.url,info):null}, {
       headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
     });
   } catch (error) {

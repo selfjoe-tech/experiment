@@ -22,6 +22,7 @@ export type ExternalVideoInfo = {
   platform: ExternalPlatform;
   qualities: VideoQuality[];
   qualityOptions: QualityOption[];
+  ticket?: string | null;
 };
 
 const ALLOWED_HOSTS: Record<string, ExternalPlatform> = {
