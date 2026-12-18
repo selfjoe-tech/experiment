@@ -300,9 +300,6 @@ export default function SettingsClient({ initialProfile }: Props) {
     });
   };
 
-  // verified/links (keep TS happy even if SettingsProfile type hasn’t been updated yet)
-  const verified = !!(initialProfile as any).verified;
-  const initialLinks = ((initialProfile as any).links ?? {}) as any;
 
   return (
     <div className="space-y-6">
@@ -434,10 +431,7 @@ export default function SettingsClient({ initialProfile }: Props) {
 
       {/* CREATOR LINKS SECTION */}
       <Section title="Creator links" defaultOpen={false}>
-        <VerifiedLinksEditor
-          verified={verified}
-          initialLinks={initialLinks}
-        />
+        <VerifiedLinksEditor initialLinks={initialProfile.links} />
         
       </Section>
 

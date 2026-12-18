@@ -9,6 +9,7 @@ export type SettingsProfile = {
   avatarUrl: string | null;
   bio: string | null;
   verified: boolean;
+  links?: Record<string, string>;
 };
 
 export type SettingsFieldErrors = {
@@ -37,7 +38,7 @@ export async function getSettingsProfile(): Promise<SettingsProfile | null> {
 
   const { data, error } = await auth.supabase
     .from("profiles")
-    .select("username, avatar_url, bio, verified")
+    .select("username, avatar_url, bio, verified, links")
     .eq("id", auth.user.id)
     .maybeSingle();
 
@@ -51,6 +52,7 @@ export async function getSettingsProfile(): Promise<SettingsProfile | null> {
     avatarUrl: data.avatar_url,
     bio: data.bio,
     verified: Boolean(data.verified),
+    links: data.links ?? {},
   };
 }
 

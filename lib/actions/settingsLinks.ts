@@ -26,16 +26,12 @@ export async function updateProfileLinks(input: Record<string, string>) {
 
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("id, username, verified")
+    .select("id, username")
     .eq("id", user.id)
     .single();
 
   if (profileError || !profile) {
     throw new Error("Profile not found.");
-  }
-
-  if (!profile.verified) {
-    throw new Error("Only verified creators can edit links.");
   }
 
   const cleaned: Partial<Record<ProviderKey, string>> = {};
@@ -61,7 +57,7 @@ export async function updateProfileLinks(input: Record<string, string>) {
     throw new Error("Failed to update links.");
   }
 
-  revalidatePath("/settings");
+  revalidatePath("/edit-profile");
   if (profile.username) revalidatePath(`/${profile.username}`);
 
   return { ok: true, links: cleaned };

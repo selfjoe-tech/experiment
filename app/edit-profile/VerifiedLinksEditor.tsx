@@ -1,13 +1,12 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { Info, X, AlertCircle, BadgeCheck, Lock } from "lucide-react";
+import { Info, X, AlertCircle, BadgeCheck, Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 import { PROVIDERS, type ProviderKey, type LinkState } from "@/app/components/verify/providers";
 import { updateProfileLinks } from "@/lib/actions/settingsLinks";
-import { VerifiedBadgeIcon } from "../components/icons/VerifiedBadgeIcon";
 
 const PINK_BTN = "bg-pink-500 hover:bg-pink-600 text-black font-semibold rounded-full";
 
@@ -16,10 +15,9 @@ function pickActiveProviders(links: Partial<LinkState>): ProviderKey[] {
 }
 
 export default function VerifiedLinksEditor(props: {
-  verified: boolean;
   initialLinks?: Partial<LinkState> | null;
 }) {
-  const { verified, initialLinks } = props;
+  const { initialLinks } = props;
 
   const [links, setLinks] = useState<LinkState>(() => {
     const base: any = {};
@@ -69,27 +67,6 @@ export default function VerifiedLinksEditor(props: {
     return out;
   }, [links]);
 
-  if (!verified) {
-    return (
-      <section className="rounded-2xl bg-[#121212] border border-white/10 px-4 py-5 sm:px-6 sm:py-6">
-        <div className="flex items-start gap-3">
-          <div className="h-9 w-9 rounded-full bg-white/5 border border-white/10 flex items-center justify-center">
-            <Lock className="h-4 w-4 text-white/70" />
-          </div>
-          <div className="space-y-2">
-            <h2 className="text-base sm:text-lg font-semibold">Creator links</h2>
-            <p className="text-sm text-white/70">
-              Only <span className="font-semibold">verified</span> creators can add external links.
-            </p>
-            <a href="/verify" className="text-pink-500 underline text-sm">
-              Go verify your account
-            </a>
-          </div>
-        </div>
-      </section>
-    );
-  }
-
   return (
     <section className="rounded-2xl bg-[#121212] border border-white/10 px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-7">
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,2.2fr)]">
@@ -97,7 +74,7 @@ export default function VerifiedLinksEditor(props: {
         <div>
           <div className="flex items-center gap-3">
             <div className="h-8 w-8 rounded-full border border-white/40 flex items-center justify-center text-sm">
-              <VerifiedBadgeIcon />
+              <Link2 size={16} aria-hidden="true" />
             </div>
             <h2 className="text-base sm:text-lg font-semibold">Creator links</h2>
           </div>
