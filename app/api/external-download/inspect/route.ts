@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ExtractorError, resolveExternalVideo } from "@/lib/external-download/resolve";
+import { ExtractorError, resolveExternalMedia } from "@/lib/external-download/resolve";
 import { issueVideoTicket } from "@/lib/external-download/ticket";
 import { parseExternalVideoUrl } from "@/lib/external-download";
 
@@ -9,16 +9,18 @@ export const maxDuration = 60;
 
 async function inspect(input: unknown) {
   try {
-    const info = await resolveExternalVideo(input);
-    // Do not expose raw third-party URLs until the user chooses a quality.
-    const { sources: _sources, ...publicInfo } = info;
+    const media = await resolveExternalMedia(input);
     const parsed = parseExternalVideoUrl(input);
-    return NextResponse.json({...publicInfo, ticket:parsed?issueVideoTicket(parsed.url,info):null}, {
+    const items = media.map(info => {
+      const {sources: _sources, ...details} = info;
+      return {...details, ticket:parsed ? issueVideoTicket(parsed.url,info) : null};
+    });
+    return NextResponse.json({...items[0], items}, {
       headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
     });
   } catch (error) {
     const status = error instanceof ExtractorError ? error.status : 502;
-    const message = error instanceof ExtractorError ? error.message : "Video extraction is currently unavailable.";
+    const message = error instanceof ExtractorError ? error.message : "Media extraction is currently unavailable.";
     const code = error instanceof ExtractorError ? error.code : "INTERNAL_ERROR";
     console.warn("[external-download/inspect] lookup failed", { code, status, upstreamStatus: error instanceof ExtractorError ? error.upstreamStatus ?? null : null });
     return NextResponse.json({ error: message, code }, {

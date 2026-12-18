@@ -2,21 +2,23 @@ import { createHmac } from "node:crypto";
 import { readVideoTicket, issueVideoTicket } from "@/lib/external-download/ticket";
 import { NextResponse } from "next/server";
 import { parseExternalVideoUrl, parseVideoQuality } from "@/lib/external-download";
-import { downloadFilename, ExtractorError, isSafeProxySource, resolveExternalVideo, selectSource } from "@/lib/external-download/resolve";
+import { mediaFilename, ExtractorError, isSafeProxySource, resolveExternalVideo, selectSource } from "@/lib/external-download/resolve";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-async function getLink(url: unknown, rawQuality: unknown, ticket?: unknown) {
+async function getLink(url: unknown, rawQuality: unknown, ticket?: unknown, itemId?: unknown) {
   const parsed = parseExternalVideoUrl(url);
   if (!parsed) return NextResponse.json({ error: "Invalid video post link." }, { status: 400 });
   const quality = parseVideoQuality(rawQuality);
   if (quality === null) return NextResponse.json({ error: "Invalid resolution." }, { status: 400 });
   try {
-    const video = readVideoTicket(ticket, parsed.url) ?? await resolveExternalVideo(parsed.url);
+    const id = typeof itemId === "string" ? itemId : undefined;
+    const cached = readVideoTicket(ticket, parsed.url);
+    const video = cached && (!id || cached.itemId === id) ? cached : await resolveExternalVideo(parsed.url,id);
     const source = selectSource(video, quality);
-    const filename = downloadFilename(parsed.platform, parsed.url).replace(/\.mp4$/, source.quality === "best" ? ".mp4" : "-" + source.quality + "p.mp4");
+    const filename = mediaFilename(parsed.url,video,source);
 
     // Existing Supabase server secret is used only to authenticate the
     // short-lived optional fallback. It is never exposed to the browser.
@@ -48,7 +50,7 @@ async function getLink(url: unknown, rawQuality: unknown, ticket?: unknown) {
 
 export async function POST(request: Request) {
   const data = await request.json().catch(() => null);
-  return getLink(data?.url, data?.quality,data?.ticket);
+  return getLink(data?.url, data?.quality,data?.ticket,data?.itemId);
 }
 
 // Preview-only extraction probe, disabled on live production.

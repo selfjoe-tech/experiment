@@ -2,8 +2,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { readVideoTicket } from "@/lib/external-download/ticket";
 import { parseExternalVideoUrl, parseVideoQuality } from "@/lib/external-download";
 import {
-  downloadFilename, EXTRACTOR_USER_AGENT, isSafeProxySource,
-  resolveExternalVideo, selectSource,
+  mediaFilename, EXTRACTOR_USER_AGENT, isSafeProxySource,
+  selectSource,
 } from "@/lib/external-download/resolve";
 
 export const runtime = "nodejs";
@@ -43,7 +43,8 @@ export async function GET(request: Request) {
   }
 
   try {
-    const info = readVideoTicket(ticket,parsed.url) ?? await resolveExternalVideo(parsed.url);
+    const info = readVideoTicket(ticket,parsed.url);
+    if (!info) return bad("Download expired. Select the item again.",403);
     const source = selectSource(info, selectedQuality);
     if (!isSafeProxySource(source.url, parsed.platform)) return bad("This media host does not support the download relay.", 422);
 
@@ -53,26 +54,28 @@ export async function GET(request: Request) {
       response = await fetch(currentUrl, {
         headers: {
           "User-Agent": EXTRACTOR_USER_AGENT,
-          Accept: "video/mp4,video/webm,application/octet-stream,*/*",
+          Accept: info.kind === "image" ? "image/jpeg,image/png,image/webp,image/gif" : "video/mp4,video/webm,application/octet-stream,*/*",
           Referer: parsed.platform === "redgifs" ? "https://www.redgifs.com/" : "https://x.com/",
         },
         cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(90000),
       });
       if (response.status === 301 || response.status === 302 || response.status === 307 || response.status === 308) {
         const location = response.headers.get("location");
-        if (!location) return bad("Video host returned an invalid redirect.", 502);
+        if (!location) return bad("Media host returned an invalid redirect.", 502);
         const redirected = new URL(location, currentUrl).href;
-        if (!isSafeProxySource(redirected, parsed.platform)) return bad("Video redirect was blocked.", 502);
+        if (!isSafeProxySource(redirected, parsed.platform)) return bad("Media redirect was blocked.", 502);
         currentUrl = redirected;
         continue;
       }
       break;
     }
-    if (!response || !response.ok || !response.body) return bad("Could not retrieve the video file from the source.", 502);
+    if (!response || !response.ok || !response.body) return bad("Could not retrieve the media file from the source.", 502);
     const mime = (response.headers.get("content-type") || "").toLowerCase();
     if (/text\/html|application\/json|mpegurl|dash\+xml|text\/xml/.test(mime)) return bad("The source returned a webpage or playlist, not a video file.", 422);
+    const image = info.kind === "image";
+    if (image && !/^image\/(jpeg|png|webp|gif)(;|$)/.test(mime)) return bad("Unexpected image format.",422);
     const length = Number(response.headers.get("content-length") || "0");
-    if (length > MAX_RELAY_BYTES) return bad("Video exceeds the relay size limit.", 413);
+    if (length > MAX_RELAY_BYTES) return bad("File exceeds the relay size limit.", 413);
 
     let transferred = 0;
     const limited = response.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
@@ -86,9 +89,9 @@ export async function GET(request: Request) {
       },
     }));
 
-    const filename = downloadFilename(parsed.platform, parsed.url).replace(/\.mp4$/, source.quality === "best" ? ".mp4" : "-" + source.quality + "p.mp4");
+    const filename = mediaFilename(parsed.url,info,source);
     const headers = new Headers({
-      "Content-Type": mime.startsWith("video/") ? mime : "application/octet-stream",
+      "Content-Type": image || mime.startsWith("video/") ? mime : "application/octet-stream",
       "Content-Disposition": "attachment; filename=\"" + filename + "\"",
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
@@ -97,6 +100,6 @@ export async function GET(request: Request) {
     if (length > 0) headers.set("Content-Length", String(length));
     return new Response(limited, { status: 200, headers });
   } catch {
-    return bad("The media host could not stream this video. Try another public post.", 502);
+    return bad("The media host could not stream this file. Try another public post.", 502);
   }
 }
