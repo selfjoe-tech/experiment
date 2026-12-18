@@ -2,17 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import NextTopLoader from "nextjs-toploader";
-import JuicyAdsLoader from "@/app/components/ads/JuicyAdsLoader";
-import AdDocumentNavigation from "@/app/components/ads/AdDocumentNavigation";
-import SitewideAd from "@/app/components/ads/SitewideAd";
-import AdultAgeGate from "@/app/components/age/AdultAgeGate";
-import AdBlockGate from "@/app/components/ads/AdBlockGate";
-import BottomAdBanner from "@/app/components/ads/BottomAdBanner";
-import VideoMenuGuard from "@/app/components/VideoMenuGuard";
-import PwaProvider from "@/app/components/pwa/PwaProvider";
-import ActivityProvider from "@/app/components/activity/ActivityProvider";
-import StoryProvider from "@/app/components/stories/StoryProvider";
-
+import SiteFrame from "@/app/components/SiteFrame";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -140,18 +130,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
 
         <SiteJsonLd />
-        <VideoMenuGuard />
-        <PwaProvider>
-        <AdultAgeGate>
-          <AdBlockGate>
-            <AdDocumentNavigation />
-            <JuicyAdsLoader />
-            <SitewideAd />
-            <ActivityProvider><StoryProvider>{children}</StoryProvider></ActivityProvider>
-            <BottomAdBanner/>
-          </AdBlockGate>
-        </AdultAgeGate>
-        </PwaProvider>
+        <SiteFrame>{children}</SiteFrame>
       </body>
     </html>
   );

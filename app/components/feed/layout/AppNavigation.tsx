@@ -12,6 +12,7 @@ import { getUserProfileFromCookies } from "@/lib/actions/auth";
 import {CountBadge,countLabel} from "@/app/components/activity/MessageAlerts";
 import { ActivityButton, useActivity } from "@/app/components/activity/ActivityProvider";
 import SearchOverlay from "@/app/components/search/SearchOverlay";
+import PolicyLinks from "@/app/components/PolicyLinks";
 import ProfileMenuContent from "@/app/components/profile/ProfileMenuContent";
 import { usePwa } from "@/app/components/pwa/PwaProvider";
 
@@ -243,6 +244,7 @@ export function MobileNavigation({ hidden = false }: { hidden?: boolean }) {
                 { href: "/download", icon: Download, label: "Video downloader" },
                 { href: "/ads", icon: Megaphone, label: "Advertise" },
               ]}/>
+            <PolicyLinks/>
           </div>
         </div>
       </div>
