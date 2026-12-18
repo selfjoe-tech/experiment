@@ -439,3 +439,10 @@ html.dark { background: var(--background); }
 
 /* Instagram-like native system typography; no proprietary font assets. */
 html,body,button,input,textarea,select{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+
+html[data-video-menu-guard] video {
+  -webkit-touch-callout: none;
+}
+html[data-video-menu-guard] video::-webkit-media-controls-download-button {
+  display: none;
+}

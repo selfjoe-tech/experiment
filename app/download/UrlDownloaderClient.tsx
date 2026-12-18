@@ -89,6 +89,7 @@ async function downloadInBrowser(
   filename: string,
   signal: AbortSignal,
   onProgress: (percent: number | null) => void,
+  downloads: Map<string, number>,
 ) {
   // Video bytes go straight from the media host to this visitor's device.
   // No Vercel proxy, VPS, third-party extraction service or uploaded user data.
@@ -137,6 +138,7 @@ async function downloadInBrowser(
   }
   if (!blob.size) throw new Error("The video file was empty.");
 
+  signal.throwIfAborted();
   const blobUrl = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = blobUrl;
@@ -145,7 +147,10 @@ async function downloadInBrowser(
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+  downloads.set(blobUrl, window.setTimeout(() => {
+    URL.revokeObjectURL(blobUrl);
+    downloads.delete(blobUrl);
+  }, 60_000));
 }
 
 export default function UrlDownloaderClient() {
@@ -158,7 +163,23 @@ export default function UrlDownloaderClient() {
   const [downloadStarted, setDownloadStarted] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
-  useEffect(() => () => abortRef.current?.abort(), []);
+  const downloads = useRef(new Map<string, number>());
+  useEffect(() => {
+    const pending = downloads.current;
+    const release = () => {
+      abortRef.current?.abort();
+      for (const [url, timer] of pending) {
+        window.clearTimeout(timer);
+        URL.revokeObjectURL(url);
+      }
+      pending.clear();
+    };
+    window.addEventListener("pagehide", release);
+    return () => {
+      window.removeEventListener("pagehide", release);
+      release();
+    };
+  }, []);
 
   function resetInput(next: string) {
     abortRef.current?.abort();
@@ -228,7 +249,7 @@ export default function UrlDownloaderClient() {
       if (target.kind === "direct") {
         const controller = new AbortController();
         abortRef.current = controller;
-        await downloadInBrowser(target.url, target.filename, controller.signal, setProgress);
+        await downloadInBrowser(target.url, target.filename, controller.signal, setProgress, downloads.current);
       } else {
         // Resolve this public social post on Goongram's existing Vercel
         // function, then transfer video bytes using the visitor's browser.
@@ -241,7 +262,7 @@ export default function UrlDownloaderClient() {
         const controller = new AbortController();
         abortRef.current = controller;
         try {
-          await downloadInBrowser(data.downloadUrl, filename, controller.signal, setProgress);
+          await downloadInBrowser(data.downloadUrl, filename, controller.signal, setProgress, downloads.current);
         } catch (directError) {
           if (controller.signal.aborted) throw directError;
           // Some platform CDNs block cross-origin browser fetches. Only
@@ -252,7 +273,7 @@ export default function UrlDownloaderClient() {
           setProgress(null);
           await downloadInBrowser(
             new URL(data.fallbackUrl, window.location.origin).toString(),
-            filename, controller.signal, setProgress,
+            filename, controller.signal, setProgress, downloads.current,
           );
         }
       }

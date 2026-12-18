@@ -8,6 +8,7 @@ import SitewideAd from "@/app/components/ads/SitewideAd";
 import AdultAgeGate from "@/app/components/age/AdultAgeGate";
 import AdBlockGate from "@/app/components/ads/AdBlockGate";
 import BottomAdBanner from "@/app/components/ads/BottomAdBanner";
+import VideoMenuGuard from "@/app/components/VideoMenuGuard";
 import PwaProvider from "@/app/components/pwa/PwaProvider";
 import ActivityProvider from "@/app/components/activity/ActivityProvider";
 import StoryProvider from "@/app/components/stories/StoryProvider";
@@ -139,6 +140,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
 
         <SiteJsonLd />
+        <VideoMenuGuard />
         <PwaProvider>
         <AdultAgeGate>
           <AdBlockGate>
