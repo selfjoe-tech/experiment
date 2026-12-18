@@ -1,9 +1,9 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import JuicyBanner from "@/app/components/ads/JuicyBanner";
-import { Mail } from "lucide-react";
+import { Mail, ChevronLeft, ChevronRight } from "lucide-react";
 import { usePathname } from "next/navigation";
 import AdDismissButton from "@/app/components/ads/AdDismissButton";
 import SitewideAd from "@/app/components/ads/SitewideAd";
@@ -85,6 +85,13 @@ export default function StaticPageAdPair({
   compactOnMobile?: boolean;
 } = {}) {
   const [closed, setClosed] = useState(false);
+  const track = useRef<HTMLDivElement>(null);
+  const step = (direction: number) => {
+    const row = track.current;
+    if (!row || row.children.length < 2) return;
+    const stride = row.children[1].getBoundingClientRect().left - row.children[0].getBoundingClientRect().left;
+    row.scrollBy({left:direction*stride,behavior:"smooth"});
+  };
   const pathname = usePathname();
   const showHomeLinks = pathname === "/";
   const groupReels = pathname === "/reels" && compactOnMobile;
@@ -93,18 +100,23 @@ export default function StaticPageAdPair({
   if (closed && !showHomeLinks && !groupReels) return null;
 
   return (
+    <>
     <aside
       aria-label="Sponsored advertisements"
-      className={`relative isolate z-0 w-full min-w-0 ${compactOnMobile ? "rounded-xl border border-white/15 bg-[#111216] p-2 shadow-xl lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none" : ""} ${closed && groupReels ? "hidden lg:block" : ""}`}
+      className={`relative isolate z-0 ${showHomeLinks ? "lg:[&_[data-publisher-zone]>div]:overscroll-y-auto" : ""} w-full min-w-0 ${compactOnMobile ? "rounded-xl border border-white/15 bg-[#111216] p-2 shadow-xl lg:rounded-none lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none" : ""} ${closed && groupReels ? "hidden lg:block" : ""}`}
     >
       {!closed && (
         <div className="mb-2 flex min-h-11 items-center justify-between gap-3">
-          
+          {showHomeLinks && <div className="hidden items-center gap-2 lg:flex">
+            <span className="mr-1 text-sm font-semibold">Sponsored</span>
+            <button type="button" aria-label="Previous ad group" onClick={()=>step(-1)} className="grid h-9 w-9 place-items-center rounded-full border border-white/15 hover:bg-white/10"><ChevronLeft size={17}/></button>
+            <button type="button" aria-label="Next ad group" onClick={()=>step(1)} className="grid h-9 w-9 place-items-center rounded-full border border-white/15 hover:bg-white/10"><ChevronRight size={17}/></button>
+          </div>}
           <AdDismissButton onClick={() => setClosed(true)} label="Close all advertisements"/>
         </div>
       )}
       {(!closed || groupReels) && (
-        <div className={`flex w-full flex-nowrap items-stretch gap-3 overflow-x-auto overscroll-x-contain pb-3 snap-x snap-mandatory [scrollbar-width:thin] ${compactOnMobile ? "rounded-md bg-black/20 lg:rounded-none lg:bg-transparent" : ""} ${closed ? "hidden lg:contents" : ""}`}>
+        <div ref={track} className={`flex w-full flex-nowrap items-stretch gap-3 overflow-x-auto overscroll-x-contain pb-3 snap-x snap-mandatory [scrollbar-width:thin] ${compactOnMobile ? "rounded-md bg-black/20 lg:rounded-none lg:bg-transparent" : ""} ${closed ? "hidden lg:contents" : ""}`}>
           {groupReels && <SitewideAd reelsGroup/>}
           {!closed && ZONES.map(zone => (
             <StaticAd key={zone.key} zone={zone} compactOnMobile={compactOnMobile}/>
@@ -112,13 +124,16 @@ export default function StaticPageAdPair({
         </div>
       )}
 
+    </aside>
       {/* These links belong to the home page, not the shared ad placement. */}
       {showHomeLinks && (
+        <div className="lg:mb-5 lg:flex lg:items-center lg:gap-4">
+        <SitewideAd homeRail/>
         <nav
           aria-label="Follow and contact Goon Gram"
-          className="mt-3 w-full min-w-0 border-t border-white/10 pt-3"
+          className="mt-3 w-full min-w-0 border-t border-white/10 pt-3 lg:mt-0 lg:border-0 lg:pt-0"
         >
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
             <a
               href="https://x.com/gooongram"
               target="_blank"
@@ -139,7 +154,8 @@ export default function StaticPageAdPair({
             </a>
           </div>
         </nav>
+        </div>
       )}
-    </aside>
+    </>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import PolicyLinks from "@/app/components/PolicyLinks";
 import Image from "next/image";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -127,8 +128,7 @@ export default function AdultAgeGate({ children }: { children: ReactNode }) {
                   id="adult-gate-description"
                   className="mx-auto mt-3 max-w-[315px] text-[13px] leading-[1.8] text-white/55 sm:text-[14px]"
                 >
-                  Goon Gram contains sexually explicit content intended only for adults.
-                  Confirm your age to continue.
+                  Goongram is an adults-only community for sharing sexually explicit photos and videos, following creators and exchanging private messages.
                 </p>
 
                 <div className="mt-8 flex flex-col gap-3">
@@ -152,8 +152,9 @@ export default function AdultAgeGate({ children }: { children: ReactNode }) {
 
                 <div className="mt-7 border-t border-white/[.09] pt-5">
                   <p className="mx-auto max-w-[300px] text-[11px] leading-[1.8] text-white/35">
-                    By entering, you confirm that you meet the minimum age requirement.
+                    <a href="/about" data-skip-ad-break="true" className="text-sm text-white/80 underline">About Goongram and account sign-in</a>
                   </p>
+                  <div className="mt-3 [&_nav]:justify-center"><PolicyLinks/></div>
                 </div>
               </div>
             </>

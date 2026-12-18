@@ -12,6 +12,7 @@ import { getUserProfileFromCookies } from "@/lib/actions/auth";
 import {CountBadge,countLabel} from "@/app/components/activity/MessageAlerts";
 import { ActivityButton, useActivity } from "@/app/components/activity/ActivityProvider";
 import SearchOverlay from "@/app/components/search/SearchOverlay";
+import PolicyLinks from "@/app/components/PolicyLinks";
 import ProfileMenuContent from "@/app/components/profile/ProfileMenuContent";
 import { usePwa } from "@/app/components/pwa/PwaProvider";
 
@@ -60,23 +61,25 @@ export function DesktopNavigation() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [navExpanded, setNavExpanded] = useState(false);
+  const [hovered, setNavExpanded] = useState(false);
+  const home = pathname === "/";
+  const navExpanded = home || hovered;
   const activity=useActivity();
 
   useEffect(() => { setProfileOpen(false); setSearchOpen(false); }, [pathname]);
 
   return <>
     <aside
-      onMouseEnter={() => setNavExpanded(true)}
+      onMouseEnter={home ? undefined : () => setNavExpanded(true)}
       onMouseLeave={() => setNavExpanded(false)}
-      onFocusCapture={() => setNavExpanded(true)}
-      className={`fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-white/10 bg-[#0b0d10] px-3 pb-5 pt-8 text-white transition-[width,box-shadow] duration-200 ease-out lg:flex ${navExpanded ? "w-[244px] shadow-[20px_0_55px_rgba(0,0,0,.32)]" : "w-[76px]"}`}
+      onFocusCapture={home ? undefined : () => setNavExpanded(true)}
+      className={`fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-white/10 bg-[#0b0d10] px-3 pb-5 pt-8 text-white transition-[width,box-shadow] duration-200 ease-out lg:flex ${home ? "w-[204px] xl:w-[244px] overscroll-y-contain overflow-y-auto" : navExpanded ? "w-[244px] shadow-[20px_0_55px_rgba(0,0,0,.32)]" : "w-[76px]"}`}
     >
       <a href="/" className={`mb-9 flex min-h-12 items-center ${navExpanded ? "justify-start px-3" : "justify-center"}`} aria-label="Goon Gram home">
         <Image unoptimized src="/icons/goon.png" width={150} height={65} alt="Goon Gram" className={`h-auto max-h-14 w-[145px] object-contain object-left ${navExpanded ? "block" : "hidden"}`} />
         <Image unoptimized src="/icons/logo7.png" width={42} height={42} alt="" aria-hidden="true" className={`h-10 w-10 object-contain ${navExpanded ? "hidden" : "block"}`} />
       </a>
-      <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto [scrollbar-width:none]" aria-label="Main navigation">
+      <nav className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-y-contain [scrollbar-width:none]" aria-label="Main navigation">
         {NAV.filter(item => (!installed || item.href !== "/app") && (item.label !== "Messages" || process.env.NEXT_PUBLIC_DM_ENABLED !== "false")).map(({ label, href, icon: Icon }) => {
           const selected = isActive(pathname, href) || (href === "/monetization" && pathname.startsWith("/earn"));
           const onClick = href === "#search" ? () => setSearchOpen(true) : href==="#activity"?activity.open:undefined;
@@ -241,6 +244,7 @@ export function MobileNavigation({ hidden = false }: { hidden?: boolean }) {
                 { href: "/download", icon: Download, label: "Video downloader" },
                 { href: "/ads", icon: Megaphone, label: "Advertise" },
               ]}/>
+            <PolicyLinks/>
           </div>
         </div>
       </div>

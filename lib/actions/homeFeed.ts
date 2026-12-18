@@ -195,14 +195,16 @@ export async function fetchHomeFeedBatch(options: {
     }));
 }
 
-export async function fetchSuggestedCreators(): Promise<SuggestedCreator[]> {
+export async function fetchSuggestedCreators(verifiedFirst = false): Promise<SuggestedCreator[]> {
   const userId = await viewerId();
 
-  const { data, error } = await supabase
+  const query = supabase
     .from("profiles")
     .select("id, username, avatar_url, verified, follower_count")
-    .not("username", "is", null)
-    .order("follower_count", { ascending: false })
+    .not("username", "is", null);
+  if (verifiedFirst) query.order("verified", { ascending: false, nullsFirst: false });
+  const {data,error} = await query
+    .order("follower_count", { ascending: false, nullsFirst: false })
     .limit(40);
   if (error) throw new Error(error.message);
 

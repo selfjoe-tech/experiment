@@ -14,6 +14,7 @@ import { HOME_ROTATION_COOKIE, parseHomeRotation, mergeHomeRotation } from "@/li
 import { readInterests } from "@/lib/client/homeInterests";
 import { getUserIdFromCookies } from "@/lib/actions/auth";
 import { useAutoHideHeader } from "@/app/hooks/useAutoHideHeader";
+import HomeDiscovery from "./HomeDiscovery";
 import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
 import PwaInstallBanner from "@/app/components/pwa/PwaInstallBanner";
 
@@ -155,13 +156,13 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
 
 
 
-  return <div className="min-h-screen overflow-x-hidden bg-[#0b0d10] text-white">
+  return <div className="min-h-screen overflow-x-hidden lg:overflow-visible bg-[#0b0d10] text-white">
     <DesktopShell/>
     <MobileChrome/>
     <div className="h-[58px] lg:hidden" aria-hidden="true"/>
-    <main className="min-h-screen pb-[calc(255px+env(safe-area-inset-bottom))] pt-0 lg:pb-52 lg:pl-[76px] lg:pr-4 lg:pt-0">
-      <div className="mx-auto flex w-full max-w-[1200px] flex-col items-center gap-4 px-0 pt-0 sm:px-6 lg:flex-row lg:items-start lg:justify-center lg:gap-6">
-        <section className="order-2 min-w-0 w-full max-w-[480px] lg:order-1">
+    <main className="min-h-screen pb-[calc(255px+env(safe-area-inset-bottom))] pt-0 lg:pb-0 lg:pl-[204px] xl:pl-[244px] lg:pt-0">
+      <div className="mx-auto flex w-full max-w-[1040px] flex-col items-center gap-4 px-0 pt-0 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_352px] lg:items-start lg:gap-0 lg:px-0 xl:grid-cols-[minmax(0,1fr)_384px]">
+        <section className="order-2 min-w-0 w-full max-w-[480px] lg:order-1 lg:mx-auto lg:max-w-[600px] lg:px-4 lg:pb-20 xl:px-7">
           <div className={`sticky top-[58px] z-30 border-b border-white/10 bg-[#0b0d10]/95 px-4 pb-2 pt-3 backdrop-blur-xl transition-all duration-300 sm:px-0 lg:top-0 ${hideFeedTabs ? "pointer-events-none -translate-y-full opacity-0" : "translate-y-0 opacity-100"}`}>
             <div className="flex items-center gap-7 text-sm">
               <button type="button" className={`relative pb-3 font-semibold transition-colors ${mode === "forYou" ? "text-white" : "text-white/45 hover:text-white"}`} onClick={() => setMode("forYou")}>For you{mode==="forYou"&&<span className="absolute inset-x-0 bottom-0 h-[2px] bg-white"/>}</button>
@@ -190,8 +191,9 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
         </section>
         {/* Ads live beside the feed on desktop, in a swipeable row above it on mobile.
             They never depend on For You / Following, pagination, or post state. */}
-        <div className="order-1 min-w-0 w-full max-w-[700px] border-b border-white/10 px-3 pb-4  sm:px-0 lg:sticky lg:top-0 lg:order-2 lg:w-[340px] lg:shrink-0 lg:border-b-0 lg:pt-[186px]">
+        <div role="region" aria-label="Ads and creator suggestions" className="order-1 min-w-0 w-full max-w-[700px] border-b border-white/10 px-3 pb-4  sm:px-0 lg:sticky lg:top-0 lg:order-2 lg:h-dvh lg:overflow-y-auto lg:overscroll-y-contain lg:border-b-0 lg:border-l lg:px-2 lg:pb-10 lg:pt-4 xl:px-5">
           <StaticPageAdPair/>
+          <HomeDiscovery posts={posts} viewerId={viewerId} viewerLoaded={viewerLoaded}/>
         </div>
       </div>
     </main>
