@@ -1,5 +1,6 @@
 import {createBrowserClient} from "@supabase/ssr";
-import {copyHistory,inspectPublicDevice} from "../crypto.mjs";
+import {historySync} from "../history-sync.mjs";
+import {inspectPublicDevice} from "../crypto.mjs";
 import {loadLocalDevice,enrollLocalDevice} from "../device-store.mjs";
 import {createInboxClient} from "../inbox-client.mjs";
 import {trustStore} from "../trust-store.mjs";
@@ -52,7 +53,11 @@ async function hiddenAlert(){
   note.onclick=()=>{window.focus();note.close();};
  }catch{}
 }
-async function start(){clearInterval(timer);notifications="Notification" in window&&Notification.permission==="granted";await trust.pinLocal(local);api=createInboxClient({client,account,local,getPinnedFingerprint:trust.getPinnedFingerprint,rememberFirstSeenDevice:async raw=>{const d=await inspectPublicDevice(raw);if(d.fingerprint!==raw.fingerprint)throw Error("Invalid device");await trust.pin(d,d.fingerprint);return d.fingerprint;}});await api.register();layout();await refresh();const target=new URL(location.href).searchParams.get("to");if(target){history.replaceState(null,"",location.pathname);await lookup(target); }timer=setInterval(()=>{if(!document.hidden&&!busy)void refresh();},6000);try{await client.realtime.setAuth();channel=client.channel("dm-account:"+account,{config:{private:true}}).on("broadcast",{event:"refresh"},()=>{if(document.hidden){void hiddenAlert();return;}if(refreshing||busy)refreshQueued=true;else void refresh();}).subscribe();}catch{}}
+async function start(){clearInterval(timer);notifications="Notification" in window&&Notification.permission==="granted";await trust.pinLocal(local);api=createInboxClient({client,account,local,getPinnedFingerprint:trust.getPinnedFingerprint,rememberFirstSeenDevice:async raw=>{const d=await inspectPublicDevice(raw);if(d.fingerprint!==raw.fingerprint)throw Error("Invalid device");await trust.pin(d,d.fingerprint);return d.fingerprint;}});await api.register();layout();await refresh();
+ const session=generation;
+ const sync=historySync({owner:account,source:local,store:trust,api,directory,rpc,active:()=>session===generation&&!document.hidden});
+ const syncWhenReady=()=>{if(!busy&&!refreshing)void sync().catch(()=>{});};
+ syncWhenReady();const target=new URL(location.href).searchParams.get("to");if(target){history.replaceState(null,"",location.pathname);await lookup(target); }timer=setInterval(()=>{if(!document.hidden&&!busy){syncWhenReady();void refresh();}},6000);try{await client.realtime.setAuth();channel=client.channel("dm-account:"+account,{config:{private:true}}).on("broadcast",{event:"refresh"},()=>{if(document.hidden){void hiddenAlert();return;}if(refreshing||busy)refreshQueued=true;else void refresh();}).subscribe();}catch{}}
 let prefs=new Map(),avatars=new Map(),previews=new Map(),filter="all",filterControl=null;
 const pref=(id)=>prefs.get(id)||{};
 const preferences=(action,args={})=>rpc("dm_conversation_preferences_v1",{action,args});
@@ -60,7 +65,7 @@ const paths={plus:"M12 5v14M5 12h14",back:"m15 18-6-6 6-6",more:"M5 12h.01M12 12
 function glyph(kind){const svg=document.createElementNS("http://www.w3.org/2000/svg","svg"),p=document.createElementNS("http://www.w3.org/2000/svg","path");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");p.setAttribute("d",paths[kind]||paths.more);svg.append(p);return svg;}
 function icon(parent,label,kind,fn,cls="icon"){const b=B(parent,"",fn,cls);b.append(glyph(kind));b.setAttribute("aria-label",label);b.title=label;return b;}
 function avatar(owner,large=false){const n=E("div","avatar"+(large?" large":""));n.textContent=username(owner)[0].toUpperCase();const url=avatars.get(owner);if(url){const img=E("img");img.src=url;img.alt="";img.referrerPolicy="no-referrer";img.onerror=()=>img.remove();n.append(img);}return n;}
-function layout(){root.replaceChildren();root.className="app"; const inbox=E("section","inbox"),ih=E("header","inbox-head");icon(ih,"New chat","plus",newChat);ih.append(E("h1","","Chat"));const filterSelect=E("select","filter");filterSelect.setAttribute("aria-label","Filter chats");for(const [v,t] of [["all","All"],["unread","Unread"],["requests","Requests"],["archived","Archived"]]){const o=E("option","",t);o.value=v;filterSelect.append(o);}filterControl=filterSelect;filterSelect.value=filter;filterSelect.onchange=()=>{filter=filterSelect.value;renderList();};ih.append(filterSelect);inbox.append(ih);B(inbox,"Sync history",syncDialog,"sync-link");inbox.append(E("p","preview-note","Messages and photos are end-to-end encrypted."));const sl=E("label","search");const magnifier=E("span","search-icon");magnifier.append(glyph("search"));sl.append(magnifier);search=E("input");search.placeholder="Search";search.setAttribute("aria-label","Search chats");search.oninput=renderList;sl.append(search);inbox.append(sl);listNode=E("div","chats");status=E("p","preview-note");status.setAttribute("role","status");inbox.append(listNode,status);
+function layout(){root.replaceChildren();root.className="app"; const inbox=E("section","inbox"),ih=E("header","inbox-head");icon(ih,"New chat","plus",newChat);ih.append(E("h1","","Chat"));const filterSelect=E("select","filter");filterSelect.setAttribute("aria-label","Filter chats");for(const [v,t] of [["all","All"],["unread","Unread"],["requests","Requests"],["archived","Archived"]]){const o=E("option","",t);o.value=v;filterSelect.append(o);}filterControl=filterSelect;filterSelect.value=filter;filterSelect.onchange=()=>{filter=filterSelect.value;renderList();};ih.append(filterSelect);inbox.append(ih);inbox.append(E("p","preview-note","Messages and photos are end-to-end encrypted."));const sl=E("label","search");const magnifier=E("span","search-icon");magnifier.append(glyph("search"));sl.append(magnifier);search=E("input");search.placeholder="Search";search.setAttribute("aria-label","Search chats");search.oninput=renderList;sl.append(search);inbox.append(sl);listNode=E("div","chats");status=E("p","preview-note");status.setAttribute("role","status");inbox.append(listNode,status);
  thread=E("section","thread");head=E("header","thread-head");timeline=E("div","timeline");composer=E("div","composer-area");context=E("div","context");const form=E("form");draft=E("textarea");draft.rows=1;draft.placeholder="Message";draft.maxLength=5000;draft.setAttribute("aria-label","Message");const file=E("input");file.type="file";file.accept="image/jpeg,image/png,image/webp";file.multiple=true;file.hidden=true;const attachButton=icon(form,"Attach photos","plus",()=>file.click());attachButton.id="attach-photo";form.append(file,draft);const send=E("button","send","Send");send.type="submit";form.append(send);composer.append(context,form);thread.append(head,timeline,composer);root.append(inbox,thread);
  file.onchange=()=>{attachment=Array.from(file.files).slice(0,4);if(attachment.some(f=>f.size>5*1024*1024)){attachment=[];msg("Maximum 5 MiB per photo.");}renderContext();file.value="";};
  draft.oninput=()=>{resizeDraft();if(room?.status==="accepted"&&Date.now()-lastTyping>4500){lastTyping=Date.now();void ui("typing",{conversation_id:room.id}).catch(()=>{});}};
@@ -81,59 +86,6 @@ function renderContext(){
    E("span","",edit?.body?.text||reply?.body?.text||(reply?"Photo":attachment.length+" attached")));
  context.append(preview);
  icon(context,"Cancel","close",()=>{if(edit)resetComposer();else{if(reply)reply=null;else attachment=[];renderContext();}draft.focus();});
-}
-function syncDialog(){
- const {d}=dialog("Sync history");
- const box=E("div","sync-box");
- d.append(box);
- box.append(E("p","","On the device with your older messages, open Sync history and enter this device’s code. Only use codes from your own devices."),
-   E("code","",local.publicDevice.fingerprint.slice(0,16)));
- const code=input(box,"Send my readable chat history to this device code");
- code.autocapitalize="none";code.spellcheck=false;
- const result=E("p","");result.setAttribute("role","status");
- B(box,"Send encrypted history",async()=>{
-   const session=generation,owner=account,source=local,clientApi=api,store=trust;
-   try{
-     const value=code.value.trim();
-     if(value.length!==16)throw Error();
-     const matches=(await directory(owner)).filter(r=>!r.revoked_at&&r.device.fingerprint.startsWith(value)&&r.device.device!==source.publicDevice.device);
-     if(matches.length!==1)throw Error();
-     const device=await inspectPublicDevice(matches[0].device);
-     if(!device.fingerprint.startsWith(value))throw Error();
-     await store.pin(device,device.fingerprint);
-     const target={device,expectedFingerprint:device.fingerprint};
-     let count=0,skipped=0;
-     result.textContent="Syncing… Keep this window open.";
-     for(const chat of await clientApi.inbox()){
-       let before;
-       while(true){
-         if(!d.open||session!==generation)return;
-         const page=await clientApi.fetch(chat,before);
-         if(!page.length)break;
-         for(let offset=0;offset<page.length;offset+=20){
-           const copies=[];
-           for(const row of page.slice(offset,offset+20)){
-             if(row.unsent_at)continue;
-             if(row.locked){skipped++;continue;}
-             await store.checkRevision(row);
-             copies.push({source:source.publicDevice.device,message_id:row.id,revision:row.version,packet:await copyHistory({local:source,target,row})});
-           }
-           if(!d.open||session!==generation)return;
-           if(copies.length){
-             const written=await rpc("dm_history_sync_v1",{target_id:device.device,copies});
-             count+=written;skipped+=copies.length-written;
-             result.textContent="Synced "+count+" messages…";
-           }
-         }
-         const cursor=page.at(-1).seq;
-         if(cursor==null||cursor===before)break;
-         before=cursor;
-       }
-     }
-     result.textContent="Synced "+count+" messages. "+(skipped?skipped+" unavailable. ":"")+"Reopen Messages on the receiving device.";
-   }catch{result.textContent="Sync incomplete. Check the other device’s code and your connection, then retry.";}
- },"primary");
- box.append(result);
 }
 const username=id=>names.get(id)||"Account";
 function rememberPerson(p){names.set(p.id,p.username);try{const u=new URL(p.avatar_url);if(u.origin==="https://media.goongram.com"&&!u.username&&!u.password)avatars.set(p.id,u.href);}catch{}}
@@ -162,7 +114,7 @@ function renderThread(){clean();head.replaceChildren();timeline.replaceChildren(
  composer.hidden=!(room.status==="accepted"||initial);timeline.append(E("div","notice",initial?"Send one message to start the conversation.":pending?"Message request":"Messages and photos are end-to-end encrypted."));
  if(pending){const n=E("div","request-banner");n.append(E("p","",room.requester===account?"Waiting for the recipient to accept your message.":"Accept to continue this conversation."));if(room.requester!==account){B(n,"Accept",async()=>{await api.accept(room);await refresh();},"primary");B(n,"Decline",async()=>{await api.decline(room);await refresh();});}timeline.append(n);}
  if(rows.length>=100&&rows.length<300)B(timeline,"Load older messages",async()=>{const oldest=rows.at(-1);const older=await api.fetch(room,oldest.seq);for(const r of older)if(!r.locked)try{await trust.checkRevision(r);}catch{r.locked=true;r.body=null;}rows.push(...older.filter(r=>!rows.some(x=>x.id===r.id)));renderThread();});
- for(const row of [...rows].reverse()){const line=E("div","message"+(row.sender===account?" mine":"")),b=E("div","bubble");line.id="message-"+row.id;if(row.unsent_at)b.textContent="Message unsent";else if(row.locked||!row.body)row.needsHistory?B(b,"Sync older messages",syncDialog,"sync-link"):b.textContent="Couldn’t verify this message.";else{if(row.body.replyTo){const original=rows.find(r=>r.id===row.body.replyTo);b.append(E("div","quote",original?.body?.text||"Original message unavailable"));}if(row.body.forwarded)b.append(E("div","meta","Forwarded"));mentions(b,row.body.text);for(const p of row.body.photos)B(b,"Open encrypted photo",async()=>{const bytes=await api.photo(room,row,p);const url=URL.createObjectURL(new Blob([bytes],{type:p.mime}));photoUrls.push(url);const im=E("img");im.src=url;im.alt="Photo";b.append(im);});if(row.edited_at)b.append(E("div","meta","Edited"));}line.append(b);B(line,"⋯",()=>options(row),"more");timeline.append(line);}const recent=rows[0];if(recent?.sender===account&&Number(peerState.peer_read_seq)>=Number(recent.seq))timeline.append(E("div","day","Seen"));timeline.scrollTop=timeline.scrollHeight;}
+ for(const row of [...rows].reverse()){const line=E("div","message"+(row.sender===account?" mine":"")),b=E("div","bubble");line.id="message-"+row.id;if(row.unsent_at)b.textContent="Message unsent";else if(row.locked||!row.body)b.textContent=row.needsHistory?"Waiting for encrypted history to sync…":"Couldn’t verify this message.";else{if(row.body.replyTo){const original=rows.find(r=>r.id===row.body.replyTo);b.append(E("div","quote",original?.body?.text||"Original message unavailable"));}if(row.body.forwarded)b.append(E("div","meta","Forwarded"));mentions(b,row.body.text);for(const p of row.body.photos)B(b,"Open encrypted photo",async()=>{const bytes=await api.photo(room,row,p);const url=URL.createObjectURL(new Blob([bytes],{type:p.mime}));photoUrls.push(url);const im=E("img");im.src=url;im.alt="Photo";b.append(im);});if(row.edited_at)b.append(E("div","meta","Edited"));}line.append(b);B(line,"⋯",()=>options(row),"more");timeline.append(line);}const recent=rows[0];if(recent?.sender===account&&Number(peerState.peer_read_seq)>=Number(recent.seq))timeline.append(E("div","day","Seen"));timeline.scrollTop=timeline.scrollHeight;}
 function dialog(title){const d=E("dialog");d.className="dialog-body";const top=E("div","dialog-head");top.append(E("h2","",title));const close=()=>{d.close();d.remove();};const closeButton=icon(top,"Close","close",close);closeButton.onclick=close;d.append(top);let outsidePointer=null,backdropReady=false;const outside=e=>{const r=d.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;};d.addEventListener("pointerdown",e=>{backdropReady=false;outsidePointer=e.isPrimary&&e.button===0&&outside(e)?e.pointerId:null;});d.addEventListener("pointerup",e=>{backdropReady=outsidePointer===e.pointerId&&outside(e);outsidePointer=null;});d.addEventListener("pointercancel",()=>{outsidePointer=null;backdropReady=false;});d.addEventListener("click",e=>{if(backdropReady&&outside(e)){e.stopPropagation();close();}backdropReady=false;});d.addEventListener("close",()=>d.remove(),{once:true});root.append(d);d.showModal();return {d,close};}
 function confirmDialog(message){
  const {d,close}=dialog("Confirm");d.classList.add("confirmation-dialog");d.append(E("p","confirm-copy",message));
