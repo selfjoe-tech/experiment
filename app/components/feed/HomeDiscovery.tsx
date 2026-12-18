@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BadgeCheck } from "lucide-react";
+import { DISCORD_INVITE, DiscordIcon, XIcon } from "@/app/components/ui/ContactUs";
+import { BadgeCheck, Mail } from "lucide-react";
 import { useActivity } from "@/app/components/activity/ActivityProvider";
 import { fetchSuggestedCreators, type HomePost, type SuggestedCreator } from "@/lib/actions/homeFeed";
 import PolicyLinks from "@/app/components/PolicyLinks";
@@ -71,6 +72,25 @@ export default function HomeDiscovery({ posts, viewerId, viewerLoaded }: {
       {people.length>3 && <button aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}
         className="block w-full rounded-b-2xl p-4 text-left text-sm text-[#8eaaff] hover:bg-white/5">{expanded?"Show less":"Show more"}</button>}
     </section>
-    <footer className="px-3 py-5"><PolicyLinks/></footer>
   </div>;
+}
+
+export function HomeSocials() {
+  const button = "flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[.045] text-xs font-medium text-white/85 transition hover:border-white/25 hover:bg-white/10 hover:text-white [&_svg]:size-4";
+  return (
+    <footer className="mt-3 space-y-3 text-center [&_nav]:justify-center">
+      <nav aria-label="Follow and contact Goongram" className="grid grid-cols-3 gap-2">
+        <a className={button} href="https://x.com/gooongram" target="_blank" rel="noopener noreferrer">
+          <XIcon /> X
+        </a>
+        <a className={button} href={DISCORD_INVITE} target="_blank" rel="noopener noreferrer">
+          <DiscordIcon /> Discord
+        </a>
+        <a className={button} href="mailto:contact@goongram.com">
+          <Mail aria-hidden="true" /> Email
+        </a>
+      </nav>
+      <PolicyLinks />
+    </footer>
+  );
 }
