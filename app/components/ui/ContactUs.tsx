@@ -12,7 +12,7 @@ export function XIcon(props: React.SVGProps<SVGSVGElement>) {
   );
 }
 
-export const DISCORD_INVITE = "https://discord.gg/MfS4rqQU";
+export const DISCORD_INVITE = "https://discord.gg/NBxZX8nJMP";
 
 export function DiscordIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
