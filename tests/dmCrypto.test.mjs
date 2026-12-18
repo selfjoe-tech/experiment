@@ -93,3 +93,23 @@ test("history transfer keeps the original sender and revision and requires the t
  await assert.rejects(open(await seal({text:"different"}),phone,{history}));
  await assert.rejects(open(envelope,phone,{history:async()=>({source:pin(bob),packet:"invalid"})}));
 });
+
+test("automatic history sync delivers a readable copy only to the active sibling device",async()=>{
+ const {historySync}=await import("../services/private-messaging/history-sync.mjs");
+ const phone=await createDevice(recipient);
+ const envelope=await seal({text});
+ const row={envelope,body:await open(envelope),id:metadata.id,seq:1,version:1};
+ const saved=[];
+ const sync=historySync({owner:recipient,source:bob,active:()=>true,
+  directory:async()=>[{device:bob.publicDevice},{device:alice.publicDevice},{device:phone.publicDevice},{device:{account:recipient},revoked_at:"yesterday"}],
+  api:{inbox:async()=>[{status:"accepted"}],fetch:async(_,before)=>before?[]:[row,{...row,unsent_at:"now"}]},
+  store:{pin:async d=>assert.equal(d.device,phone.publicDevice.device),checkRevision:async r=>assert.equal(r.id,row.id)},
+  rpc:async(name,args)=>{
+   assert.equal(name,"dm_history_sync_v1");assert.equal(args.target_id,phone.publicDevice.device);
+   if(args.ids)return [];
+   saved.push(...args.copies);return args.copies.length;
+  }});
+ await sync();await sync();
+ assert.equal(saved.length,1);
+ assert.equal((await open(envelope,phone,{history:async()=>({source:pin(bob),packet:saved[0].packet})})).text,text);
+});

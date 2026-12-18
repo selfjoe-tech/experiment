@@ -48,9 +48,6 @@ html,body,button,input,textarea,select{font-family:-apple-system,BlinkMacSystemF
 .composer-area .context{margin:0 4px 8px;padding:7px 8px 7px 12px;background:#191b20;border-left:3px solid #7498ff;gap:8px}
 .reply-preview{display:grid;min-width:0;flex:1;gap:3px}
 .reply-preview>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.reply-preview strong,.sync-link{color:#93afff;font-size:13px}
+.reply-preview strong{color:#93afff;font-size:13px}
 .reply-preview span{color:#c6cad3;font-size:14px}
-.sync-link{padding:8px 16px;text-align:left}
-.sync-box{display:grid;gap:14px;padding:18px;line-height:1.5}
-.sync-box code{font-size:18px;user-select:all;text-align:center;background:#282930;padding:12px;border-radius:12px}
-.sync-box input{width:100%;min-width:0;font-size:16px}
+.unread-count{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 5px;border-radius:999px;flex:none;background:#4266d8;color:white;font-size:11px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}

@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { getUserProfileFromCookies } from "@/lib/actions/auth";
 
+import {CountBadge,countLabel} from "@/app/components/activity/MessageAlerts";
 import { ActivityButton, useActivity } from "@/app/components/activity/ActivityProvider";
 import SearchOverlay from "@/app/components/search/SearchOverlay";
 import ProfileMenuContent from "@/app/components/profile/ProfileMenuContent";
@@ -80,9 +81,10 @@ export function DesktopNavigation() {
           const selected = isActive(pathname, href) || (href === "/monetization" && pathname.startsWith("/earn"));
           const onClick = href === "#search" ? () => setSearchOpen(true) : href==="#activity"?activity.open:undefined;
           const cls = `group flex h-[52px] w-full shrink-0 items-center gap-4 rounded-lg px-3 text-[15px] transition-colors duration-150 hover:bg-white/[.075] focus-visible:outline-2 focus-visible:outline-[#8ea4ff] ${navExpanded ? "justify-start" : "justify-center"} ${selected ? "bg-white/[.065] font-semibold text-white" : "font-normal text-white/80"}`;
-          const inner = <><span className="relative"><Icon size={25} strokeWidth={selected ? 2.5 : 1.8} className="shrink-0" />{href==="#activity"&&activity.unread>0&&<span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-[#4266d8]"/>}</span><span className={navExpanded ? "min-w-0 truncate whitespace-nowrap" : "hidden"}>{label}</span></>;
-          return onClick ? <button key={label} type="button" aria-label={label} onClick={onClick} className={cls}>{inner}</button>
-            : <a key={label} href={href} rel={label==="Messages"?"noreferrer":undefined} aria-label={label} aria-current={selected ? "page" : undefined} className={cls}>{inner}</a>;
+          const count=label==="Messages"?activity.messages:label==="Notifications"?activity.unread:0;
+          const inner = <><span className="relative"><Icon size={25} strokeWidth={selected ? 2.5 : 1.8} className="shrink-0" /><CountBadge count={count}/></span><span className={navExpanded ? "min-w-0 truncate whitespace-nowrap" : "hidden"}>{label}</span></>;
+          return onClick ? <button key={label} type="button" aria-label={count?label+", "+countLabel(count)+" unread":label} onClick={onClick} className={cls}>{inner}</button>
+            : <a key={label} href={href} rel={label==="Messages"?"noreferrer":undefined} aria-label={count?label+", "+countLabel(count)+" unread":label} aria-current={selected ? "page" : undefined} className={cls}>{inner}</a>;
         })}
         {viewer.username ? (
           <a href={`/${encodeURIComponent(viewer.username)}`} className={`group flex h-[52px] items-center gap-4 rounded-lg px-3 text-[15px] hover:bg-white/[0.07] ${navExpanded ? "justify-start" : "justify-center"}`}>
@@ -141,6 +143,7 @@ export function MobileNavigation({ hidden = false }: { hidden?: boolean }) {
   const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => { setMenuOpen(false); setSearchOpen(false); }, [pathname]);
+  const activity=useActivity();
   const tabs = [
     { href: "/", icon: Home, label: "Home" },
     { href: "/reels", icon: Clapperboard, label: "Reels" },
@@ -168,6 +171,7 @@ export function MobileNavigation({ hidden = false }: { hidden?: boolean }) {
     <nav aria-label="Mobile navigation" data-mobile-nav-visible={!hidden} className={`fixed inset-x-0 bottom-0 z-40 flex h-[calc(61px+env(safe-area-inset-bottom))] items-start justify-around border-t border-white/10 bg-[#0b0d10]/95 pt-1.5 pb-[env(safe-area-inset-bottom)] text-white backdrop-blur-xl transition-transform duration-300 lg:hidden ${hidden?"translate-y-full":"translate-y-0"}`}>
       {tabs.map(({href,icon:Icon,label}) => {
         const selected = isActive(pathname,href) || (href === "/monetization" && pathname.startsWith("/earn"));
+        const count=label==="Messages"?activity.messages:0;
         return href === UPLOAD_URL ?
           <a key={label} href={href} aria-label="Upload" title="Upload" aria-current={selected ? "page" : undefined}
             className="flex h-[48px] w-14 items-center justify-center" >
@@ -175,9 +179,9 @@ export function MobileNavigation({ hidden = false }: { hidden?: boolean }) {
               <Icon size={25} strokeWidth={2}/>
             </span>
           </a> :
-          <a key={label} href={href} rel={label === "Messages" ? "noreferrer" : undefined} aria-label={label} aria-current={selected ? "page" : undefined}
+          <a key={label} href={href} rel={label === "Messages" ? "noreferrer" : undefined} aria-label={count?label+", "+countLabel(count)+" unread":label} aria-current={selected ? "page" : undefined}
             className={`flex h-[49px] w-14 flex-col items-center justify-start gap-0.5 pt-1 ${selected ? "text-white" : "text-white/55"}`}>
-            <Icon size={23} strokeWidth={selected?2.5:1.8} className="shrink-0 transition-transform active:scale-90"/>
+            <span className="relative"><Icon size={23} strokeWidth={selected?2.5:1.8} className="shrink-0 transition-transform active:scale-90"/><CountBadge count={count}/></span>
             <span className={`max-w-full truncate text-[10px] leading-[14px] ${selected ? "font-semibold" : "font-normal"}`}>{label}</span>
           </a>;
       })}
