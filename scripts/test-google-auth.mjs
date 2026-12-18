@@ -6,19 +6,27 @@ import {createHash,randomBytes} from "node:crypto";
 
 const source = readFileSync(new URL("../app/api/auth/google/route.ts",import.meta.url),"utf8");
 const implementation = stripTypeScriptTypes(source.replace(/^import .*;$/gm,"").replace(/^export /gm,""));
-let claims, profile, user, otpCount=0;
+let claims, profile, user, otpCount=0, legacy, lookupFailure, imports=0;
+const exampleHash = "$2b$10$"+"x".repeat(53);
+const compare = async (password,hash) => password==="proof" && hash===exampleHash;
 const origin="https://www.goongram.com";
 const email="member@gmail.com";
 const admin={
-  from:()=>({select:()=>({eq:(key)=>({maybeSingle:async()=>({data:key==="email"?profile:null})})})}),
+  from:()=>({select:()=>({eq:(key)=>({maybeSingle:async()=>({data:key==="email"?profile:key==="id"?legacy:null})})})}),
   auth:{admin:{
     createUser:async input=>{
       assert.deepEqual(input.user_metadata,{username:"tester"});
-      profile={id:"1"};
-      user={...input,...profile};
+      if(input.id){
+        imports++;
+        assert.equal(input.id,profile.id);
+        assert.equal(input.password_hash,exampleHash);
+        assert.equal(input.app_metadata,undefined);
+        lookupFailure=null;
+      } else profile={id:"1"};
+      user={app_metadata:{},...input,...profile};
       return {data:{user}};
     },
-    getUserById:async()=>({data:{user}}),
+    getUserById:async()=>lookupFailure?{data:{user:null},error:lookupFailure}:{data:{user}},
     updateUserById:async(id,fields)=>{assert.equal(id,user.id);Object.assign(user,fields);return {};},
     generateLink:async()=>({data:{user,properties:{hashed_token:"example"}}}),
   }},
@@ -29,8 +37,8 @@ const client={auth:{
 }};
 const response={json:(body,{status})=>({body,status,cookies:{set:(key,value)=>{response.cookie=value;}}})};
 const env={GOOGLE_CLIENT_ID:"123-example.apps.googleusercontent.com",NODE_ENV:"production"};
-const route=new Function("process","createHash","randomBytes","NextResponse","createRemoteJWKSet","jwtVerify","getSupabaseAdmin","createClient",
-  implementation+"\nreturn {GET,POST}")({env},createHash,randomBytes,response,()=>({}),async(token,keys,options)=>{
+const route=new Function("compare","process","createHash","randomBytes","NextResponse","createRemoteJWKSet","jwtVerify","getSupabaseAdmin","createClient",
+  implementation+"\nreturn {GET,POST}")(compare,{env},createHash,randomBytes,response,()=>({}),async(token,keys,options)=>{
     assert.equal(options.audience,env.GOOGLE_CLIENT_ID);
     assert.deepEqual(options.algorithms,["RS256"]);
     if(token!=="valid")throw Error("signature");
@@ -72,4 +80,24 @@ assert.equal((await send({step:"link",password:"wrong"})).status,403);
 assert.deepEqual(user.app_metadata,{});
 assert.equal((await send({step:"link",password:"proof"})).body.step,"done");
 assert.ok(user.app_metadata.gg_google);
+await begin();
+profile={id:"original-id"};
+user=null;
+legacy={email,username:"tester",hash:exampleHash,created_at:"2026-11-03T10:00:00Z"};
+lookupFailure={status:500,message:"Temporary failure"};
+assert.equal((await send({step:"link",password:"proof"})).status,503);
+lookupFailure={status:404,code:"user_not_found"};
+assert.equal((await send()).body.step,"link");
+assert.equal((await send({step:"link",password:"wrong"})).status,403);
+legacy.created_at="2026-12-18T00:00:00Z";
+assert.equal((await send({step:"link",password:"proof"})).status,409);
+legacy.created_at="2026-11-03T10:00:00Z";
+assert.equal(imports,0);
+assert.equal((await send({step:"link",password:"proof"})).body.step,"done");
+assert.equal(imports,1);
+assert.equal(user.id,"original-id");
+assert.ok(user.app_metadata.gg_google);
+await begin();
+assert.equal((await send()).body.step,"done");
+assert.equal(imports,1);
 console.log("Google route tests passed with simulated Google and account services.");

@@ -1,4 +1,5 @@
 "use client";
+import BrowseWhileWaiting from "@/app/components/BrowseWhileWaiting";
 
 import { useEffect, useRef, useState } from "react";
 import { Download, LoaderCircle } from "lucide-react";
@@ -118,7 +119,7 @@ export default function DownloadVideoButton({ sourceUrl, username, filename }: P
     {loading && <div role="status" className="max-w-md space-y-2 text-xs text-white/65">
       <div className="flex items-center justify-between gap-2"><span>{label}</span>{progress !== null && <span>{progress}%</span>}</div>
       <progress max={100} value={progress ?? undefined} className="h-2 w-full accent-pink-500"/>
-      <p>Keep this page open while your download is being prepared.</p>
+      <BrowseWhileWaiting />
       <button type="button" className="underline underline-offset-2" onClick={() => abort.current?.abort()}>Cancel</button>
     </div>}
     {ready && <p role="status" className="text-xs text-white/65">Your video is ready. <a href={ready} download={outputName} className="underline underline-offset-2">Save again</a></p>}
