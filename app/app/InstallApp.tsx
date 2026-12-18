@@ -8,13 +8,17 @@ import { usePwa } from "@/app/components/pwa/PwaProvider";
 export default function InstallApp() {
   const { ready, device, installed, canPrompt, install } = usePwa();
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const [showSteps, setShowSteps] = useState(false);
   const requestInstall = async () => {
     if (busy) return;
+    if (!canPrompt) {
+      setShowSteps(value => !value);
+      return;
+    }
     setBusy(true);
     try {
       const outcome = await install();
-      if (outcome !== "accepted") setMessage("You can also install using the browser menu below.");
+      setShowSteps(outcome !== "accepted");
     } finally { setBusy(false); }
   };
 
@@ -32,9 +36,8 @@ export default function InstallApp() {
             <a href="/" data-skip-ad-break="true" className="mt-4 block rounded-xl bg-pink-500 px-4 py-3 text-sm font-semibold">Open Goongram</a>
           </div>
         ) : <>
-          {canPrompt && <button type="button" onClick={requestInstall} disabled={busy} className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-pink-500 px-4 py-3 text-sm font-semibold hover:bg-pink-400 disabled:opacity-60"><Download size={20}/>{busy ? "Opening installer…" : "Install Goongram"}</button>}
-          {message && <p role="status" className="mt-3 text-xs text-white/60">{message}</p>}
-          <div className="mt-6 rounded-xl border border-white/10 bg-white/[.025] p-4 text-left">
+          <button aria-controls="install-steps" aria-expanded={canPrompt ? undefined : showSteps} type="button" onClick={requestInstall} disabled={busy} className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-pink-500 px-4 py-3 text-sm font-semibold hover:bg-pink-400 disabled:opacity-60"><Download size={20}/>{busy ? "Opening installer…" : showSteps && !canPrompt ? "Hide installation steps" : "Download Goongram"}</button>
+          <div id="install-steps" hidden={!showSteps} className="mt-6 rounded-xl border border-white/10 bg-white/[.025] p-4 text-left">
             <h2 className="flex items-center gap-2 font-semibold"><Smartphone size={19}/>{device === "ios" ? "Install on iPhone or iPad" : device === "android" ? "Install on Android" : "Install on your device"}</h2>
             {device === "ios" ? <ol className="mt-4 space-y-4 text-sm text-white/75">
               <li className="flex gap-3"><span className="text-pink-400">1.</span><span>Open this page in Safari, then tap <strong>Share</strong> <Share size={16} className="inline align-text-bottom"/>.</span></li>
@@ -45,7 +48,7 @@ export default function InstallApp() {
               <li>2. Open the browser menu.</li>
               <li>3. Select <strong>Install app</strong> or <strong>Add to Home screen</strong>, then confirm.</li>
             </ol>}
-            <p className="mt-4 border-t border-white/10 pt-3 text-xs leading-5 text-white/50">If you opened this link inside a social media app, open it in your device's browser first. Browser installation options may vary.</p>
+            <p className="mt-4 border-t border-white/10 pt-3 text-xs leading-5 text-white/50">If the install option is missing, open this page in a regular browser tab outside private browsing or social media apps.</p>
           </div>
         </>}
         <p className="mt-5 text-xs text-white/45">An internet connection is required. Existing accounts work in the app; you may need to sign in again.</p>
