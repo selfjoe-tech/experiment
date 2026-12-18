@@ -1,6 +1,8 @@
 // app/auth/signup/page.tsx
 "use client";
 
+import GoogleSignIn, {localDestination} from "@/app/components/auth/GoogleSignIn";
+
 import { FormEvent, Suspense, useEffect, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
@@ -30,7 +32,7 @@ export function SignupForm() {
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
     const searchParams = useSearchParams();
-  const redirect = searchParams.get("redirect") ?? "/";
+  const redirect = localDestination(searchParams.get("redirect") ?? "/");
  
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
@@ -44,7 +46,7 @@ export function SignupForm() {
     startTransition(async () => {
       const result = await signupAction(formData);
       if (result.success) {
-        router.replace("/");
+        router.replace(redirect);
         router.refresh();
       } else {
         setError(result.message ?? "Unable to sign up.");
@@ -102,6 +104,7 @@ if (!username) {
     <AuthDialog title="Sign Up">
       <h2 className="text-xl font-semibold mb-6">Sign Up</h2>
 
+      <GoogleSignIn redirect={redirect}/>
       <form onSubmit={onSubmit} className="space-y-5">
         <div className="space-y-2">
   <Label htmlFor="username">Username</Label>

@@ -24,7 +24,8 @@ export default function AboutPage(){
           <p>Browse the feed, watch short clips or full videos, and discover creators. With an account you can publish your own work, follow people, save posts and exchange end-to-end encrypted messages and photos. You can also install Goongram as a web app.</p>
         </section>
         <section><h2>How sign-in works</h2>
-          <p>Goongram uses Supabase to manage accounts. If you choose Sign in with Google when available, we request your Google account identifier, email address and basic profile information to identify you, create or access your account and set up your profile. We do not request Gmail, contacts or Drive access.</p>
+          <p>Use email and a password, or choose Continue with Google where available. We support Gmail and Google Workspace accounts. Google confirms your identity and Goongram uses your verified email and a coded Google account identifier to find or create your account. Supabase manages the signed-in session. We don’t request Gmail, contacts or Drive access.</p>
+          <p className="mt-3">New members choose a public username. We don’t publish your Google name or photo. If your email already has a Goongram password, enter it once to link Google.</p>
           <p className="mt-3">Read our <a href="/privacy" className="text-[#a3b8ff] underline">Privacy Policy</a> for how we handle and delete data, and our <a href="/terms" className="text-[#a3b8ff] underline">Terms of Service</a> for community rules.</p>
         </section>
         <section><h2>Help and contact</h2>
