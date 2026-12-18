@@ -27,7 +27,7 @@ export function createInboxClient({client,account,local,getPinnedFingerprint,rem
   check((room.status==="accepted"||room.status==="pending")&&uuid(room.id)&&uuid(room.peer),"Conversation unavailable");
   return encryptMessage({local,recipient:room.peer,pins:await pins(room.peer),metadata:{conversation:room.id,id,sender:account,version},body});
  }
- async function send(room,{text="",replyTo=null,forwarded=false,photos=[]}){
+ async function send(room,{text="",storyId=null,replyTo=null,forwarded=false,photos=[]}){
   check(room.status==='accepted'||(room.status==='pending'&&Number(room.last_seq||0)===0&&!photos.length),'Wait for the recipient to accept');
   const id=crypto.randomUUID();
   // Verify devices before uploading any attachment.
@@ -36,7 +36,7 @@ export function createInboxClient({client,account,local,getPinnedFingerprint,rem
   for(const photo of photos){
    descriptors.push(await uploadEncryptedPhoto(client,{conversationId:room.id,senderId:account,messageId:id,bytes:photo.bytes,mime:photo.mime}));
   }
-  const envelope=await seal(room,id,1,{text,replyTo,forwarded,photos:descriptors});
+  const envelope=await seal(room,id,1,{text,storyId,replyTo,forwarded,photos:descriptors});
   return action("send",{conversation_id:room.id,id,envelope});
  }
  async function open(room,row,lookups=new Map(),batch=[row]){

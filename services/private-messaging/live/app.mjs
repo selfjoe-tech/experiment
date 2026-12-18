@@ -1,14 +1,8 @@
-import {createBrowserClient} from "@supabase/ssr";
+import {client,messagingSession,storyReference} from "./session.mjs";
 import {historySync} from "../history-sync.mjs";
-import {inspectPublicDevice} from "../crypto.mjs";
-import {loadLocalDevice,enrollLocalDevice} from "../device-store.mjs";
-import {createInboxClient} from "../inbox-client.mjs";
-import {trustStore} from "../trust-store.mjs";
 const root=document.getElementById("root"), E=(tag,cls="",txt)=>{const n=document.createElement(tag);n.className=cls;if(txt)n.textContent=txt;return n;};
 const B=(parent,txt,fn,cls="secondary")=>{const b=E("button",cls,txt);b.type="button";b.onclick=()=>run(fn);parent.append(b);return b;};
 const input=(parent,label,type="text")=>{const l=E("label","field",label),i=E("input");i.type=type;i.autocomplete="off";l.append(i);parent.append(l);return i;};
-const SUPABASE_URL="https://tkplsmxyouexyirhkqlf.supabase.co";
-const client=createBrowserClient(SUPABASE_URL,__DM_PUBLIC_KEY__,{cookieOptions:{path:"/",sameSite:"lax",secure:true,...(location.hostname==="messages.goongram.com"?{domain:"goongram.com"}:{})},auth:{detectSessionInUrl:false}});
 let unread={total:0,rooms:{}},seenSeq=null;
 const badge=n=>n>20?"20+":String(n);
 const unreadIn=c=>unread.rooms[c.id]?.count||0;
@@ -21,7 +15,8 @@ async function run(fn){if(busy)return;busy=true;try{await fn();}catch(error){
  const reason=error?.message;
  msg(reason==="Recipient not enrolled"?"Message not sent. The recipient needs to open Goongram Messages first. Your draft is still here.":reason==="Local device inactive"?"This device is inactive. Reopen Messages to check your device.":"Action could not be completed. Please try again.");
  }finally{busy=false;if(refreshQueued&&!refreshing&&!document.hidden){refreshQueued=false;void refresh();}}}
-function clean(){photoUrls.forEach(URL.revokeObjectURL);photoUrls=[];}
+let references=new AbortController();
+function clean(){references.abort();references=new AbortController();photoUrls.forEach(URL.revokeObjectURL);photoUrls=[];}
 function clearSession(){generation++;clearInterval(timer);if(channel){void client.removeChannel(channel);channel=null;}unread={total:0,rooms:{}};seenSeq=null;notifications=false;refreshQueued=false;clean();account=null;local=null;api=null;trust=null;room=null;rows=[];rooms=[];names.clear();previews.clear();avatars.clear();prefs.clear();reply=edit=null;attachment=[];document.title="Goongram Messages";}
 function panel(title,description){root.className="";root.replaceChildren();const p=E("section","login-panel");p.append(E("h1","",title),E("p","sub",description));status=E("p","status");p.append(status);root.append(p);return p;}
 function mainLink(path="/"){return "https://goongram.com"+path;}
@@ -32,12 +27,8 @@ async function boot(){
   const {data:{user},error}=await client.auth.getUser();
   if(error||!user||user.is_anonymous){unavailable("Messages","Log in on Goongram to open your messages.",true);return;}
   try{await ui("account");}catch{unavailable("Messages","Messaging is not available for this account yet.");return;}
-  account=user.id;trust=trustStore(account);
-  local=await loadLocalDevice(account);
-  if(!local){
-    try{local=await enrollLocalDevice(account);}
-    catch(error){local=await loadLocalDevice(account);if(!local)throw error;}
-  }
+  account=user.id;
+  ({local,trust,api}=await messagingSession(account));
   await start();
  }catch{const errorPanel=panel("Messages","Could not open chats. Try refreshing the page.");B(errorPanel,"Try again",()=>location.reload(),"primary");}
 }
@@ -53,7 +44,7 @@ async function hiddenAlert(){
   note.onclick=()=>{window.focus();note.close();};
  }catch{}
 }
-async function start(){clearInterval(timer);notifications="Notification" in window&&Notification.permission==="granted";await trust.pinLocal(local);api=createInboxClient({client,account,local,getPinnedFingerprint:trust.getPinnedFingerprint,rememberFirstSeenDevice:async raw=>{const d=await inspectPublicDevice(raw);if(d.fingerprint!==raw.fingerprint)throw Error("Invalid device");await trust.pin(d,d.fingerprint);return d.fingerprint;}});await api.register();layout();await refresh();
+async function start(){clearInterval(timer);notifications="Notification" in window&&Notification.permission==="granted";layout();await refresh();
  const session=generation;
  const sync=historySync({owner:account,source:local,store:trust,api,directory,rpc,active:()=>session===generation&&!document.hidden});
  const syncWhenReady=()=>{if(!busy&&!refreshing)void sync().catch(()=>{});};
@@ -109,12 +100,55 @@ async function refresh(){if(!api)return;if(refreshing){refreshQueued=true;return
  }
 }rooms=inbox;for(const p of people)rememberPerson(p);renderList();await Promise.all(inbox.slice(0,20).map(async c=>{const m=c.preview_message;if(!m){previews.delete(c.id);return;}const stamp=m.id+":"+m.version+":"+m.envelope;const old=previews.get(c.id);if(old?.stamp===stamp)return;try{const row=await api.preview(c);if(token!==generation)return;await trust.checkRevision(row);const text=row.unsent_at?"Message unsent":row.body?.text|| (row.body?.photos?.length?"Photo":"Message");previews.set(c.id,{stamp,text:(row.sender===account?"You: ":"")+text});}catch{if(token===generation)previews.delete(c.id);}}));if(token!==generation)return;renderList();if(selected&&room?.id===selected){const current=rooms.find(c=>c.id===selected);if(!current&&room.status==="pending"&&Number(room.last_seq||0)===0)return;if(!current||(pref(current.id).deleted_through!=null&&Number(current.last_seq)<=Number(pref(current.id).deleted_through))){room=null;rows=[];renderThread();return;}room=current;const [recent,state]=await Promise.all([api.fetch(current),ui("state",{conversation_id:current.id})]);if(token!==generation||room?.id!==selected)return;const verified=[];for(const row of recent){if(!row.locked){try{await trust.checkRevision(row);}catch{row.body=null;row.locked=true;}}verified.push(row);}const previousSignature=JSON.stringify([rows.map(r=>[r.id,r.version,r.locked,r.unsent_at]),peerState,head.dataset.roomStatus]);const oldCount=rows.length;let combined=verified;while(combined.length<Math.min(oldCount,300)&&combined.length%100===0&&combined.length){const older=await api.fetch(current,combined.at(-1).seq);if(!older.length)break;for(const r of older)if(!r.locked)try{await trust.checkRevision(r);}catch{r.body=null;r.locked=true;}combined=[...combined,...older];if(older.length<100)break;}if(token!==generation||room?.id!==selected)return;rows=combined;peerState=state;const nextSignature=JSON.stringify([rows.map(r=>[r.id,r.version,r.locked,r.unsent_at]),peerState,room.status]);if(previousSignature!==nextSignature)renderThread();const latest=verified[0];if(!document.hidden&&root.classList.contains("open")&&latest&&!latest.locked&&Number(latest.seq)>Number(room.last_read_seq))await api.read(room,latest).then(()=>{if(token===generation&&room?.id===selected){unread.total=Math.max(0,unread.total-unreadIn(room));delete unread.rooms[selected];renderList();}}).catch(()=>{});}}catch{if(token===generation){try{await ui("account");msg("Connection interrupted. Retrying while this page is open.");}catch{clean();rows=[];if(timeline)timeline.replaceChildren(E("div","empty","Messaging session unavailable. Sign in again."));if(composer)composer.hidden=true;}}}finally{refreshing=false;if(refreshQueued&&!busy&&!document.hidden){refreshQueued=false;queueMicrotask(()=>void refresh());}}}
 function mentions(n,text){for(const s of text.split(/(@[A-Za-z0-9_.]{1,30})/g)){if(/^@[A-Za-z0-9_.]{1,30}$/.test(s)){const a=E("a","",s);a.href="https://goongram.com/"+encodeURIComponent(s.slice(1));a.target="_blank";a.rel="noopener noreferrer";n.append(a);}else n.append(document.createTextNode(s));}}
+function attachStory(bubble,row){
+ const id=row.body.storyId, owner=row.sender===account?room.peer:account;
+ const signal=references.signal;
+ const card=E("div","story-reference");
+ const label=E("span","story-label",row.sender===account?"You replied to their story":"Replied to your story");
+ const preview=E("a","story-preview","Loading story…");
+ card.append(label,preview);
+ bubble.append(card);
+ let timeout;
+ function unavailable(text){
+   if(signal.aborted)return;
+   clearTimeout(timeout);
+   preview.removeAttribute("href");
+   preview.classList.add("story-expired");
+   preview.textContent=text;
+ }
+ async function show(){
+   try{
+     const story=await storyReference(id,account,owner,signal);
+     if(signal.aborted||!preview.isConnected)return;
+     preview.href="https://www.goongram.com/stories/"+encodeURIComponent(story.username)+"?story="+id;
+     preview.setAttribute("aria-label","Open "+story.username+"’s story");
+     preview.replaceChildren();
+     timeout=setTimeout(()=>unavailable("Story expired"),Math.max(0,Date.parse(story.expires)-Date.now()));
+     if(story.kind==="text"){preview.textContent=story.body;return;}
+     if(!story.src)return unavailable("Story unavailable");
+     const video=story.kind==="video";
+     const media=E(video?"video":"img");
+     if(video){
+       media.muted=true;media.playsInline=true;media.preload="metadata";
+       preview.append(E("span","story-play","▶"));
+     }else media.alt="Story photo";
+     media.onerror=()=>unavailable("Story unavailable");
+     media.src=story.src+(video?"#t=0.1":"");
+     preview.append(media);
+   }catch(error){unavailable(error.message==="Story unavailable"?"Story unavailable":"Preview unavailable");}
+ }
+ const observer=new IntersectionObserver(entries=>{
+   if(entries.some(e=>e.isIntersecting)){observer.disconnect();void show();}
+ },{root:timeline,rootMargin:"150px"});
+ observer.observe(card);
+ signal.addEventListener("abort",()=>{observer.disconnect();clearTimeout(timeout);},{once:true});
+}
 function renderThread(){clean();head.replaceChildren();timeline.replaceChildren();icon(head,"Back to chats","back",()=>{root.classList.remove("open");room=null;rows=[];renderThread();renderList();},"back icon");if(!room){head.hidden=true;const empty=E("div","empty start-chat");const mark=E("div","start-mark");mark.append(glyph("chat"));empty.append(mark,E("h2","","Start conversation"),E("p","","Choose from your existing conversations, or start a new one."));B(empty,"New chat",newChat,"primary");timeline.append(empty);composer.hidden=true;return;}head.hidden=false;const who=E("button","thread-person");who.type="button";who.onclick=()=>run(chatDetails);who.append(avatar(room.peer));const id=E("span","identity");id.append(E("strong","",username(room.peer)),E("small","",peerState.typing?"Typing…":""));who.append(id);head.append(who);icon(head,"Conversation options","more",chatDetails);head.dataset.roomStatus=room.status;const initial=room.status==="pending"&&Number(room.last_seq||0)===0;const pending=room.status==="pending"&&!initial;const photoControl=document.getElementById("attach-photo");if(photoControl)photoControl.hidden=room.status!=="accepted";
  if(!initial&&!pending&&room.status!=="accepted"){composer.hidden=true;timeline.append(E("div","empty","Conversation unavailable"));return;}
  composer.hidden=!(room.status==="accepted"||initial);timeline.append(E("div","notice",initial?"Send one message to start the conversation.":pending?"Message request":"Messages and photos are end-to-end encrypted."));
  if(pending){const n=E("div","request-banner");n.append(E("p","",room.requester===account?"Waiting for the recipient to accept your message.":"Accept to continue this conversation."));if(room.requester!==account){B(n,"Accept",async()=>{await api.accept(room);await refresh();},"primary");B(n,"Decline",async()=>{await api.decline(room);await refresh();});}timeline.append(n);}
  if(rows.length>=100&&rows.length<300)B(timeline,"Load older messages",async()=>{const oldest=rows.at(-1);const older=await api.fetch(room,oldest.seq);for(const r of older)if(!r.locked)try{await trust.checkRevision(r);}catch{r.locked=true;r.body=null;}rows.push(...older.filter(r=>!rows.some(x=>x.id===r.id)));renderThread();});
- for(const row of [...rows].reverse()){const line=E("div","message"+(row.sender===account?" mine":"")),b=E("div","bubble");line.id="message-"+row.id;if(row.unsent_at)b.textContent="Message unsent";else if(row.locked||!row.body)b.textContent=row.needsHistory?"Waiting for encrypted history to sync…":"Couldn’t verify this message.";else{if(row.body.replyTo){const original=rows.find(r=>r.id===row.body.replyTo);b.append(E("div","quote",original?.body?.text||"Original message unavailable"));}if(row.body.forwarded)b.append(E("div","meta","Forwarded"));mentions(b,row.body.text);for(const p of row.body.photos)B(b,"Open encrypted photo",async()=>{const bytes=await api.photo(room,row,p);const url=URL.createObjectURL(new Blob([bytes],{type:p.mime}));photoUrls.push(url);const im=E("img");im.src=url;im.alt="Photo";b.append(im);});if(row.edited_at)b.append(E("div","meta","Edited"));}line.append(b);B(line,"⋯",()=>options(row),"more");timeline.append(line);}const recent=rows[0];if(recent?.sender===account&&Number(peerState.peer_read_seq)>=Number(recent.seq))timeline.append(E("div","day","Seen"));timeline.scrollTop=timeline.scrollHeight;}
+ for(const row of [...rows].reverse()){const line=E("div","message"+(row.sender===account?" mine":"")),b=E("div","bubble");line.id="message-"+row.id;if(row.unsent_at)b.textContent="Message unsent";else if(row.locked||!row.body)b.textContent=row.needsHistory?"Waiting for encrypted history to sync…":"Couldn’t verify this message.";else{if(row.body.storyId)attachStory(b,row);if(row.body.replyTo){const original=rows.find(r=>r.id===row.body.replyTo);b.append(E("div","quote",original?.body?.text||"Original message unavailable"));}if(row.body.forwarded)b.append(E("div","meta","Forwarded"));mentions(b,row.body.text);for(const p of row.body.photos)B(b,"Open encrypted photo",async()=>{const bytes=await api.photo(room,row,p);const url=URL.createObjectURL(new Blob([bytes],{type:p.mime}));photoUrls.push(url);const im=E("img");im.src=url;im.alt="Photo";b.append(im);});if(row.edited_at)b.append(E("div","meta","Edited"));}line.append(b);B(line,"⋯",()=>options(row),"more");timeline.append(line);}const recent=rows[0];if(recent?.sender===account&&Number(peerState.peer_read_seq)>=Number(recent.seq))timeline.append(E("div","day","Seen"));timeline.scrollTop=timeline.scrollHeight;}
 function dialog(title){const d=E("dialog");d.className="dialog-body";const top=E("div","dialog-head");top.append(E("h2","",title));const close=()=>{d.close();d.remove();};const closeButton=icon(top,"Close","close",close);closeButton.onclick=close;d.append(top);let outsidePointer=null,backdropReady=false;const outside=e=>{const r=d.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;};d.addEventListener("pointerdown",e=>{backdropReady=false;outsidePointer=e.isPrimary&&e.button===0&&outside(e)?e.pointerId:null;});d.addEventListener("pointerup",e=>{backdropReady=outsidePointer===e.pointerId&&outside(e);outsidePointer=null;});d.addEventListener("pointercancel",()=>{outsidePointer=null;backdropReady=false;});d.addEventListener("click",e=>{if(backdropReady&&outside(e)){e.stopPropagation();close();}backdropReady=false;});d.addEventListener("close",()=>d.remove(),{once:true});root.append(d);d.showModal();return {d,close};}
 function confirmDialog(message){
  const {d,close}=dialog("Confirm");d.classList.add("confirmation-dialog");d.append(E("p","confirm-copy",message));

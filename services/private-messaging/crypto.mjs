@@ -80,12 +80,13 @@ function payload(value) {
   fail(value && typeof value.text==="string" && te.encode(value.text).length<=12000,"Invalid message text");
   fail(value.replyTo==null || uuid(value.replyTo),"Invalid reply reference");
   fail(value.forwarded==null || typeof value.forwarded==="boolean","Invalid forward flag");
+  fail(value.storyId==null || uuid(value.storyId),"Invalid story reference");
   const photos=value.photos??[];
   fail(Array.isArray(photos) && photos.length<=4,"Too many photos");
   const checked=photos.map(attachment);
   fail(new Set(checked.map(a=>a.id)).size===checked.length,"Duplicate attachment");
   fail(value.text.trim() || checked.length,"Empty message");
-  return {text:value.text,replyTo:value.replyTo??null,forwarded:value.forwarded??false,photos:checked};
+  return {text:value.text,replyTo:value.replyTo??null,forwarded:value.forwarded??false,photos:checked,...(value.storyId?{storyId:value.storyId}:{})};
 }
 async function verifiedList(pins,accounts) {
   fail(Array.isArray(pins) && pins.length>=2 && pins.length<=8,"Verified devices required");

@@ -1,0 +1,9 @@
+*{box-sizing:border-box}
+body{margin:0;background:transparent;font:16px system-ui;color:white}
+form{display:flex;align-items:center;gap:4px;height:44px;border:1px solid #ffffff99;border-radius:24px;padding:3px 4px 3px 14px;background:#0004}
+form:focus-within{border-color:white;background:#0009}
+input,button{font:inherit;color:inherit;border:0}
+input{flex:1;min-width:0;height:36px;outline:none;background:none;padding:0}
+input::placeholder{color:#fff}
+button{font-size:14px;font-weight:650;border-radius:20px;height:36px;padding:0 12px;cursor:pointer;background:#3064ea}
+button:disabled{opacity:.65;cursor:default;background:transparent}
