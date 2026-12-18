@@ -22,16 +22,16 @@ async function resolve(...responses){
  return {calls,result};
 }
 test("generic tombstone falls back to the exact public embed and only MP4",async()=>{
- const {calls,result}=await resolve(unavailable,embed);
- assert.equal(calls.length,2);
- assert.equal(calls[1].hostname,"cdn.syndication.twimg.com");
- assert.equal(calls[1].searchParams.get("id"),id);
+ const {calls,result}=await resolve(unavailable,{},embed);
+ assert.equal(calls.length,3);
+ assert.equal(calls[2].hostname,"cdn.syndication.twimg.com");
+ assert.equal(calls[2].searchParams.get("id"),id);
  assert.deepEqual(result.sources.map(x=>x.url),[mp4]);
  assert.equal(result.sources[0].quality,720);
 });
 test("missing formats try the embed, working formats avoid it",async()=>{
  const status={type:"status",media:{videos:[]}};
- assert.equal((await resolve({code:200,status},embed)).calls.length,2);
+ assert.equal((await resolve({code:200,status},{},embed)).calls.length,3);
  status.media.videos.push({url:mp4});
  assert.equal((await resolve({code:200,status})).calls.length,1);
 });
@@ -43,6 +43,14 @@ test("restricted posts and rate limits stop before fallback",async()=>{
 test("wrong post, private author, quoted video and missing media fail closed",async()=>{
  for(const data of [{...embed,id_str:"123"},{...embed,user:{screen_name:"test",protected:true}},
  {...embed,mediaDetails:[],quoted_tweet:embed},{__typename:"TweetTombstone"}]){
-  await assert.rejects(resolve(unavailable,data),e=>e.status===422);
+  await assert.rejects(resolve(unavailable,{},data),e=>[422,403].includes(e.status));
  }
+});
+
+test("public mirror must return a matching video",async()=>{
+ const data={tweetID:id,media_extended:[{type:"video",url:mp4}]};
+ const {calls,result}=await resolve(unavailable,data);
+ assert.equal(calls[1].hostname,"api.vxtwitter.com");
+ assert.equal(result.sources[0].url,mp4);
+ await assert.rejects(resolve(unavailable,{...data,tweetID:"234"},{}));
 });

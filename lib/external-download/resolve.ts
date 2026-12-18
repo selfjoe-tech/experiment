@@ -158,9 +158,11 @@ async function fetchEmbeddedXPost(id: string): Promise<Record<string, unknown>> 
   });
   const post = await getJson("https://cdn.syndication.twimg.com/tweet-result?" + query);
   const user = obj(post.user);
-  if (post.__typename !== "Tweet" || post.id_str !== id || !user.screen_name ||
-      user.protected || user.withheld || post.withheld || post.withheld_in_countries ||
-      post.tombstone || post.limitedActionResults && !post.mediaDetails) {
+  if (user.protected || user.withheld || post.withheld || (Array.isArray(post.withheld_in_countries) && post.withheld_in_countries.length) ||
+      post.__typename === "TweetTombstone" || post.__typename === "TweetUnavailable" || post.tombstone) {
+    throw new ExtractorError("The original post is unavailable for public playback.", 403, "POST_UNAVAILABLE");
+  }
+  if (post.__typename !== "Tweet" || post.id_str !== id || !user.screen_name) {
     throw new ExtractorError("X did not return a public video for this link.", 422, "UPSTREAM_UNAVAILABLE");
   }
   const media = (Array.isArray(post.mediaDetails) ? post.mediaDetails : []).map(obj)
@@ -175,12 +177,28 @@ async function fetchEmbeddedXPost(id: string): Promise<Record<string, unknown>> 
     thumbnail_url:media?.media_url_https ?? video.poster}]}};
 }
 
+async function fetchPublicMirror(id: string): Promise<Record<string, unknown>> {
+  const post = await getJson("https://api.vxtwitter.com/i/status/" + id);
+  if (post.protected || post.withheld || post.private) {
+    throw new ExtractorError("This post is unavailable for public playback.", 403, "POST_UNAVAILABLE");
+  }
+  const videos = (Array.isArray(post.media_extended) ? post.media_extended : []).map(obj);
+  const item = videos.find(m => m.type === "video" || m.type === "gif");
+  if (post.tweetID !== id || !item || typeof item.url !== "string" ||
+      !/^https:\/\/video\.twimg\.com\/[^?#]+\.mp4(?:\?|$)/i.test(item.url)) {
+    throw new ExtractorError("No public MP4 was found.", 422, "NO_VIDEO");
+  }
+  const ms = number(item.duration_millis);
+  return {text:post.text, author:{screen_name:post.user_screen_name},
+    media:{videos:[{url:item.url,thumbnail_url:item.thumbnail_url,duration:ms?ms/1000:null}]}};
+}
+
 async function viaFxTwitter(url: string): Promise<ResolvedExternalVideo> {
   const id = new URL(url).pathname.match(/\/status\/(\d{1,20})(?:\/|$)/i)?.[1];
   if (!id) throw new ExtractorError("Invalid X post.", 400, "INVALID_URL");
   const lookups = [fetchPublicXPost];
   if (process.env.X_PUBLIC_API_BEARER_TOKEN) lookups.push(fetchOfficialPublicXPost);
-  lookups.push(fetchEmbeddedXPost);
+  lookups.push(fetchPublicMirror, fetchEmbeddedXPost);
   for (const lookup of lookups) {
     try {
       return resolveXMedia(await lookup(id));
