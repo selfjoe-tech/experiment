@@ -19,6 +19,7 @@ const publicInfo = new Set(["/about", "/terms", "/privacy", "/cookies", "/copyri
 export default function SiteFrame({children}:{children:ReactNode}) {
   const path = usePathname();
   if (publicInfo.has(path.replace(/\/$/, ""))) return <>{children}</>;
+  if (path.startsWith("/auth/")) return <AdultAgeGate>{children}</AdultAgeGate>;
   return <>
         <VideoMenuGuard />
         <PwaProvider>

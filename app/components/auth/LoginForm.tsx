@@ -1,5 +1,7 @@
 "use client";
 
+import GoogleSignIn, {localDestination} from "@/app/components/auth/GoogleSignIn";
+
 import { Button } from "@/components/ui/button";
 import AuthDialog from "./AuthDialog";
 import { Eye, EyeOff } from "lucide-react";
@@ -22,7 +24,7 @@ export function LoginForm({ onShowForgot }: { onShowForgot: () => void }) {
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
   const sp = useSearchParams();
-  const redirect = sp.get("redirect") || "/";
+  const redirect = localDestination(sp.get("redirect") || "/");
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -48,6 +50,7 @@ export function LoginForm({ onShowForgot }: { onShowForgot: () => void }) {
     <AuthDialog title="Log In">
       <h2 className="text-xl font-semibold mb-6">Log In</h2>
 
+      <GoogleSignIn redirect={redirect}/>
       <form onSubmit={onSubmit} className="space-y-5">
         <div className="space-y-2">
           <Label htmlFor="id">Username or Email</Label>
