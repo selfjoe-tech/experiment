@@ -150,16 +150,55 @@ async function fetchOfficialPublicXPost(id: string): Promise<Record<string, unkn
   return {id:post.id,text:post.text,author:{screen_name:author.username},media:{videos:[{formats,duration:number(first.duration_ms)!==null?Number(first.duration_ms)/1000:null,thumbnail_url:first.preview_image_url}]}};
 }
 
-async function viaFxTwitter(url: string): Promise<ResolvedExternalVideo> {
-  const id = new URL(url).pathname.match(/\/status\/(\d+)/)?.[1];
-  if (!id) throw new ExtractorError("Invalid X post.", 400, "INVALID_URL");
-  let tweet: Record<string, unknown>;
-  try { tweet = await fetchPublicXPost(id); }
-  catch (error) {
-    // Official app-authorized public lookup, never user credentials or private endpoints.
-    if (!(error instanceof ExtractorError) || !["UPSTREAM_NOT_FOUND","UPSTREAM_UNAVAILABLE","PROVIDER_NETWORK","PROVIDER_ERROR","PROVIDER_RESPONSE","PROVIDER_ACCESS_DENIED"].includes(error.code) || !process.env.X_PUBLIC_API_BEARER_TOKEN) throw error;
-    tweet = await fetchOfficialPublicXPost(id);
+// Public X embed player data. Use the exact requested post, never quoted or related posts.
+async function fetchEmbeddedXPost(id: string): Promise<Record<string, unknown>> {
+  const query = new URLSearchParams({
+    id, lang: "en",
+    token: (Math.PI * (Number(id) / 1e15)).toString(36).replace(/[0.]/g, ""),
+  });
+  const post = await getJson("https://cdn.syndication.twimg.com/tweet-result?" + query);
+  const user = obj(post.user);
+  if (post.__typename !== "Tweet" || post.id_str !== id || !user.screen_name ||
+      user.protected || user.withheld || post.withheld || post.withheld_in_countries ||
+      post.tombstone || post.limitedActionResults && !post.mediaDetails) {
+    throw new ExtractorError("X did not return a public video for this link.", 422, "UPSTREAM_UNAVAILABLE");
   }
+  const media = (Array.isArray(post.mediaDetails) ? post.mediaDetails : []).map(obj)
+    .find(m => m.type === "video" || m.type === "animated_gif");
+  const video = media ? obj(media.video_info) : obj(post.video);
+  const formats = (Array.isArray(video.variants) ? video.variants : []).slice(0,32).map(obj)
+    .filter(v => (v.content_type ?? v.type) === "video/mp4" && typeof (v.url ?? v.src) === "string")
+    .map(v => ({url:v.url ?? v.src, bitrate:v.bitrate, container:"mp4"}))
+    .filter(v => typeof v.url === "string" && /^https:\/\/video\.twimg\.com\/[^?#]+\.mp4(?:\?|$)/i.test(v.url));
+  const ms = number(video.duration_millis ?? video.durationMs);
+  return {text:post.text,author:user,media:{videos:[{formats,duration:ms===null?null:ms/1000,
+    thumbnail_url:media?.media_url_https ?? video.poster}]}};
+}
+
+async function viaFxTwitter(url: string): Promise<ResolvedExternalVideo> {
+  const id = new URL(url).pathname.match(/\/status\/(\d{1,20})(?:\/|$)/i)?.[1];
+  if (!id) throw new ExtractorError("Invalid X post.", 400, "INVALID_URL");
+  const lookups = [fetchPublicXPost];
+  if (process.env.X_PUBLIC_API_BEARER_TOKEN) lookups.push(fetchOfficialPublicXPost);
+  lookups.push(fetchEmbeddedXPost);
+  for (const lookup of lookups) {
+    try {
+      return resolveXMedia(await lookup(id));
+    } catch (error) {
+      if (!(error instanceof ExtractorError)) throw error;
+      if (error.code === "PROVIDER_ACCESS_DENIED" && lookup === fetchPublicXPost &&
+          process.env.X_PUBLIC_API_BEARER_TOKEN) continue;
+      if (!["UPSTREAM_NOT_FOUND","UPSTREAM_UNAVAILABLE","PROVIDER_NETWORK","PROVIDER_ERROR","PROVIDER_RESPONSE","NO_VIDEO"].includes(error.code)) throw error;
+      if (lookup === fetchEmbeddedXPost) {
+        if (error.status !== 422) throw error;
+        throw new ExtractorError("No public MP4 was available from this post. Open the original to check whether the video plays without signing in.", 422, "NO_VIDEO");
+      }
+    }
+  }
+  throw new ExtractorError("No public video found.",422,"NO_VIDEO");
+}
+
+function resolveXMedia(tweet: Record<string, unknown>): ResolvedExternalVideo {
   const media = obj(tweet.media);
   const videos = Array.isArray(media.videos) ? media.videos : [];
   const first = obj(videos[0]);
