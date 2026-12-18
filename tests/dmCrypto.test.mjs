@@ -54,3 +54,28 @@ test("photo content and key are separate; encrypted descriptor round trips",asyn
  await assert.rejects(decryptPhoto(encrypted,{...descriptor,key:outsider.publicDevice.fingerprint}));
  await assert.rejects(encryptPhoto(new TextEncoder().encode("<svg/>"),"image/svg+xml"));
 });
+
+test("second device can send to the peer and first device after enrollment",async()=>{
+ const {createInboxClient}=await import("../services/private-messaging/inbox-client.mjs");
+ const account=alice.publicDevice.account;
+ const phone=await createDevice(account);
+ const devices=[alice,phone,bob].map(d=>d.publicDevice);
+ const room={id:crypto.randomUUID(),peer:recipient,status:"accepted"};
+ let saved,ready=false;
+ const client={async rpc(name,{action,args}){
+   if(action==="list")return {data:devices.filter(d=>d.account===args.account&&(ready||d.account===account)).map(device=>({device}))};
+   if(action==="send")saved={...args,sender:account,version:1};
+   if(action==="fetch")return {data:[saved]};
+   return {data:saved};
+ }};
+ const api=local=>createInboxClient({client,account:local.publicDevice.account,local,
+   getPinnedFingerprint:async(owner,id)=>devices.find(d=>d.account===owner&&d.device===id)?.fingerprint});
+ await assert.rejects(api(phone).send(room,{text}),/Recipient not enrolled/);
+ assert.equal(saved,undefined);
+ ready=true;
+ await api(phone).send(room,{text});
+ for(const local of [alice,phone,bob]){
+   const [row]=await api(local).fetch(local===bob?{...room,peer:account}:room);
+   assert.equal(row.body?.text,text);
+ }
+});

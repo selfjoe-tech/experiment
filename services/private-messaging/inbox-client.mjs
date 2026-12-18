@@ -12,6 +12,8 @@ export function createInboxClient({client,account,local,getPinnedFingerprint,rem
  async function pins(peer){
   check(uuid(peer)&&peer!==account,"Invalid conversation participant");
   const rows=(await Promise.all([directory(account),directory(peer)])).flat().filter(r=>r.revoked_at==null);
+  if(!rows.some(r=>r.device.account===peer))throw Error("Recipient not enrolled");
+  check(rows.some(r=>r.device.fingerprint===local.publicDevice.fingerprint),"Local device inactive");
   const result=[];
   for(const row of rows){
    const expectedFingerprint=await getPinnedFingerprint(row.device.account,row.device.device) || (rememberFirstSeenDevice?await rememberFirstSeenDevice(row.device):null);
@@ -29,7 +31,7 @@ export function createInboxClient({client,account,local,getPinnedFingerprint,rem
   check(room.status==='accepted'||(room.status==='pending'&&Number(room.last_seq||0)===0&&!photos.length),'Wait for the recipient to accept');
   const id=crypto.randomUUID();
   // Verify devices before uploading any attachment.
-  await pins(room.peer);
+  if(photos.length)await pins(room.peer);
   const descriptors=[];
   for(const photo of photos){
    descriptors.push(await uploadEncryptedPhoto(client,{conversationId:room.id,senderId:account,messageId:id,bytes:photo.bytes,mime:photo.mime}));
@@ -37,12 +39,13 @@ export function createInboxClient({client,account,local,getPinnedFingerprint,rem
   const envelope=await seal(room,id,1,{text,replyTo,forwarded,photos:descriptors});
   return action("send",{conversation_id:room.id,id,envelope});
  }
- async function open(room,row){
+ async function open(room,row,lookups=new Map()){
   if(row.unsent_at)return {...row,body:null};
   check(row.conversation_id===room.id&&[account,room.peer].includes(row.sender),"Invalid message");
   const wire=atob(row.envelope).split(".");
   const header=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(wire[0].replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0))));
-  const devices=await directory(row.sender);
+  if(!lookups.has(row.sender))lookups.set(row.sender,directory(row.sender));
+  const devices=await lookups.get(row.sender);
   const matching=devices.find(d=>d.device.fingerprint===header.kid);
   check(matching,"Unknown sender device");
   const expectedFingerprint=await getPinnedFingerprint(row.sender,matching.device.device) || (rememberFirstSeenDevice?await rememberFirstSeenDevice(matching.device):null);
@@ -52,7 +55,7 @@ export function createInboxClient({client,account,local,getPinnedFingerprint,rem
   const body=await decryptMessage({local,senderPin:{device:matching.device,expectedFingerprint},recipient:row.sender===account?room.peer:account,metadata:{conversation:room.id,id:row.id,sender:row.sender,version:row.version},envelope:row.envelope});
   return {...row,body};
  }
- return {register,preview:async(room)=>room.preview_message?open(room,room.preview_message):null,inbox:()=>action("inbox"),request:peer=>action("request",{peer}),accept:room=>action("accept",{conversation_id:room.id}),decline:room=>action("decline",{conversation_id:room.id}),block:peer=>action("block",{peer}),fetch:async(room,before_seq)=>Promise.all((await action("fetch",{conversation_id:room.id,...(before_seq?{before_seq}:{})})).map(async row=>{try{return await open(room,row);}catch{return {...row,body:null,locked:true};}})),send,
+ return {register,preview:async(room)=>room.preview_message?open(room,room.preview_message):null,inbox:()=>action("inbox"),request:peer=>action("request",{peer}),accept:room=>action("accept",{conversation_id:room.id}),decline:room=>action("decline",{conversation_id:room.id}),block:peer=>action("block",{peer}),fetch:async(room,before_seq)=>{const lookups=new Map();return Promise.all((await action("fetch",{conversation_id:room.id,...(before_seq?{before_seq}:{})})).map(async row=>{try{return await open(room,row,lookups);}catch{return {...row,body:null,locked:true};}}));},send,
  edit:async(room,row,text)=>{check(row.sender===account&&row.body&&!row.unsent_at,"Message unavailable");const envelope=await seal(room,row.id,row.version+1,{...row.body,text});return action("edit",{conversation_id:room.id,id:row.id,version:row.version,envelope});},
  unsend:(room,row)=>action("unsend",{conversation_id:room.id,id:row.id}),hide:(room,row)=>action("hide",{conversation_id:room.id,id:row.id}),read:(room,row)=>action("read",{conversation_id:room.id,seq:row.seq}),
  // Re-encrypt text when forwarding. Photo forwarding requires new reservations and fresh photo keys.
