@@ -1,3 +1,4 @@
+import { compare } from "bcryptjs";
 import { createHash, randomBytes } from "node:crypto";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { NextRequest, NextResponse } from "next/server";
@@ -59,7 +60,12 @@ export async function POST(req: NextRequest) {
     return fail("Use a Gmail or Google Workspace account, or sign in with your Goongram password.");
   }
   const binding = hash("google:" + claims.sub);
-  const unavailable = () => fail("Could not complete Google sign-in. Try again or use email.",503);
+  let stage = "profile";
+  const unavailable = () => {
+    // Never log credentials, provider responses, account IDs or email addresses.
+    console.error("[google-auth] unavailable", stage);
+    return fail("Could not complete Google sign-in. Try again or use email.",503);
+  };
   const success = () => {
     const res = reply({step:"done"});
     res.cookies.set(cookieName,"",{...options,maxAge:0});
@@ -88,9 +94,38 @@ export async function POST(req: NextRequest) {
       id = created.data.user.id;
     } else {
       id = profile.id;
-      const account = await admin.auth.admin.getUserById(id);
+      stage = "identity-lookup";
+      let account = await admin.auth.admin.getUserById(id);
+      if (account.error?.status === 404 && (account.error.code === "user_not_found" ||
+          /^user not found\.?$/i.test(account.error.message))) {
+        // Only the original November profile cohort predates the Auth migration.
+        // Never recreate arbitrary deleted accounts or recover from a transient error.
+        stage = "legacy-profile";
+        const {data:legacy,error:readError} = await admin.from("profiles")
+          .select("email,username,hash,created_at").eq("id",id).maybeSingle();
+        if (readError) return unavailable();
+        const createdAt = Date.parse(legacy?.created_at ?? "");
+        if (!legacy || legacy.email !== email || !(createdAt >= Date.UTC(2026,10,2) &&
+            createdAt < Date.UTC(2026,10,4)) || !/^[a-z0-9._]{1,30}$/.test(legacy.username) ||
+            !/^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/.test(legacy.hash)) {
+          return fail("This profile needs account recovery. Contact contact@goongram.com.",409);
+        }
+        if (body.step !== "link") return reply({step:"link"});
+        if (typeof body.password !== "string" || !body.password || body.password.length > 1024 ||
+            !(await compare(body.password,legacy.hash))) {
+          return fail("Could not verify your Goongram password.",403);
+        }
+        stage = "legacy-import";
+        const imported = await admin.auth.admin.createUser({
+          id, email, email_confirm:true, password_hash:legacy.hash,
+          user_metadata:{username:legacy.username},
+        });
+        if (imported.error || imported.data.user?.id !== id) return unavailable();
+        // Continue through the normal password proof before attaching Google.
+        account = await admin.auth.admin.getUserById(id);
+      }
       const user = account.data.user;
-      if (account.error || !user || user.email?.toLowerCase() !== email) return unavailable();
+      if (account.error || !user || user.id !== id || user.email?.toLowerCase() !== email) return unavailable();
       const current = user.app_metadata.gg_google;
       if (current && current !== binding) return fail("Use the Google account already linked to this profile.",403);
       if (!current) {
@@ -108,10 +143,12 @@ export async function POST(req: NextRequest) {
 
     // Exchange the verified identity for the site's existing SSR session.
     // No email is sent and no one-time link or token is returned to the browser.
+    stage = "session-link";
     const link = await admin.auth.admin.generateLink({type:"magiclink",email});
     if (link.error || link.data.user.id !== id || link.data.user.app_metadata.gg_google !== binding ||
         !link.data.properties.hashed_token) return unavailable();
     const client = await createClient();
+    stage = "session-verification";
     const session = await client.auth.verifyOtp({type:"email",token_hash:link.data.properties.hashed_token});
     if (session.error || session.data.user?.id !== id || !session.data.session) return unavailable();
     return success();

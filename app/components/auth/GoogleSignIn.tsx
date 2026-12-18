@@ -4,7 +4,7 @@ import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
 
 type GoogleApi = {
-  initialize(options:{client_id:string; nonce:string; callback:(value:{credential:string})=>void; auto_select:boolean}):void;
+  initialize(options:{client_id:string; nonce:string; callback:(value:{credential:string})=>void; use_fedcm_for_button:boolean; auto_select:boolean}):void;
   renderButton(element:HTMLElement,options:Record<string,string|number>):void;
 };
 type Step = "choose" | "create" | "link";
@@ -62,7 +62,7 @@ export default function GoogleSignIn({redirect}:{redirect:string}) {
     if (!api) return;
     const element=host.current;
     let active=true;
-    api.initialize({client_id:config.clientId, nonce:config.nonce,auto_select:false,
+    api.initialize({client_id:config.clientId, nonce:config.nonce,use_fedcm_for_button:true,auto_select:false,
       callback:({credential})=>{
         if (!active || waiting.current) return;
         token.current=credential;
