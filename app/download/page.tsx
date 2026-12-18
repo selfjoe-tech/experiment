@@ -7,8 +7,8 @@ import WatchBottomAds from "@/app/components/ads/WatchBottomAds";
 import UrlDownloaderClient from "./UrlDownloaderClient";
 
 export const metadata: Metadata = {
-  title: "Video Downloader for X, Redgifs and Goongram",
-  description: "Save supported public video files from Goongram, X and Redgifs, without a separate downloader server.",
+  title: "Video and Image Downloader for X, Redgifs and Goongram",
+  description: "Download photos and videos from public X posts, direct image links and supported Goongram and Redgifs videos.",
   alternates: { canonical: "https://goongram.com/download" },
 };
 
@@ -25,11 +25,10 @@ export default function DownloadPage() {
               <ArrowDownToLine size={23} />
             </div>
             <h1 className="text-[35px] font-semibold leading-[1.08] tracking-[-.045em] sm:text-[48px]">
-              Download a video with a link.
+              Download videos and images.
             </h1>
             <p className="mt-4 max-w-[580px] text-[14px] leading-7 text-white/55 sm:text-[15px]">
-              Save supported public videos from Goongram, X and Redgifs.
-              Paste a video link, choose a quality and download.
+              Paste a public X post to choose a photo or video. You can also download Goongram and Redgifs videos or use a direct file link.
             </p>
           </header>
 

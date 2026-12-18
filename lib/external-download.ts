@@ -15,6 +15,9 @@ export function parseVideoQuality(value: unknown): VideoQuality | null {
 }
 
 export type ExternalVideoInfo = {
+  kind?: "image" | "video";
+  itemId?: string;
+  position?: number;
   title: string;
   uploader: string | null;
   duration: number | null;
