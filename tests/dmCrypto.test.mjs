@@ -79,3 +79,17 @@ test("second device can send to the peer and first device after enrollment",asyn
    assert.equal(row.body?.text,text);
  }
 });
+
+test("history transfer keeps the original sender and revision and requires the target device",async()=>{
+ const {copyHistory}=await import("../services/private-messaging/crypto.mjs");
+ const phone=await createDevice(recipient);
+ const envelope=await seal({text});
+ await assert.rejects(open(envelope,phone),/History required/);
+ const row={envelope,body:await open(envelope)};
+ const packet=await copyHistory({local:bob,target:pin(phone),row});
+ const history=async()=>({source:pin(bob),packet});
+ assert.equal((await open(envelope,phone,{history})).text,text);
+ await assert.rejects(copyHistory({local:bob,target:pin(outsider),row}));
+ await assert.rejects(open(await seal({text:"different"}),phone,{history}));
+ await assert.rejects(open(envelope,phone,{history:async()=>({source:pin(bob),packet:"invalid"})}));
+});

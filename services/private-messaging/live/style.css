@@ -36,3 +36,21 @@ dialog.dialog-body *{min-width:0}
 @supports selector(::-webkit-scrollbar){*{scrollbar-width:auto;scrollbar-color:auto}*::-webkit-scrollbar{width:3px;height:3px}*::-webkit-scrollbar-track{background:transparent}*::-webkit-scrollbar-thumb{background:#4266d8;border-radius:999px}}
 
 html,body,button,input,textarea,select{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+
+.composer-area{padding:10px clamp(10px,3vw,22px) calc(12px + env(safe-area-inset-bottom))}
+.composer-area form{padding:5px;gap:6px;background:#1c1d21;border:1px solid #36373c;border-radius:26px;align-items:center}
+.composer-area form:focus-within{border-color:#668cff}
+.composer-area textarea{display:block;box-sizing:border-box;margin:0;height:40px;min-height:40px;max-height:128px;padding:9px 5px;line-height:22px;overflow-y:auto;scrollbar-width:thin}
+.composer-area .icon,.composer-area .send{display:grid;place-items:center;flex:none;height:40px;margin:0;padding:0;line-height:1}
+.composer-area .icon{width:40px;border-radius:50%;background:#303138}
+.composer-area .send{min-width:70px;padding-inline:14px;border-radius:24px;background:#3064ea;color:white;font-weight:600}
+.composer-area .send:hover{background:#2556d2}
+.composer-area .context{margin:0 4px 8px;padding:7px 8px 7px 12px;background:#191b20;border-left:3px solid #7498ff;gap:8px}
+.reply-preview{display:grid;min-width:0;flex:1;gap:3px}
+.reply-preview>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.reply-preview strong,.sync-link{color:#93afff;font-size:13px}
+.reply-preview span{color:#c6cad3;font-size:14px}
+.sync-link{padding:8px 16px;text-align:left}
+.sync-box{display:grid;gap:14px;padding:18px;line-height:1.5}
+.sync-box code{font-size:18px;user-select:all;text-align:center;background:#282930;padding:12px;border-radius:12px}
+.sync-box input{width:100%;min-width:0;font-size:16px}
