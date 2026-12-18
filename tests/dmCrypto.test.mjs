@@ -113,3 +113,31 @@ test("automatic history sync delivers a readable copy only to the active sibling
  assert.equal(saved.length,1);
  assert.equal((await open(envelope,phone,{history:async()=>({source:pin(bob),packet:saved[0].packet})})).text,text);
 });
+
+test("story reply encrypts the reference, preserves it on edit and respects request limits",async()=>{
+ const {createInboxClient}=await import("../services/private-messaging/inbox-client.mjs");
+ const storyId=crypto.randomUUID(),account=alice.publicDevice.account;
+ const room={id:crypto.randomUUID(),peer:recipient,status:"pending",last_seq:0};
+ let saved;
+ const client={async rpc(name,{action,args}){
+   if(action==="list")return {data:pins.filter(p=>p.device.account===args.account).map(p=>({device:p.device}))};
+   if(action==="send")saved={...args,sender:account,version:1};
+   if(action==="edit")saved={...saved,envelope:args.envelope,version:2};
+   return {data:action==="fetch"?[saved]:saved};
+ }};
+ const api=local=>createInboxClient({client,account:local.publicDevice.account,local,
+   getPinnedFingerprint:async(owner,id)=>pins.find(p=>p.device.account===owner&&p.device.device===id)?.expectedFingerprint});
+ await api(alice).send(room,{text,storyId});
+ assert.equal(JSON.stringify(saved).includes(storyId),false);
+ assert.equal(JSON.stringify(saved).includes(text),false);
+ const [received]=await api(bob).fetch({...room,peer:account});
+ assert.equal(received.body.storyId,storyId);
+ assert.equal(received.body.text,text);
+ await assert.rejects(api(alice).send({...room,last_seq:1},{text,storyId}),/Wait for the recipient/);
+ room.status="accepted";
+ await api(alice).edit(room,received,"Edited reply");
+ const [edited]=await api(bob).fetch({...room,peer:account});
+ assert.equal(edited.body.storyId,storyId);
+ assert.equal(edited.body.text,"Edited reply");
+ await assert.rejects(api(alice).send(room,{text,storyId:"https://example.org/"}),/Invalid story reference/);
+});

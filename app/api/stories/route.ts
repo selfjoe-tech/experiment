@@ -15,7 +15,36 @@ async function removeExpired(){
  }catch{/* A cleanup failure must not prevent reading active stories. */}
 }
 async function auth(){const db=await createClient();const {data:{user}}=await db.auth.getUser();return {db,user:user&&!user.is_anonymous?user:null};}
+// Only the isolated messages origin can read cross-origin story previews.
+// The caller's Supabase session and story RLS still determine visibility.
+async function storyReference(id:string) {
+ const send=(body:unknown,status=200)=>{
+   const result=response(body,status);
+   result.headers.set("Access-Control-Allow-Origin","https://messages.goongram.com");
+   result.headers.set("Access-Control-Allow-Credentials","true");
+   return result;
+ };
+ try{
+   if(!uuid.test(id))return send({},400);
+   const {db,user}=await auth();
+   if(!user)return send({},401);
+   const {data,error}=await db.from("stories").select("*").eq("id",id)
+     .eq("published",true).gt("expires_at",new Date().toISOString()).maybeSingle();
+   if(error)return send({},503);
+   const row=data as Row|null;
+   if(!row || (row.object_key&&!safeKey(row)))return send({},404);
+   const seconds=Math.floor((Date.parse(row.expires_at)-Date.now())/1000);
+   if(seconds<1)return send({},404);
+   const {data:profile}=await db.from("profiles").select("username").eq("id",row.owner_id).maybeSingle();
+   if(!profile?.username)return send({},404);
+   const src=row.object_key?presignR2({key:row.object_key,method:"GET",expires:Math.min(900,seconds),isPrivate:true}):null;
+   return send({id:row.id,owner:row.owner_id,username:profile.username,viewer:user.id,kind:row.kind,
+     expires:row.expires_at,src,body:row.kind==="text"?row.body:null});
+ }catch{return send({},503);}
+}
 export async function GET(req:NextRequest){
+ const reference=req.nextUrl.searchParams.get("reference");
+ if(reference!==null)return storyReference(reference);
  try{const {db,user}=await auth();if(!user)return response({error:"Sign in to view stories."},401);
  const mode=req.nextUrl.searchParams.get("mode");
  if(mode==="rings"){await removeExpired();const {data,error}=await db.rpc("story_rings_v1");if(error)throw error;return response({rings:data||[],viewer:user.id});}
