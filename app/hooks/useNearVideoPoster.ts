@@ -7,6 +7,7 @@ export function useNearVideoPoster(ref:RefObject<HTMLDivElement|null>,src:string
  const [nearby,setNearby]=useState(false);
  useEffect(()=>{
  if(!src||!ref.current)return;
+ const mobile=window.matchMedia("(max-width: 767px), (pointer: coarse)").matches;
  let near=false,cancelled=false,objectUrl="",timer:ReturnType<typeof setTimeout>|undefined,stop:(()=>void)|undefined;
  const clear=()=>{clearTimeout(timer);stop?.();stop=undefined;if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl="";}setPoster(null);};
  const run=()=>{
@@ -22,7 +23,7 @@ export function useNearVideoPoster(ref:RefObject<HTMLDivElement|null>,src:string
  v.onloadedmetadata=()=>{if(!Number.isFinite(v.duration)){finish();return;}const t=Math.min(1,Math.max(0,v.duration-0.05));if(t>0)v.currentTime=t;};
  v.onseeked=capture;v.onloadeddata=()=>{if(!v.seeking&&(v.currentTime>=0.9||v.duration<=1.05))capture();};v.onerror=finish;v.src=src;v.load();
  };
- const observer=new IntersectionObserver(es=>{near=!!es[0]?.isIntersecting;setNearby(near);if(near)run();else clear();},{rootMargin:"250px 0px"});observer.observe(ref.current);
+ const observer=new IntersectionObserver(es=>{near=!!es[0]?.isIntersecting;setNearby(near);if(!near)clear();else if(!mobile)run();},{rootMargin:mobile?"60px 0px":"250px 0px"});observer.observe(ref.current);
  return()=>{cancelled=true;observer.disconnect();clear();};
  },[ref,src,existing]);return { poster:nearby?(existing||poster||undefined):undefined, nearby };
 }

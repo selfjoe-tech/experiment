@@ -1,7 +1,7 @@
 "use client";
 import {StoryAvatar} from "@/app/components/stories/StoryProvider";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { relativePostTime as timeAgo } from "@/lib/postTime";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -40,7 +40,7 @@ function commentTotal(comments: CommentNode[]): number {
   return comments.reduce((count, node) => count + 1 + commentTotal(node.replies ?? []), 0);
 }
 
-export default function PostCard({ post, viewerId, prioritizeImage = false, presentation = "feed", initialCarouselIndex=0, initialCarouselSeconds=0 }: { post: HomePost; viewerId: string | null; prioritizeImage?: boolean; presentation?: "feed" | "carousel-detail"; initialCarouselIndex?:number; initialCarouselSeconds?:number }) {
+function PostCard({ post, viewerId, prioritizeImage = false, presentation = "feed", initialCarouselIndex=0, initialCarouselSeconds=0 }: { post: HomePost; viewerId: string | null; prioritizeImage?: boolean; presentation?: "feed" | "carousel-detail"; initialCarouselIndex?:number; initialCarouselSeconds?:number }) {
   const router = useRouter();
   const detail = presentation === "carousel-detail" && post.type === "carousel";
   const mediaRef = useRef<HTMLDivElement>(null);
@@ -193,7 +193,7 @@ export default function PostCard({ post, viewerId, prioritizeImage = false, pres
       ? video.duration
       : post.durationSeconds ?? 0;
     // Count down the ORIGINAL video time, even though the Home preview ends at 30s.
-    setPlayedSeconds(Math.min(30, current));
+    setPlayedSeconds(Math.min(30, Math.floor(current)));
     if (duration > 30 && current >= 30) {
       video.currentTime = 30;
       video.pause();
@@ -431,3 +431,5 @@ export default function PostCard({ post, viewerId, prioritizeImage = false, pres
     {optionsOpen && <VideoOptionsModal open={optionsOpen} onClose={() => setOptionsOpen(false)} mediaId={post.id} videoUrl={post.src} initialMode={optionsMode} presentation={detail?"carousel":"default"} sharePath={post.type === "video" ? `/watch/${post.id}` : post.type==="carousel"?`/carousel/${post.id}`:`/image/${post.id}`} allowEmbed={post.type === "video"} allowDownload={post.type === "image"} extraActions={detail?<button type="button" onClick={()=>{setOptionsOpen(false);setDownloadIndex(carouselIndex);}} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-4 text-sm hover:bg-white/10"><Download size={23}/>Download carousel items</button>:undefined}/>}
   </article>;
 }
+
+export default memo(PostCard);
