@@ -116,7 +116,7 @@ export async function encryptMessage({local,recipient,pins,metadata,body}) {
   // Existing transport expects ordinary base64; signed compact JOSE is ASCII.
   return btoa(signed);
 }
-export async function decryptMessage({local,senderPin,recipient,metadata,envelope}) {
+export async function decryptMessage({local,senderPin,recipient,metadata,envelope,history}) {
   const ctx=context(metadata);
   fail(typeof envelope==="string" && envelope.length<=87384,"Invalid envelope");
   const wire=atob(envelope);
@@ -128,8 +128,19 @@ export async function decryptMessage({local,senderPin,recipient,metadata,envelop
   const {payload:signed,protectedHeader}=await compactVerify(wire,await importJWK(sender.signing,SIGN),{algorithms:[SIGN]});
   fail(protectedHeader.typ==="goongram-dm-v1" && protectedHeader.kid===sender.fingerprint,"Wrong signed envelope");
   const jwe=dec(signed);
-  fail(Array.isArray(jwe.recipients) && jwe.recipients.length>=2 && jwe.recipients.length<=8 &&
-    jwe.recipients.some(r=>r.header?.kid===me.fingerprint),"Message is not for this device");
+  fail(Array.isArray(jwe.recipients) && jwe.recipients.length>=2 && jwe.recipients.length<=8,"Invalid recipients");
+  if(!jwe.recipients.some(r=>r.header?.kid===me.fingerprint)){
+    if(!history)throw Error("History required");
+    const {source,packet}=await history();
+    const origin=await verifyDevice(source.device,source.expectedFingerprint);
+    fail(origin.account===me.account && origin.device!==me.device,"Invalid source");
+    const verified=await compactVerify(packet,await importJWK(origin.signing,SIGN),{algorithms:[SIGN]});
+    fail(verified.protectedHeader.typ==="dm-history-v1","Invalid transfer");
+    const restored=await compactDecrypt(td.decode(verified.payload),local.decryptionKey,{keyManagementAlgorithms:[ALG],contentEncryptionAlgorithms:[ENC]});
+    const value=dec(restored.plaintext);
+    fail(value.hash===await digest(enc(envelope)) && value.target===me.fingerprint,"Wrong message");
+    return payload(value.body);
+  }
   const decrypted=await generalDecrypt(jwe,local.decryptionKey,{keyManagementAlgorithms:[ALG],contentEncryptionAlgorithms:[ENC]});
   fail(decrypted.protectedHeader?.typ==="goongram-dm-v1","Wrong encrypted envelope");
   const contents=dec(decrypted.plaintext);
@@ -161,4 +172,13 @@ export async function decryptPhoto(encrypted,descriptor) {
       photoType(result.plaintext,d.mime),"Invalid decrypted photo");
     return result.plaintext;
   } finally {key.fill(0);}
+}
+
+export async function copyHistory({local,target,row}){
+  const to=await verifyDevice(target.device,target.expectedFingerprint);
+  fail(to.account===local.publicDevice.account && to.device!==local.publicDevice.device,"Invalid target");
+  fail(row.body && !row.unsent_at && !row.locked,"Unavailable message");
+  const encrypted=await new CompactEncrypt(enc({hash:await digest(enc(row.envelope)),target:to.fingerprint,body:payload(row.body)}))
+    .setProtectedHeader({alg:ALG,enc:ENC,typ:"dm-copy-v1"}).encrypt(await importJWK(to.encryption,ALG));
+  return new CompactSign(te.encode(encrypted)).setProtectedHeader({alg:SIGN,typ:"dm-history-v1"}).sign(local.signingKey);
 }
