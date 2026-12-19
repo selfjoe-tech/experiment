@@ -1,19 +1,24 @@
 import "server-only";
+import { cookies, headers } from "next/headers";
+import { ADMIN_COOKIE,onAdminHost,verifyAdminJwt } from "@/lib/adminJwt";
+import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import { notFound } from "next/navigation";
 
-import { cookies } from "next/headers";
-import { verifyAdminJwt } from "@/lib/adminJwt";
+export async function requireConsoleHost() {
+  const h=await headers();
+  if(!onAdminHost(h.get("host"))) notFound();
+  const origin=h.get("origin");
+  if(origin && origin!=="https://"+process.env.ADMIN_HOST) notFound();
+  return h;
+}
 
 export async function requireAdmin() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("admin_token")?.value;
-
-  if (!token) {
-    throw new Error("Admin authentication required.");
-  }
-
-  try {
-    return await verifyAdminJwt(token);
-  } catch {
-    throw new Error("Your admin session has expired. Please sign in again.");
-  }
+  await requireConsoleHost();
+  const token=(await cookies()).get(ADMIN_COOKIE)?.value;
+  if(!token) throw new Error("Admin authentication required.");
+  const session=await verifyAdminJwt(token);
+  const {data,error}=await getSupabaseAdmin().from("admin_users").select("id").eq("id",session.sub).maybeSingle();
+  if(error||!data) throw new Error("Admin account unavailable.");
+  return session;
 }
+

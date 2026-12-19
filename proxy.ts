@@ -1,19 +1,34 @@
 import { authCookieOptions } from "./lib/supabase/authCookieOptions";
 import { createServerClient } from "@supabase/ssr";
 import { NextRequest, NextResponse } from "next/server";
-import { verifyAdminJwt } from "./lib/adminJwt";
+import { ADMIN_COOKIE,onAdminHost,verifyAdminJwt } from "./lib/adminJwt";
 import { isAdAccessExempt, isUnsupportedBrowser } from "./lib/browserAccess";
 
-function copyResponseCookies(
-  source: NextResponse,
-  destination: NextResponse
-) {
-  for (const cookie of source.cookies.getAll()) {
-    destination.cookies.set(cookie);
-  }
-}
-
 export async function proxy(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+  const privateHost = onAdminHost(request.headers.get("host"));
+  const isConsole = /^\/(?:api\/)?admin(?:\/|$)/i.test(path);
+  const deny = () => new NextResponse(null,{status:404,headers:{"Cache-Control":"private, no-store","X-Robots-Tag":"noindex"}});
+  if (isConsole && !privateHost) return deny();
+  if (privateHost) {
+    if (path==="/") return NextResponse.redirect(new URL("/admin/dashboard",request.url));
+    if (!isConsole) return deny();
+    if (!["GET","HEAD"].includes(request.method) &&
+        request.headers.get("origin")!=="https://"+process.env.ADMIN_HOST) return deny();
+    if(!["/admin/login","/admin/setup"].includes(path)) {
+      try { await verifyAdminJwt(request.cookies.get(ADMIN_COOKIE)?.value || ""); }
+      catch {
+        if (path.startsWith("/api/") || request.method!=="GET") return deny();
+        return NextResponse.redirect(new URL("/admin/login",request.url));
+      }
+    }
+    const response=NextResponse.next();
+    response.headers.set("X-Robots-Tag","noindex, nofollow, noarchive");
+    response.headers.set("Cache-Control","private, no-store");
+    response.headers.set("Referrer-Policy","no-referrer");
+    response.headers.set("Content-Security-Policy","frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'");
+    return response;
+  }
   if (request.nextUrl.pathname === "/manifest.webmanifest") return NextResponse.next();
   // Reject identified unsupported browsers before authentication or rendering.
   // Do not cache a browser-specific denial in a shared CDN cache.
@@ -62,49 +77,12 @@ export async function proxy(request: NextRequest) {
   // getClaims() validates the JWT without an additional Auth user lookup.
   await supabase.auth.getClaims();
 
-  const { pathname } = request.nextUrl;
-
-  if (
-    pathname === "/sitemap.xml" ||
-    pathname.startsWith("/sitemap/") ||
-    pathname === "/robots.txt"
-  ) {
-    return supabaseResponse;
-  }
-
-  // Keep the separate admin JWT system intact during this migration.
-  if (!pathname.startsWith("/admin") || pathname === "/admin/login") {
-    return supabaseResponse;
-  }
-
-  const token = request.cookies.get("admin_token")?.value;
-
-  if (!token) {
-    const loginUrl = new URL("/admin/login", request.url);
-    loginUrl.searchParams.set("error", "Please log in");
-
-    const redirect = NextResponse.redirect(loginUrl);
-    copyResponseCookies(supabaseResponse, redirect);
-    return redirect;
-  }
-
-  try {
-    await verifyAdminJwt(token);
-    return supabaseResponse;
-  } catch (error) {
-    console.error("proxy: admin token invalid or expired", error);
-
-    const loginUrl = new URL("/admin/login", request.url);
-    loginUrl.searchParams.set("expired", "1");
-
-    const redirect = NextResponse.redirect(loginUrl);
-    copyResponseCookies(supabaseResponse, redirect);
-    return redirect;
-  }
+  return supabaseResponse;
 }
 
 export const config = {
-  matcher: [
+  matcher: ["/admin/:path*", "/api/admin/:path*",
     "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js)$).*)",
   ],
 };
+
