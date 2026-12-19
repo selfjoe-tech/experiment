@@ -70,8 +70,9 @@ test("second device can send to the peer and first device after enrollment",asyn
  }};
  const api=local=>createInboxClient({client,account:local.publicDevice.account,local,
    getPinnedFingerprint:async(owner,id)=>devices.find(d=>d.account===owner&&d.device===id)?.fingerprint});
- await assert.rejects(api(phone).send(room,{text}),/Recipient not enrolled/);
- assert.equal(saved,undefined);
+ const queued=await api(phone).send(room,{text});
+ assert.equal(queued.delivery_pending,true);
+ assert.equal((await api(alice).fetch(room))[0].body.text,text);
  ready=true;
  await api(phone).send(room,{text});
  for(const local of [alice,phone,bob]){
@@ -141,3 +142,51 @@ test("story reply encrypts the reference, preserves it on edit and respects requ
  assert.equal(edited.body.text,"Edited reply");
  await assert.rejects(api(alice).send(room,{text,storyId:"https://example.org/"}),/Invalid story reference/);
 });
+
+test("first contact queues privately, then delivers the same request and story after first enrollment",async()=>{
+ const {createInboxClient}=await import("../services/private-messaging/inbox-client.mjs");
+ const account=alice.publicDevice.account;
+ const room={id:crypto.randomUUID(),peer:recipient,status:"pending",last_seq:0};
+ const storyId=crypto.randomUUID();
+ let saved,ready=false,peer=recipient,deliveries=0;
+ const client={async rpc(name,{action,args}){
+   if(action==="list")return {data:pins.filter(p=>p.device.account===args.account&&(ready||args.account===account)).map(p=>({device:p.device}))};
+   if(action==="send")saved={...args,sender:account,version:1,seq:7};
+   if(action==="fetch")return {data:[saved]};
+   if(action==="outbox")return {data:saved.delivery_pending?[{row:saved,peer,status:room.status}]:[]};
+   if(action==="deliver"){
+     assert.equal(args.version,saved.version);
+     assert.equal(args.id,saved.id);
+     assert.ok(!args.envelope.includes(text));
+     saved={...saved,envelope:args.envelope,version:2,delivery_pending:false};
+     deliveries++;
+   }
+   return {data:saved};
+ }};
+ const api=local=>createInboxClient({client,account:local.publicDevice.account,local,
+   getPinnedFingerprint:async(owner,id)=>pins.find(p=>p.device.account===owner&&p.device.device===id)?.expectedFingerprint});
+ const from=api(alice),to=api(bob);
+ const original=await from.send(room,{text,storyId});
+ assert.equal(original.delivery_pending,true);
+ assert.ok(!JSON.stringify(original).includes(text));
+ assert.ok(!JSON.stringify(original).includes(storyId));
+ assert.equal((await from.fetch(room))[0].body.text,text);
+ await assert.rejects(from.send({...room,last_seq:7},{text}),/Wait for the recipient/);
+ const check=async row=>assert.equal(row.body.storyId,storyId);
+ assert.equal(await from.deliverPending(check),0);
+ ready=true;
+ assert.equal((await to.fetch({...room,peer:account}))[0].locked,true);
+ peer=outsider.publicDevice.account;
+ assert.equal(await from.deliverPending(check),0);
+ peer=recipient;
+ assert.equal(await from.deliverPending(()=>{throw Error("stale");}),0);
+ assert.equal(await from.deliverPending(check),1);
+ assert.equal(await from.deliverPending(check),0);
+ assert.equal(deliveries,1);
+ const [message]=await to.fetch({...room,peer:account});
+ assert.equal(message.id,original.id);
+ assert.equal(message.body.text,text);
+ assert.equal(message.body.storyId,storyId);
+ assert.equal(message.delivery_pending,false);
+});
+

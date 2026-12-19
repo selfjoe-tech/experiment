@@ -89,7 +89,7 @@ function payload(value) {
   return {text:value.text,replyTo:value.replyTo??null,forwarded:value.forwarded??false,photos:checked,...(value.storyId?{storyId:value.storyId}:{})};
 }
 async function verifiedList(pins,accounts) {
-  fail(Array.isArray(pins) && pins.length>=2 && pins.length<=8,"Verified devices required");
+  fail(Array.isArray(pins) && pins.length>=accounts.length && pins.length<=8,"Verified devices required");
   const out=[];
   for (const pin of pins) {
     const d=await verifyDevice(pin.device,pin.expectedFingerprint);
@@ -100,24 +100,30 @@ async function verifiedList(pins,accounts) {
   for (const a of accounts) fail(out.some(d=>d.account===a),"Both accounts need verified devices");
   return out;
 }
-export async function encryptMessage({local,recipient,pins,metadata,body}) {
+export function encryptMessage(options) {return seal(options,false);}
+// A pending envelope is only for the sender's own devices. Keep it distinct
+// from a delivered message, including in the signed and encrypted headers.
+export function encryptOutbox(options) {return seal(options,true);}
+async function seal({local,recipient,pins,metadata,body},pending) {
+  const typ=pending?"goongram-outbox-v1":"goongram-dm-v1";
   const ctx=context(metadata);
   const sender=await inspectPublicDevice(local.publicDevice);
   fail(ctx[2]===sender.account && uuid(recipient) && recipient!==sender.account,"Invalid recipient");
-  const devices=await verifiedList(pins,[sender.account,recipient]);
+  const devices=await verifiedList(pins,pending?[sender.account]:[sender.account,recipient]);
   fail(devices.some(d=>d.fingerprint===sender.fingerprint),"Sender device must be included");
   const data=enc({v:1,context:ctx,senderDevice:sender.fingerprint,recipient,
     devices:devices.map(d=>d.fingerprint).sort(),body:payload(body)});
-  const jwe=new GeneralEncrypt(data).setProtectedHeader({alg:ALG,enc:ENC,typ:"goongram-dm-v1"});
+  const jwe=new GeneralEncrypt(data).setProtectedHeader({alg:ALG,enc:ENC,typ});
   for (const d of devices) jwe.addRecipient(await importJWK(d.encryption,ALG)).setUnprotectedHeader({kid:d.fingerprint});
   const encrypted=await jwe.encrypt();
   const signed=await new CompactSign(enc(encrypted))
-    .setProtectedHeader({alg:SIGN,typ:"goongram-dm-v1",kid:sender.fingerprint}).sign(local.signingKey);
+    .setProtectedHeader({alg:SIGN,typ,kid:sender.fingerprint}).sign(local.signingKey);
   fail(te.encode(signed).length<=MAX_ENVELOPE,"Encrypted message exceeds transport limit");
   // Existing transport expects ordinary base64; signed compact JOSE is ASCII.
   return btoa(signed);
 }
-export async function decryptMessage({local,senderPin,recipient,metadata,envelope,history}) {
+export async function decryptMessage({local,senderPin,recipient,metadata,envelope,history,pending=false}) {
+  const typ=pending?"goongram-outbox-v1":"goongram-dm-v1";
   const ctx=context(metadata);
   fail(typeof envelope==="string" && envelope.length<=87384,"Invalid envelope");
   const wire=atob(envelope);
@@ -127,11 +133,12 @@ export async function decryptMessage({local,senderPin,recipient,metadata,envelop
   fail(sender.account===ctx[2] && uuid(recipient) && recipient!==sender.account &&
     [sender.account,recipient].includes(me.account),"Unexpected sender or recipient");
   const {payload:signed,protectedHeader}=await compactVerify(wire,await importJWK(sender.signing,SIGN),{algorithms:[SIGN]});
-  fail(protectedHeader.typ==="goongram-dm-v1" && protectedHeader.kid===sender.fingerprint,"Wrong signed envelope");
+  fail(!pending||me.account===sender.account,"Pending delivery");
+  fail(protectedHeader.typ===typ && protectedHeader.kid===sender.fingerprint,"Wrong signed envelope");
   const jwe=dec(signed);
-  fail(Array.isArray(jwe.recipients) && jwe.recipients.length>=2 && jwe.recipients.length<=8,"Invalid recipients");
+  fail(Array.isArray(jwe.recipients) && jwe.recipients.length>=(pending?1:2) && jwe.recipients.length<=8,"Invalid recipients");
   if(!jwe.recipients.some(r=>r.header?.kid===me.fingerprint)){
-    if(!history)throw Error("History required");
+    if(!history||pending)throw Error("History required");
     const {source,packet}=await history();
     const origin=await verifyDevice(source.device,source.expectedFingerprint);
     fail(origin.account===me.account && origin.device!==me.device,"Invalid source");
@@ -143,7 +150,7 @@ export async function decryptMessage({local,senderPin,recipient,metadata,envelop
     return payload(value.body);
   }
   const decrypted=await generalDecrypt(jwe,local.decryptionKey,{keyManagementAlgorithms:[ALG],contentEncryptionAlgorithms:[ENC]});
-  fail(decrypted.protectedHeader?.typ==="goongram-dm-v1","Wrong encrypted envelope");
+  fail(decrypted.protectedHeader?.typ===typ,"Wrong encrypted envelope");
   const contents=dec(decrypted.plaintext);
   fail(contents?.v===1 && JSON.stringify(contents.context)===JSON.stringify(ctx) &&
     contents.senderDevice===sender.fingerprint && contents.recipient===recipient &&
@@ -183,3 +190,4 @@ export async function copyHistory({local,target,row}){
     .setProtectedHeader({alg:ALG,enc:ENC,typ:"dm-copy-v1"}).encrypt(await importJWK(to.encryption,ALG));
   return new CompactSign(te.encode(encrypted)).setProtectedHeader({alg:SIGN,typ:"dm-history-v1"}).sign(local.signingKey);
 }
+
