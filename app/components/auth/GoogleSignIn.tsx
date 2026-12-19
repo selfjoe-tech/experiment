@@ -4,7 +4,7 @@ import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
 
 type GoogleApi = {
-  initialize(options:{client_id:string; nonce:string; callback:(value:{credential:string})=>void; use_fedcm_for_button:boolean; auto_select:boolean}):void;
+  initialize(options:{client_id:string; nonce:string; callback:(value:{credential:string})=>void; ux_mode:"popup"; use_fedcm_for_button:boolean; button_auto_select:boolean; auto_select:boolean}):void;
   renderButton(element:HTMLElement,options:Record<string,string|number>):void;
 };
 type Step = "choose" | "create" | "link";
@@ -20,6 +20,7 @@ export default function GoogleSignIn({redirect}:{redirect:string}) {
   const waiting = useRef(false);
   const [busy,setBusy] = useState(false);
   const [config,setConfig] = useState<{clientId:string;nonce:string}>();
+  const [restart,setRestart] = useState(0);
   const [ready,setReady] = useState(false);
   const [step,setStep] = useState<Step>("choose");
   const [error,setError] = useState("");
@@ -31,7 +32,7 @@ export default function GoogleSignIn({redirect}:{redirect:string}) {
         if (data.clientId && data.nonce && !controller.signal.aborted) setConfig(data);
       }).catch(()=>{ /* Email remains available. */ });
     return ()=>controller.abort();
-  },[]);
+  },[restart]);
 
   async function submit(fields:Record<string,unknown>) {
     if (waiting.current) return;
@@ -44,7 +45,15 @@ export default function GoogleSignIn({redirect}:{redirect:string}) {
         body:JSON.stringify({...fields,credential:token.current}),
       });
       const result=await response.json();
-      if (!response.ok) setError(result.error || "Google sign-in failed. Try again.");
+      if (!response.ok) {
+        if (response.status===401) {
+          token.current="";
+          setStep("choose");
+          setConfig(undefined);
+          setRestart(value=>value+1);
+          setError("Your sign-in expired. Choose your Google account again.");
+        } else setError(result.error || "Google sign-in failed. Try again.");
+      }
       else if (result.step==="done") {
         token.current="";
         window.location.replace(localDestination(redirect));
@@ -59,19 +68,38 @@ export default function GoogleSignIn({redirect}:{redirect:string}) {
   useEffect(()=>{
     if (!ready || !config || !host.current || step!=="choose") return;
     const api=(window as Window & {google?:{accounts?:{id?:GoogleApi}}}).google?.accounts?.id;
-    if (!api) return;
+    if (!api) {
+      setError("Google sign-in is unavailable. Use email below.");
+      return;
+    }
     const element=host.current;
     let active=true;
-    api.initialize({client_id:config.clientId, nonce:config.nonce,use_fedcm_for_button:true,auto_select:false,
+    api.initialize({
+      client_id:config.clientId, nonce:config.nonce, ux_mode:"popup",
+      use_fedcm_for_button:false, button_auto_select:false, auto_select:false,
       callback:({credential})=>{
         if (!active || waiting.current) return;
         token.current=credential;
         void latest.current({step:"choose"});
       },
     });
-    api.renderButton(element,{theme:"outline",size:"large",text:"continue_with",shape:"pill",
-      width:Math.min(375,element.clientWidth || 260)});
-    return ()=>{active=false; element.replaceChildren();};
+    // Google's medium size keeps the button generic, even for returning users.
+    // Resize only on width changes so opening the picker never replaces its iframe.
+    let lastWidth = 0;
+    const render = () => {
+      const width = Math.min(400,element.clientWidth);
+      if (!active || width < 1 || lastWidth === width) return;
+      lastWidth = width;
+      element.replaceChildren();
+      api.renderButton(element,{
+        type:"standard",theme:"filled_black",size:"medium",text:"continue_with",
+        shape:"rectangular",logo_alignment:"center",width,
+      });
+    };
+    render();
+    const observer = new ResizeObserver(render);
+    observer.observe(element);
+    return ()=>{active=false; observer.disconnect(); element.replaceChildren();};
   },[config,ready,step]);
 
   if (!config) return null;
@@ -79,7 +107,10 @@ export default function GoogleSignIn({redirect}:{redirect:string}) {
     <Script src="https://accounts.google.com/gsi/client" strategy="afterInteractive"
       onReady={()=>setReady(true)} onError={()=>setError("Google sign-in is unavailable. Use email below.")}/>
     {step==="choose" ? <>
-      <div ref={host} className="flex min-h-10 w-full justify-center" />
+      <div className="relative flex min-h-12 w-full min-w-0 items-center justify-center rounded-xl border border-white/20 bg-[#202124] px-1.5 py-1.5 shadow-sm transition-colors hover:border-[#8ea4ff]/80 focus-within:ring-2 focus-within:ring-[#8ea4ff]">
+        <div ref={host} className="flex min-h-8 w-full min-w-0 justify-center" />
+        {!ready && !error && <span role="status" className="pointer-events-none absolute text-xs text-white/70">Loading Google sign-in…</span>}
+      </div>
       {busy && <p role="status" className="text-center text-xs text-white/70">Checking your Google account…</p>}
     </> : <form className="space-y-3" onSubmit={event=>{
       event.preventDefault();
@@ -111,6 +142,6 @@ export default function GoogleSignIn({redirect}:{redirect:string}) {
         className="block w-full text-center text-xs text-white/70">Use a different account</button>
     </form>}
     {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}
-    <div className="flex items-center gap-3 text-xs text-white/55"><hr className="flex-1 border-white/15"/>or use email<hr className="flex-1 border-white/15"/></div>
+    <div className="flex items-center gap-4 pt-1 text-xs font-medium text-white/60"><hr className="flex-1 border-white/15"/>or use email<hr className="flex-1 border-white/15"/></div>
   </div>;
 }
