@@ -1,6 +1,10 @@
+import {requireConsoleHost} from "@/lib/server/requireAdmin";
+import {getSupabaseAdmin} from "@/lib/supabaseAdmin";
 import LoginForm from "./LoginForm";
 
-export default function AdminLoginPage() {
+export default async function AdminLoginPage() {
+  await requireConsoleHost();
+  const {count}=await getSupabaseAdmin().from("admin_users").select("id",{count:"exact",head:true});
   return (
     <div className="min-h-screen bg-black text-white flex items-center justify-center px-4">
       <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#111] p-6 space-y-5">
@@ -13,16 +17,17 @@ export default function AdminLoginPage() {
 
         <LoginForm />
 
-        <div className="text-[11px] text-white/50 text-center">
+        {count===0 && <div className="text-[11px] text-white/50 text-center">
           First time here?{" "}
           <a
-            href="/admin/signup"
-            className="text-pink-400 hover:text-pink-300 underline"
+            href="/admin/setup"
+            className="text-blue-400 hover:text-blue-300 underline"
           >
             Create an admin
           </a>
-        </div>
+        </div>}
       </div>
     </div>
   );
 }
+

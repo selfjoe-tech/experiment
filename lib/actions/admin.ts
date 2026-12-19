@@ -1,21 +1,7 @@
 "use server";
 
-import { cookies } from "next/headers";
-import { verifyAdminJwt } from "@/lib/adminJwt";
+import { requireAdmin } from "@/lib/server/requireAdmin";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
-
-async function requireAdmin() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("admin_token")?.value;
-
-  if (!token) throw new Error("Admin authentication required.");
-
-  try {
-    await verifyAdminJwt(token);
-  } catch {
-    throw new Error("Your admin session has expired. Please sign in again.");
-  }
-}
 
 type AffiliateStatus = "pending" | "accepted" | "rejected";
 type AffiliateFilter = "all" | AffiliateStatus;
@@ -204,3 +190,4 @@ export async function adminMarkPayoutPaid(requestId: string) {
 
   return { ok: true };
 }
+

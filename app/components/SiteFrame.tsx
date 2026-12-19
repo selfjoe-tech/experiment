@@ -18,6 +18,7 @@ const publicInfo = new Set(["/about", "/terms", "/privacy", "/cookies", "/copyri
 
 export default function SiteFrame({children}:{children:ReactNode}) {
   const path = usePathname();
+  if (path === "/admin" || path.startsWith("/admin/")) return <>{children}</>;
   if (publicInfo.has(path.replace(/\/$/, ""))) return <>{children}</>;
   if (path.startsWith("/auth/")) return <AdultAgeGate>{children}</AdultAgeGate>;
   return <>
@@ -35,3 +36,4 @@ export default function SiteFrame({children}:{children:ReactNode}) {
         </PwaProvider>
   </>;
 }
+
