@@ -4,7 +4,19 @@ import {useEffect,useRef,useState} from "react";
 import {ArrowLeft,ArrowRight,CloudUpload,Layers,Images,Trash2} from "lucide-react";
 import {audiences,batchError,tagsFor,type Asset,type Draft,type Publisher} from "@/lib/adminBatch";
 import {MEDIA_MIME,validateSelection} from "@/lib/carousels";
-import {prepareBatch,publishBatch} from "./actions";
+
+async function sendBatch<T>(action:"prepare"|"publish",posts:Draft[],ticket?:string):Promise<T>{
+  const response=await fetch("/api/admin/publish",{
+    method:"POST",credentials:"same-origin",cache:"no-store",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({action,posts,ticket}),
+  });
+  if(response.status===401)throw Error("Your session expired. Sign in in a new tab, then retry here.");
+  if(!response.ok)throw Error("Publish request failed ("+response.status+"). Your queue is still here.");
+  const result=await response.json();
+  if(result.error)throw Error(result.error);
+  return result;
+}
 
 type Media=Asset & {blob:File;id:string};
 type Post=Omit<Draft,"files">&{files:Media[];id:string};
@@ -107,8 +119,7 @@ export default function Composer({owners}:{owners:Publisher[]}){
         // Only send metadata through server actions. File contents go directly to R2.
         const drafts=posts.map(({owner,audience,tags,description,files})=>({owner,audience,tags,description,
           files:files.map(({size,type,duration,caption})=>({size,type,duration,caption}))}));
-        const next=await prepareBatch(drafts);
-        if(!next.ticket)throw Error(next.error);
+        const next=await sendBatch<{ticket:string;urls:string[]}>("prepare",drafts);
         job.current={ticket:next.ticket,urls:next.urls,posts:drafts,done:new Set()};
         setLocked(true);
       }
@@ -131,8 +142,7 @@ export default function Composer({owners}:{owners:Publisher[]}){
         for(const r of results)if(r.status==="rejected")throw r.reason;
       }
       setStatus("Verifying files and publishing…");
-      const result=await publishBatch(current.posts,current.ticket);
-      if("error" in result)throw Error(result.error);
+      const result=await sendBatch<{count:number}>("publish",current.posts,current.ticket);
       clear();
       setStatus(result.count===1?"1 post published.":result.count+" posts published.");
     }catch(e){
@@ -196,7 +206,7 @@ export default function Composer({owners}:{owners:Publisher[]}){
       </article>)}
     </fieldset>
     <footer className="sticky bottom-12 z-10 space-y-2 rounded-2xl border border-white/15 bg-[#151820] p-4 shadow-xl lg:bottom-3">
-      {error&&<p role="alert" className="text-sm text-red-300">{error}</p>}
+      {error&&<p role="alert" className="text-sm text-red-300">{error} {error.startsWith("Your session expired")&&<a className="underline" href="/admin/login" target="_blank" rel="noopener noreferrer">Sign in</a>}</p>}
       {problem&&<p className="text-sm text-amber-200">{problem}</p>}
       <p role="status" className="text-sm text-blue-200">{status}</p>
       {busy&&<progress className="h-1.5 w-full accent-blue-500" value={percent} max={100}/>}
