@@ -36,7 +36,8 @@ import { FollowCounts, getFollowCountsByUsername, getMyFollowCounts, getUserProf
 import { Skeleton } from "@/components/ui/skeleton";
 import Image from "next/image";
 import { ExternalLink } from "lucide-react";
-import { PROVIDERS, type ProviderKey } from "@/app/components/verify/providers";
+import { profileProviders as PROVIDERS, type ProfileKey as ProviderKey } from "@/app/components/ProfileLinks";
+import { socialUrl, socials } from "@/lib/profileSocials";
 import { getUserMedia } from "@/app/components/explore/data";
 
 
@@ -351,7 +352,8 @@ function isSafeExternalUrl(url: string) {
 
             const items = PROVIDERS
               .map((p) => {
-                const url = normalizeUrl(String(linksJsonb[p.key] ?? ""));
+                const raw=String(linksJsonb[p.key]??"");
+                const url=socials.some(s=>s.key===p.key)?socialUrl(p.key,raw):normalizeUrl(raw);
                 return { ...p, url };
               })
               .filter((p) => p.url && isSafeExternalUrl(p.url));
@@ -367,10 +369,10 @@ function isSafeExternalUrl(url: string) {
                     href={p.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label={`Open ${p.label}`}
+                    title={p.label} className="grid h-10 w-10 place-items-center rounded-full bg-white/5 hover:bg-white/15 focus-visible:ring-2 focus-visible:ring-blue-400" aria-label={`Open ${p.label}`}
                   >
                       {/* your icon from PROVIDERS */}
-                      <span className="[&>svg]:h-8 [&>svg]:w-8">{p.short}</span>
+                      <span className="[&>svg]:h-6 [&>svg]:w-6">{p.short}</span>
                     
                     
                   </a>

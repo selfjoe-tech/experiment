@@ -1,17 +1,19 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
-import { Info, X, AlertCircle, BadgeCheck, Link2 } from "lucide-react";
+import { X, AlertCircle, BadgeCheck, Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-import { PROVIDERS, type ProviderKey, type LinkState } from "@/app/components/verify/providers";
+import { profileProviders as PROVIDERS, type ProfileKey as ProviderKey } from "@/app/components/ProfileLinks";
+import { socialUrl, socials } from "@/lib/profileSocials";
+import type {ProfileLinks as LinkState} from "@/app/components/ProfileLinks";
 import { updateProfileLinks } from "@/lib/actions/settingsLinks";
 
-const PINK_BTN = "bg-pink-500 hover:bg-pink-600 text-black font-semibold rounded-full";
+const SAVE_BTN = "bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-full";
 
 function pickActiveProviders(links: Partial<LinkState>): ProviderKey[] {
-  return (Object.keys(links) as ProviderKey[]).filter((k) => (links[k] ?? "").trim().length > 0);
+  return PROVIDERS.map(p=>p.key).filter((k) => (links[k] ?? "").trim().length > 0);
 }
 
 export default function VerifiedLinksEditor(props: {
@@ -76,51 +78,44 @@ export default function VerifiedLinksEditor(props: {
             <div className="h-8 w-8 rounded-full border border-white/40 flex items-center justify-center text-sm">
               <Link2 size={16} aria-hidden="true" />
             </div>
-            <h2 className="text-base sm:text-lg font-semibold">Creator links</h2>
+            <h2 className="text-base sm:text-lg font-semibold">Profile links</h2>
           </div>
 
           <p className="mt-3 text-sm text-white/80">
             Click a logo to add a link field. Add as many platforms as you want.
           </p>
           <p className="mt-3 text-xs text-white/60">
-            These links appear on your profile. Keep them clean and matching your branding.
+            Use a handle or profile URL for social networks. For Discord, paste your invite link.
           </p>
         </div>
 
         {/* Right side – icons + active link fields */}
         <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="text-xs font-semibold uppercase tracking-wide text-white/60">
-              Links
-            </div>
-            <div className="flex items-center gap-1 text-[11px] text-white/50">
-              <Info className="h-3.5 w-3.5" />
-              Click a logo to add your link
-            </div>
-          </div>
-
-          {/* Logos row */}
-          <div className="flex flex-wrap gap-2">
-            {PROVIDERS.map((p) => {
+          {["Social media","Creator platforms"].map((group,index)=><div key={group}>
+            <h3 className="mb-2 text-xs font-semibold text-white/70">{group}</h3>
+            <div className="flex flex-wrap gap-2">
+            {PROVIDERS.filter(p=>socials.some(s=>s.key===p.key)===(index===0)).map((p) => {
               const active = activeProviders.includes(p.key);
               return (
                 <button
                   key={p.key}
                   type="button"
                   onClick={() => toggleProvider(p.key)}
-                  className={`h-9 w-9 rounded-full flex items-center justify-center text-[11px] font-semibold border transition 
+                  className={`h-11 w-11 rounded-full flex items-center justify-center text-[11px] font-semibold border transition 
                     ${
                       active
-                        ? "bg-pink-500 border-pink-400 text-black"
+                        ? "bg-blue-500/20 border-blue-400 text-white"
                         : "bg-white/5 border-white/20 text-white/80 hover:bg-white/10"
                     }`}
-                  aria-pressed={active}
+                  title={p.label} aria-label={p.label} aria-pressed={active}
                 >
                   {p.short}
                 </button>
               );
             })}
           </div>
+
+          </div>)}
 
           {/* Active link fields */}
           {activeProviders.length > 0 ? (
@@ -133,7 +128,7 @@ export default function VerifiedLinksEditor(props: {
                     key={key}
                     className="flex items-center gap-3 rounded-xl bg-white/[0.02] border border-white/10 px-3 py-2.5"
                   >
-                    <div className="shrink-0 h-8 w-8 rounded-full bg-pink-500 text-black flex items-center justify-center text-[10px] font-semibold">
+                    <div className="shrink-0 h-8 w-8 rounded-full bg-black text-white flex items-center justify-center text-[10px] font-semibold">
                       {provider.short}
                     </div>
 
@@ -180,6 +175,8 @@ export default function VerifiedLinksEditor(props: {
                 setError(null);
                 setSuccess(null);
 
+                const invalid=socials.find(s=>cleanedPayload[s.key]&&!socialUrl(s.key,cleanedPayload[s.key]));
+                if(invalid){setError("Check your "+invalid.label+" link.");return;}
                 startTransition(async () => {
                   try {
                     await updateProfileLinks(cleanedPayload);
@@ -189,7 +186,7 @@ export default function VerifiedLinksEditor(props: {
                   }
                 });
               }}
-              className={`${PINK_BTN} w-full sm:w-56 h-10 inline-flex items-center justify-center gap-2`}
+              className={`${SAVE_BTN} w-full sm:w-56 h-10 inline-flex items-center justify-center gap-2`}
             >
               {pending && (
                 <span className="h-4 w-4 border-2 border-black/40 border-t-black rounded-full animate-spin" />
