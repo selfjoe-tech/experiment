@@ -12,6 +12,7 @@ const empty:Counts={total:0,alerts:0,latest:"0"};
 const pref=(id:string)=>"dm-alerts:"+id;
 function enabled(id:string){try{return localStorage.getItem(pref(id))==="on"}catch{return false}}
 export function useMessageAlerts(){
+ const [background,setBackground]=useState("");
  const [counts,setCounts]=useState(empty);
  const [toast,setToast]=useState(false);
  useEffect(()=>{
@@ -25,6 +26,7 @@ export function useMessageAlerts(){
    const seq=++serial,id=viewer;
    const {data,error}=await db.rpc("dm_unread_counts_v1");
    if(stopped||seq!==serial||viewer!==id||error||!data)return;
+   setBackground(data.background?id:"");
    const next=data as Counts;
    setCounts(old=>old.total===next.total&&old.latest===next.latest&&old.alerts===next.alerts?old:next);
    if(!next.alerts)setToast(false);
@@ -42,7 +44,7 @@ export function useMessageAlerts(){
   }
   function connect(id:string){
    if(stopped||id===viewer)return;
-   viewer=id;epoch++;serial++;high=undefined;setCounts(empty);setToast(false);
+   setBackground("");viewer=id;epoch++;serial++;high=undefined;setCounts(empty);setToast(false);
    if(channel)void db.removeChannel(channel);
    if(!id)return;
    const run=epoch;
@@ -61,7 +63,7 @@ export function useMessageAlerts(){
   return ()=>{stopped=true;subscription.unsubscribe();if(channel)void db.removeChannel(channel);
    clearTimeout(hide);clearInterval(timer);window.removeEventListener("pageshow",resume);window.removeEventListener("focus",resume);document.removeEventListener("visibilitychange",resume);};
  },[]);
- return {counts,toast};
+ return {counts,toast,background};
 }
 export function MessageAlertSetting({viewer}:{viewer:string}){
  const [on,setOn]=useState(false),[hint,setHint]=useState("");
@@ -76,3 +78,4 @@ export function MessageAlertSetting({viewer}:{viewer:string}){
  }
  return <div className="flex items-center gap-3 border-t border-white/10 p-4"><div className="flex-1"><p className="text-sm font-semibold">Message alerts</p><p className="text-xs text-white/60">{hint||"Get device alerts while Goongram is open. Message content stays private."}</p></div><button onClick={()=>void toggle()} className="rounded bg-[#4266d8] px-3 py-2 text-xs font-semibold">{on?"Turn off":"Enable"}</button></div>;
 }
+

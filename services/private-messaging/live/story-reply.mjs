@@ -31,14 +31,14 @@ form.onsubmit=async event=>{
    const {api}=await messagingSession(user.id);
    const room=await api.request(owner);
    if(room.peer!==owner)throw Error("Messaging unavailable");
-   await api.send(room,{text,storyId:id});
+   const sent=await api.send(room,{text,storyId:id});
    input.value="";
    input.blur();
-   status="Reply sent";
+   status=sent.delivery_pending?"Reply queued":"Reply sent";
  }catch(error){
    status=({
      "Wait for the recipient to accept":"Wait for them to accept your message request.",
-     "Recipient not enrolled":"They need to open Messages before you can reply.",
+
      "Story unavailable":"This story is no longer available.",
      "Sign in again":"Sign in to Goongram again to reply."
    })[error.message]||"Couldn’t send your reply. Please try again.";
@@ -50,3 +50,4 @@ form.onsubmit=async event=>{
  }
 };
 notify();
+
