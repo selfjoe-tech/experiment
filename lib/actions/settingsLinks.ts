@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { PROVIDER_KEYS, type ProviderKey } from "@/app/components/verify/providers";
+import { socials, socialUrl } from "@/lib/profileSocials";
+import { PROVIDER_KEYS } from "@/app/components/verify/providers";
 
 function isValidHttpUrl(value: string) {
   try {
@@ -34,7 +35,7 @@ export async function updateProfileLinks(input: Record<string, string>) {
     throw new Error("Profile not found.");
   }
 
-  const cleaned: Partial<Record<ProviderKey, string>> = {};
+  const cleaned: Record<string, string> = {};
 
   for (const key of PROVIDER_KEYS) {
     const raw = String(input[key] ?? "").trim();
@@ -45,6 +46,14 @@ export async function updateProfileLinks(input: Record<string, string>) {
     }
 
     cleaned[key] = raw;
+  }
+
+  for (const site of socials) {
+    const raw=String(input[site.key]??"").trim();
+    if(!raw)continue;
+    const url=socialUrl(site.key,raw);
+    if(!url)throw Error("Invalid "+site.label+" link.");
+    cleaned[site.key]=url;
   }
 
   const { error: updateError } = await supabase
