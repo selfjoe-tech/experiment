@@ -10,6 +10,7 @@ export async function proxy(request: NextRequest) {
   const isConsole = /^\/(?:api\/)?admin(?:\/|$)/i.test(path);
   const deny = () => new NextResponse(null,{status:404,headers:{"Cache-Control":"private, no-store","X-Robots-Tag":"noindex"}});
   if (isConsole && !privateHost) return deny();
+  if (path==="/manifest.webmanifest" && ["GET","HEAD"].includes(request.method)) return NextResponse.next();
   if (privateHost) {
     if (path==="/") return NextResponse.redirect(new URL("/admin/dashboard",request.url));
     if (!isConsole) return deny();
@@ -18,6 +19,8 @@ export async function proxy(request: NextRequest) {
     if(!["/admin/login","/admin/setup"].includes(path)) {
       try { await verifyAdminJwt(request.cookies.get(ADMIN_COOKIE)?.value || ""); }
       catch {
+        if (path==="/api/admin/publish" && request.method==="POST")
+          return NextResponse.json({error:"Session expired"},{status:401,headers:{"Cache-Control":"no-store"}});
         if (path.startsWith("/api/") || request.method!=="GET") return deny();
         return NextResponse.redirect(new URL("/admin/login",request.url));
       }
@@ -25,11 +28,10 @@ export async function proxy(request: NextRequest) {
     const response=NextResponse.next();
     response.headers.set("X-Robots-Tag","noindex, nofollow, noarchive");
     response.headers.set("Cache-Control","private, no-store");
-    response.headers.set("Referrer-Policy","no-referrer");
+    response.headers.set("Referrer-Policy","same-origin");
     response.headers.set("Content-Security-Policy","frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'");
     return response;
   }
-  if (request.nextUrl.pathname === "/manifest.webmanifest") return NextResponse.next();
   // Reject identified unsupported browsers before authentication or rendering.
   // Do not cache a browser-specific denial in a shared CDN cache.
   if (process.env.NEXT_PUBLIC_ADBLOCK_GATE_DISABLED !== "true" &&
