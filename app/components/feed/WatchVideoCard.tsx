@@ -1,6 +1,8 @@
 "use client";
 import {StoryAvatar} from "@/app/components/stories/StoryProvider";
 
+import {mountWatchAd} from "@/app/components/ads/watchAdSlot";
+import type {Placement} from "@/app/components/ads/watchVast";
 import Image from "next/image";
 import { noteInterest } from "@/lib/client/homeInterests";
 import { useRecommendationWatchTime } from "@/app/hooks/useRecommendationWatchTime";
@@ -115,6 +117,7 @@ type WatchVideoCardProps = {
 
   className?: string;
   actionsBelow?: boolean;
+  watchAds?: boolean;
 };
 
 /* ============================================================
@@ -135,6 +138,7 @@ export default function WatchVideoCard({
   onClose,
   className = "",
   actionsBelow = false,
+  watchAds = false,
 }: WatchVideoCardProps) {
   const isSponsored = variant === "sponsored";
 
@@ -155,6 +159,21 @@ export default function WatchVideoCard({
 
   const cardRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const adSlot = useRef<HTMLDivElement | null>(null);
+  const allowWatchAds = watchAds && !isSponsored;
+  const [placement, setPlacement] = useState<Placement | null>(
+    allowWatchAds ? "preroll" : null
+  );
+  const inPreroll = placement === "preroll";
+
+  useEffect(() => {
+    if (!adSlot.current || !placement) return;
+    return mountWatchAd(adSlot.current, placement, resume => {
+      setPlacement(null);
+      if (resume) void videoRef.current?.play().catch(() => setIsPlaying(false));
+    });
+  }, [placement]);
+
   const clickTimeoutRef = useRef<number | null>(null);
   const likeBurstTimeoutRef = useRef<number | null>(null);
 
@@ -581,7 +600,7 @@ export default function WatchVideoCard({
   useEffect(() => {
     const element = videoRef.current;
 
-    if (!element) return;
+    if (!element || inPreroll) return;
 
     element.muted = isMuted;
 
@@ -595,13 +614,15 @@ export default function WatchVideoCard({
          */
       });
     }
-  }, [video.src]);
+  }, [video.src, inPreroll]);
 
   /* ==========================================================
      VIDEO EVENTS
      ========================================================== */
 
   const handlePlay = () => {
+    if (inPreroll) { videoRef.current?.pause(); return; }
+    setPlacement(null);
     setIsPlaying(true);
   };
 
@@ -682,9 +703,10 @@ export default function WatchVideoCard({
   const togglePlay = () => {
     const element = videoRef.current;
 
-    if (!element) return;
+    if (!element || inPreroll) return;
 
     if (element.paused) {
+      setPlacement(null);
       const playPromise = element.play();
 
       if (playPromise) {
@@ -694,6 +716,8 @@ export default function WatchVideoCard({
       }
     } else {
       element.pause();
+      // Only a viewer pause qualifies. Buffering, tab changes and ads do not.
+      if (allowWatchAds && !element.ended && !document.hidden) setPlacement("pause");
     }
   };
 
@@ -1124,7 +1148,7 @@ export default function WatchVideoCard({
         <video
           ref={videoRef}
           src={video.src}
-          preload="auto"
+          preload={inPreroll ? "metadata" : "auto"}
           muted={isMuted}
           onLoadedMetadata={handleLoadedMetadata}
           onTimeUpdate={handleTimeUpdate}
@@ -1155,6 +1179,22 @@ export default function WatchVideoCard({
         />
       </div>
 
+      {/* ======================================================
+          WATCH AD SLOT
+          ====================================================== */}
+
+      {placement && (
+        <div
+          ref={adSlot}
+          role="group"
+          aria-label="Advertisement"
+          className={`absolute inset-0 z-40 ${inPreroll
+            ? "grid place-items-center bg-black"
+            : "pointer-events-none"}`}
+        />
+      )}
+
+      <div className="contents" inert={inPreroll}>
       {/* ======================================================
           HEART BURST
           ====================================================== */}
@@ -1643,6 +1683,8 @@ export default function WatchVideoCard({
           to-transparent
         "
       />
+
+      </div>
 
       {/* ======================================================
           VIDEO OPTIONS
