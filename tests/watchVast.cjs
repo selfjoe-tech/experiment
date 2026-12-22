@@ -68,7 +68,7 @@ for(const k of ['start','firstQuartile','midpoint','thirdQuartile','complete','i
 console.log('age gate, wrapper, full playback, audio and impression/trackers passed');
 await begin('preroll','linear');
 await page.getByText('Skip ad',{exact:true}).click();
-await done();assert.equal(count('skip'),1);assert.equal(count('complete'),0);
+await done();assert.equal(count('impression'),1);assert.equal(count('skip'),1);assert.equal(count('complete'),0);
 console.log('skip passed');
 for(const resume of [false,true]){
  await begin('pause','banner');
@@ -76,7 +76,7 @@ for(const resume of [false,true]){
  assert.ok(requests.includes('https://s.magsrv.com/v1/vast.php?idz=6145468&ex-av=name'));
  assert.equal(await page.locator('a').getAttribute('href'),'https://site.invalid/promo');
  await page.getByText(resume?'Resume video':'Close ad').click();
- await done(resume);assert.equal(count('impression'),1);
+ await done(resume);assert.equal(count('impression'),1,JSON.stringify(requests));
 }
 console.log('pause, close, resume and click target passed');
 await begin('pause','cancel');

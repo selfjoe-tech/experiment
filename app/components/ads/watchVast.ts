@@ -74,9 +74,12 @@ function tracking() {
     for (const raw of events.get(name) || []) {
       const src = url(expand(raw, code));
       if (src) {
-        const pixel = new Image();
-        pixel.referrerPolicy = "strict-origin-when-cross-origin";
-        pixel.src = src;
+        // An image element can reuse the previous placement's cached pixel.
+        // Keep each genuine event independent, including on link navigation.
+        void fetch(src, {
+          mode: "no-cors", cache: "no-store", keepalive: true, credentials: "omit",
+          referrerPolicy: "strict-origin-when-cross-origin",
+        }).catch(() => {});
       }
     }
   }
