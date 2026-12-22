@@ -1,4 +1,5 @@
 "use client";
+import {useReelAds} from "@/app/components/ads/useReelAds";
 import {StoryAvatar} from "@/app/components/stories/StoryProvider";
 
 import Image from "next/image";
@@ -213,6 +214,8 @@ const mediaIdNum = !isSponsored
 
   // ===== COMMENTS STATE =====
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const reelAd = useReelAds(videoRef, shouldMountVideo && !isSponsored,
+    previewEnded || commentsOpen || optionsOpen);
   const [comments, setComments] = useState<CommentNode[]>([]);
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentsError, setCommentsError] = useState<string | null>(null);
@@ -440,16 +443,20 @@ useEffect(() => {
   const togglePlay = () => {
     const el = videoRef.current;
     if (!el) return;
-    if (previewEnded) return;
+    if (previewEnded || reelAd.timed) return;
     if (el.paused) {
       const maybePlay = el.play();
       if (maybePlay) maybePlay.catch(() => setIsPlaying(false));
     } else {
       el.pause();
+      if (!el.ended) reelAd.pausedByViewer();
     }
   };
 
-  const handlePlay = () => { setIsPlaying(true); };
+  const handlePlay = () => {
+    reelAd.onPlay();
+    setIsPlaying(!reelAd.timed);
+  };
 
   const handlePause = () => {
     setIsPlaying(false);
@@ -783,6 +790,13 @@ useEffect(() => {
           Watch full video <ArrowUpRight size={18}/>
         </a>
       </div>}
+      {reelAd.placement && (
+        <div ref={reelAd.slot} role="group" aria-label="Advertisement"
+          className={`absolute inset-0 z-[60] ${reelAd.timed
+            ? "grid place-items-center bg-black/70"
+            : "pointer-events-none"}`} />
+      )}
+      <div className="contents" inert={reelAd.timed}>
       {/* LIKE BURST OVERLAY */}
       {likeBurstVisible && (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
@@ -883,6 +897,7 @@ useEffect(() => {
         </div>
       </div>
 
+      </div>
       {/* gradients */}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-[40%] bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
       <div className="pointer-events-none absolute inset-x-0 top-0 z-[1] h-32 bg-gradient-to-b from-black/45 to-transparent" />

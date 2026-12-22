@@ -1,8 +1,10 @@
-// Browser-side VAST for the Watch player. Only passive HTTPS media is supported.
+// Browser-side VAST for the Watch and Reels players. Only passive HTTPS media is supported.
 // Never insert creative HTML, execute scripts, or fetch an ad through the server.
-export type Placement = "preroll" | "pause";
+export type Placement = "preroll" | "pause" | "reelTimed" | "reelPause";
 
 const tags: Record<Placement, string> = {
+  reelTimed: "https://s.magsrv.com/v1/vast.php?idz=6145470&ex-av=name",
+  reelPause: "https://s.magsrv.com/v1/vast.php?idz=6145472&ex-av=name",
   preroll: "https://s.magsrv.com/v1/vast.php?idz=6145456",
   pause: "https://s.magsrv.com/v1/vast.php?idz=6145468&ex-av=name",
 };
@@ -96,7 +98,9 @@ function tracking() {
 }
 
 export async function requestCreative(placement: Placement, signal: AbortSignal) {
-  const linear = placement === "preroll";
+  // Timed Reels zones can supply an in-video image or a linear video.
+  const kinds = placement === "reelTimed" ? ["NonLinearAds", "Linear"] :
+    [placement === "preroll" ? "Linear" : "NonLinearAds"];
   const tracker = tracking();
   let target = tags[placement];
   const visited = new Set<string>();
@@ -111,18 +115,18 @@ export async function requestCreative(placement: Placement, signal: AbortSignal)
     if (!body || body.length > 1000000 || /<!DOCTYPE/i.test(body)) return null;
     const root = new DOMParser().parseFromString(body, "application/xml").documentElement;
     if (root.localName !== "VAST") return null;
-    const kind = linear ? "Linear" : "NonLinearAds";
     const wrapper = nodes(root, "Wrapper")[0];
     const inline = nodes(root, "InLine")[0];
     if (wrapper && !inline) {
-      const part = nodes(wrapper, kind)[0];
+      const part = kinds.flatMap(kind => nodes(wrapper, kind))[0];
       tracker.collect(wrapper, part);
-      if (part) inheritedClick = url(expand(first(part, linear ? "ClickThrough" : "NonLinearClickThrough"))) || inheritedClick;
+      if (part) inheritedClick = url(expand(first(part, part.localName === "Linear" ? "ClickThrough" : "NonLinearClickThrough"))) || inheritedClick;
       target = url(expand(first(wrapper, "VASTAdTagURI")));
       continue;
     }
     if (!inline) return null;
-    for (const creative of nodes(inline, kind)) {
+    for (const creative of kinds.flatMap(kind => nodes(inline, kind))) {
+      const linear = creative.localName === "Linear";
       const resources = nodes(creative, linear ? "MediaFile" : "StaticResource");
       const media = resources.filter(el => {
         const mime = (el.getAttribute(linear ? "type" : "creativeType") || "").toLowerCase();
@@ -133,9 +137,10 @@ export async function requestCreative(placement: Placement, signal: AbortSignal)
       tracker.collect(inline, creative);
       const click = linear ? first(creative,"ClickThrough") : first(media.parentElement || creative,"NonLinearClickThrough");
       return {
+        linear,
         src: url(expand(media.textContent!)),
         href: url(expand(click)) || inheritedClick,
-        skip: creative.getAttribute("skipoffset") || "00:00:05",
+        skip: creative.getAttribute("skipoffset") || media.parentElement?.getAttribute("skipoffset") || "00:00:05",
         fire: tracker.fire, advance: tracker.advance,
       };
     }

@@ -1,4 +1,4 @@
-name: Watch player VAST
+name: Watch and Reels VAST
 on:
   pull_request:
     paths:
@@ -6,6 +6,11 @@ on:
       - "app/components/ads/WatchClientHints.tsx"
       - "app/components/feed/WatchVideoCard.tsx"
       - "app/watch/**"
+      - "app/reels/**"
+      - "app/components/ads/reelAdClock.ts"
+      - "app/components/ads/useReelAds.ts"
+      - "app/components/feed/VideoCard.tsx"
+      - "tests/reelAdClock.test.mjs"
       - "tests/watchVast.cjs"
       - ".github/workflows/check-watch-vast.yml"
 permissions:
@@ -19,6 +24,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - run: node --test tests/reelAdClock.test.mjs
       - run: |
           npm install --prefix "$RUNNER_TEMP/watch-deps" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
           if ! command -v ffmpeg; then

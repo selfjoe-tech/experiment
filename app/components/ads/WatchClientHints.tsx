@@ -8,10 +8,10 @@ const hints = [
   "Sec-CH-UA-Full-Version-List", "Sec-CH-UA-Full-Version",
 ].map(name => name + " https://s.magsrv.com;").join(" ");
 
-// Both Watch placements share one ad-serving domain.
+// The Watch and Reels placements share one ad-serving domain.
 export default function WatchClientHints() {
   const pathname = usePathname();
-  return /^\/watch\/[1-9]\d*\/?$/.test(pathname)
+  return /^\/(?:watch\/[1-9]\d*|reels)\/?$/.test(pathname)
     ? <meta httpEquiv="Delegate-CH" content={hints} />
     : null;
 }
