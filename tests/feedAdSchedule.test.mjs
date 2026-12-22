@@ -36,3 +36,22 @@ test("only one visible slot runs at a time and leaving the queue cancels it", ()
   third();
   assert.deepEqual(events, [1,-1,3,-3]);
 });
+
+test("leaving an in-stream ad preserves its original slot until dismissal", () => {
+  const feed = createFeedAdSchedule();
+  const offers = [];
+  const offer = (key, position) => { offers.push(position); return false; };
+  assert.equal(feed.reserve("1", offer), null);
+  assert.equal(feed.reserve("2", offer), null);
+  const slot = feed.reserve("3", offer);
+  slot.time = 2.3;
+  assert.equal(feed.reserve("4", offer), null);
+  assert.equal(feed.needsCheck("3"), true);
+  assert.equal(feed.reserve("3", offer), slot);
+  feed.complete("3");
+  assert.equal(feed.needsCheck("3"), false);
+  assert.equal(feed.reserve("3", offer), null);
+  assert.equal(feed.reserve("5", offer), null);
+  assert.ok(feed.reserve("6", offer));
+  assert.deepEqual(offers, [3,6]);
+});

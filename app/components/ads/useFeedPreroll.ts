@@ -11,8 +11,10 @@ export function useFeedPreroll(
   key: string | null,
   slot: RefObject<HTMLDivElement | null>,
   placement: "homePreroll" | "reelPreroll",
+  offerBreak?: (key: string, position: number) => boolean,
+  onShown?: () => void,
 ) {
-  const enter = () => ({key, pending: !!key && !!schedule && !schedule.has(key)});
+  const enter = () => ({key, pending: !!key && !!schedule && schedule.needsCheck(key)});
   const [visit, setVisit] = useState(enter);
   if (visit.key !== key) setVisit(enter());
 
@@ -40,8 +42,14 @@ export function useFeedPreroll(
       timer = window.setTimeout(() => {
         if (!eligible()) return;
         stop();
-        if (!schedule.take(key)) return finish();
-        release = schedule.enqueue(() => mountWatchAd(target, placement, finish));
+        const playback = schedule.reserve(key, offerBreak);
+        if (!playback) return finish();
+        // Only a skip, completion or unavailable ad releases this video.
+        // Unmounting disposes the player but preserves the reservation.
+        release = schedule.enqueue(() => mountWatchAd(target, placement, () => {
+          schedule.complete(key);
+          finish();
+        }, playback, onShown));
       }, 150);
     };
     const observer = visible ? null : new IntersectionObserver(([entry]) => {
@@ -54,7 +62,7 @@ export function useFeedPreroll(
     document.addEventListener("visibilitychange", check);
     check();
     return () => { stop(); release?.(); };
-  }, [key, visit.pending, schedule, slot, placement]);
+  }, [key, visit.pending, schedule, slot, placement, offerBreak, onShown]);
 
   return visit.pending;
 }

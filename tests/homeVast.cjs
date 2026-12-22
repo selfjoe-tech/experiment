@@ -9,19 +9,22 @@ module.exports = async function homeVast(page, requests, scenario) {
     define:{"process.env.NODE_ENV":'"production"'},
     stdin:{resolveDir:process.cwd(), loader:"jsx", contents:`
       import {createRoot} from "react-dom/client";
-      import VideoCard from "./app/components/feed/VideoCard";
-      import {createFeedAdSchedule} from "./app/components/ads/feedAdSchedule";
-      import {ReelAdContext} from "./app/components/ads/useReelAds";
+      import VideoFeed from "./app/components/feed/VideoFeed";
+      import {createReelAdSchedule,ReelAdContext} from "./app/components/ads/useReelAds";
       import PostCard from "./app/components/feed/PostCard";
       import {createHomeAdSession,HomeAdContext} from "./app/components/ads/useHomeVideoAds";
       const root=createRoot(document.querySelector("#root"));
       const session=createHomeAdSession();
       window.views=[];
       window.homeSession=session;
-      window.reelSchedule=createFeedAdSchedule();
-      window.reel=id=>root.render(<ReelAdContext.Provider value={window.reelSchedule}>
-        <VideoCard key={id} loadLevel="active" isMuted fillContainer video={{id,mediaId:id,username:"test",likes:0,likedByMe:false,src:"/creator"+id+".webm"}}/>
-      </ReelAdContext.Provider>);
+      window.feed=(size)=>{
+        window.reelSchedule=createReelAdSchedule();
+        window.feedSize=size;
+        window.views=[];
+        root.render(<ReelAdContext.Provider value={window.reelSchedule}>
+          <VideoFeed key={size} activeTab="forYou" withAds onTabChange={()=>{}}/>
+        </ReelAdContext.Provider>);
+      };
       window.render=(ids,home=true)=>{
         const items=[{type:"image",src:"/photo.png"},{type:"video",src:"/creator1.webm"},{type:"video",src:"/creator2.webm"}];
         root.render(<HomeAdContext.Provider value={home?session:null}>
@@ -44,6 +47,10 @@ module.exports = async function homeVast(page, requests, scenario) {
           Loader:blank, LoaderCircle:blank, LoaderPinwheel:blank, ChevronLeftIcon:blank,
           useNearVideoPoster:()=>({nearby:true}), useRouter:()=>({}),
           registerView:async id=>window.views.push(id),
+          isReelsShortcut:key=>["f","m","ArrowDown","ArrowUp","Escape"].includes(key),
+          fetchForYouVideosBatch:async({limit,excludeIds})=>Array.from({length:window.feedSize},(_,i)=>({
+            id:String(i+1),mediaId:i+1,username:"test",likes:0,likedByMe:false,src:"/creator"+(i+1)+".webm"
+          })).filter(v=>!excludeIds.includes(v.mediaId)).slice(0,limit),
           useRecommendationWatchTime:blank, relativePostTime:blank, StoryAvatar:blank,
           Dialog:blank, DialogContent:blank, DialogTitle:blank,
           ArrowUpRight:blank, Bookmark:blank, Check:blank, Download:blank, Ellipsis:blank,
@@ -63,6 +70,13 @@ module.exports = async function homeVast(page, requests, scenario) {
     .absolute.inset-0 {position:absolute; inset:0}
     video {width:150px; height:100px}
     button {position:relative}
+    body {margin:0}
+    main {overflow-y:scroll;height:510px;scroll-snap-type:y mandatory}
+    .reels-fullscreen main {height:100dvh}
+    main>section {height:100%;scroll-snap-align:center;position:relative;overflow:hidden}
+    section .reels-card, section .relative {height:100%;width:100%;position:relative}
+    section .absolute {position:absolute}
+    section video {width:100%;height:100%}
   `});
   await page.addScriptTag({content:bundle.outputFiles[0].text});
   const preroll="https://s.magsrv.com/v1/vast.php?idz=6145498&ex-av=name";
@@ -99,7 +113,11 @@ module.exports = async function homeVast(page, requests, scenario) {
   assert.equal(count(preroll),1);
   assert.equal(await page.evaluate(()=>window.views.includes(6)),false);
   assert.equal(requests.some(r=>r.includes("/creator6.")),false);
+  await render([4]);
+  await playing(4);
+  await render([6]);
   await click("Skip ad");
+  assert.equal(count(preroll),1);
   await playing(6);
   await page.waitForFunction(()=>window.views.includes(6));
   await render([3]);
@@ -138,49 +156,110 @@ module.exports = async function homeVast(page, requests, scenario) {
 
   const reelTag="https://s.magsrv.com/v1/vast.php?idz=6145470&ex-av=name";
   const reelPause="https://s.magsrv.com/v1/vast.php?idz=6145472&ex-av=name";
-  const reel=id=>page.evaluate(id=>window.reel(id),id);
-  await page.evaluate(()=>document.querySelector("#root").dataset.ageConfirmed="false");
-  await reel(100);
+  const vertical="https://s.magsrv.com/v1/vast.php?idzone=6147052";
+  const impressions=()=>requests.filter(url=>url.endsWith("/impression")).length;
+  const feed=size=>page.evaluate(size=>window.feed(size),size);
+  const row=async index=>{
+    await page.waitForFunction(n=>document.querySelectorAll("main>section").length>n,index);
+    await page.evaluate(n=>{const main=document.querySelector("main"); main.scrollTop=n*main.clientHeight;},index);
+  };
+  const creator=async (index,id)=>{await row(index);await playing(id);};
+  const adPlaying=()=>page.waitForFunction(()=>{
+    const video=document.querySelector('[aria-label="Sponsored Reel"] video');
+    return video && !video.paused && video.currentTime>0;
+  });
+  await page.evaluate(()=>{history.replaceState(null,"","/reels");document.querySelector("#root").dataset.ageConfirmed="false";});
+  await feed(19);
   await page.waitForSelector(".reels-card");
   await page.waitForTimeout(300);
-  assert.equal(await page.evaluate(()=>window.reelSchedule.has("100")),false);
+  assert.equal(await page.evaluate(()=>window.reelSchedule.has("1")),false);
   await page.evaluate(()=>document.querySelector("#root").dataset.ageConfirmed="true");
-  await playing(100);
-  await click("Pause video");
-  await click("Resume video");
-  await playing(100);
-  assert.equal(count(reelPause),1);
-  await reel(101);
-  await playing(101);
-  await reel(100);
-  await playing(100);
+  await playing(1);
+  for(let i=1;i<7;i++)await creator(i,i+1);
   assert.equal(count(reelTag),0);
-  await reel(102); // third Reel
+  await click("Enter fullscreen");
+  await page.waitForSelector(".reels-fullscreen");
+  await row(7);
   await page.getByText(/Skip in/).waitFor();
-  assert.equal(count(reelTag),1);
-  assert.equal(await page.evaluate(()=>document.querySelector('video[src$="creator102.webm"]').paused),true);
+  const before=impressions();
+  await page.waitForFunction(()=>document.querySelector('[aria-label="Advertisement"] video')?.currentTime>0.3);
+  await creator(8,9);
+  await row(7);
+  await page.waitForFunction(()=>document.querySelector('[aria-label="Advertisement"] video')?.currentTime>0.25);
+  await click("Exit fullscreen");
   await click("Skip ad");
-  await playing(102);
-  for (const id of [103,102,104]) {
-    await reel(id);
-    await playing(id);
-    assert.equal(count(reelTag),1);
-  }
+  await playing(8);
+  assert.equal(count(reelTag),1);
+  assert.equal(count(vertical),0);
+  assert.equal(impressions(),before);
+  await creator(8,9);
+  await creator(7,8);
+  assert.equal(count(reelTag),1);
+  console.log("Short feed in-stream, fullscreen, interrupted playback, return and skip passed");
+
+  await feed(36);
+  await playing(1);
+  for(let i=1;i<7;i++)await creator(i,i+1);
+  await click("Enter fullscreen");
+  await page.waitForSelector(".reels-fullscreen");
+  await creator(7,8);
+  await page.waitForFunction(()=>document.querySelectorAll("main>section").length===21);
+  assert.equal(count(vertical),1);
+  assert.equal(count(reelTag),1);
+  const initial=impressions();
+  await page.keyboard.press("ArrowDown");
+  await adPlaying();
+  assert.equal(await page.locator(".reels-fullscreen [aria-label='Sponsored Reel']").count(),1);
+  assert.equal(await page.getByRole("button",{name:/Skip/}).count(),0);
+  assert.equal(await page.evaluate(()=>window.views.length),8);
+  await click("Exit fullscreen");
+  await adPlaying();
+  await creator(9,9);
+  await row(8);
+  await adPlaying();
+  await click("Enter fullscreen");
+  await adPlaying();
+  await page.keyboard.press("ArrowDown");
+  await playing(9);
+  assert.equal(count(vertical),1);
+  assert.equal(impressions(),initial+1);
+  assert.deepEqual(await page.evaluate(()=>window.views),[1,2,3,4,5,6,7,8,9]);
+  for(let i=10;i<=15;i++)await creator(i,i);
+  await row(16);
+  await page.getByText(/Skip in/).waitFor();
+  assert.equal(count(vertical),1);
+  assert.equal(count(reelTag),2); // one short-feed break plus Reel 16
+  await click("Skip ad");
+  await playing(16);
+  console.log("Vertical swipe, fullscreen, keyboard, scroll back and one impression passed");
+
+  // A missed vertical break at 24 must not create a blank row, request an
+  // extra pre-roll, or change the next scheduled format.
   scenario("empty");
-  await reel(105); // sixth
-  await playing(105);
+  for(let i=17;i<=25;i++)await creator(i,i);
+  assert.equal(count(vertical),2);
   assert.equal(count(reelTag),2);
   scenario("linear");
-  for (const id of [106,107]) {
-    await reel(id);
-    await playing(id);
-    assert.equal(count(reelTag),2);
-  }
-  await reel(108); // ninth
+  for(let i=26;i<=31;i++)await creator(i,i);
+  await row(32);
   await page.getByText(/Skip in/).waitFor();
+  assert.equal(count(vertical),2);
   assert.equal(count(reelTag),3);
-  await playing(108);
+  await click("Skip ad");
+  await playing(32);
+  console.log("Alternating breaks at 8, 16, 24 and 32 through pagination and empty VAST passed");
+
+  scenario("linear");
+  await feed(10);
+  await playing(1);
+  await click("Enter fullscreen");
+  await click("Pause video");
+  await click("Resume video");
+  await playing(1);
+  await click("Pause video");
+  await page.waitForTimeout(400);
   assert.equal(count(reelPause),1);
-  assert.equal(count(preroll),3);
-  console.log("Reels 3/6/9, age gate, viewer pause, skip, replay, no fill and playback resume passed");
+  await click("Play video");
+  await playing(1);
+  console.log("Fullscreen viewer pause, resume and cooldown passed");
 };
