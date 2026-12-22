@@ -1,46 +1,42 @@
 "use client";
 
 import {createContext, useContext, useEffect, useRef, useState, type RefObject} from "react";
-import {trackReelTime, type ReelClock} from "./reelAdClock";
+import type {FeedAdSchedule} from "./feedAdSchedule";
+import {useFeedPreroll} from "./useFeedPreroll";
 import {mountWatchAd} from "./watchAdSlot";
 
 // No provider outside /reels, including other surfaces that use VideoCard.
-export const ReelAdContext = createContext<ReelClock | null>(null);
+export const ReelAdContext = createContext<FeedAdSchedule | null>(null);
 
-export function useReelAds(ref: RefObject<HTMLVideoElement | null>, active: boolean, blocked: boolean) {
-  const clock = useContext(ReelAdContext);
+export function useReelAds(
+  ref: RefObject<HTMLVideoElement | null>, active: boolean, blocked: boolean, mediaId: number,
+) {
+  const schedule = useContext(ReelAdContext);
   const slot = useRef<HTMLDivElement>(null);
-  const [placement, setPlacement] = useState<"reelPause" | "reelTimed" | null>(null);
-  const timed = placement === "reelTimed";
+  const enabled = !!schedule && active;
+  const key = enabled && Number.isSafeInteger(mediaId) ? String(mediaId) : null;
+  const preroll = useFeedPreroll(schedule, key, slot, "reelPreroll");
+  const [pause, setPause] = useState(false);
 
   useEffect(() => {
-    const video = ref.current;
-    if (!video || !active || !clock || blocked || placement) return;
-    return trackReelTime(video,clock,() => {
-      video.pause();
-      setPlacement("reelTimed");
-    });
-  }, [active, blocked, placement, clock, ref]);
-
-  useEffect(() => {
-    const video = ref.current;
-    if (!active || !clock || !placement || !slot.current || !video) return;
-    return mountWatchAd(slot.current,placement,resume => {
-      setPlacement(null);
-      if ((resume || timed) && ref.current === video && video.isConnected && !video.ended) {
-        void video.play().catch(() => {}); // Keep the native Reel play action available.
+    const owner = ref.current;
+    if (!enabled || !pause || !slot.current || !owner) return;
+    return mountWatchAd(slot.current, "reelPause", resume => {
+      setPause(false);
+      if (resume && owner === ref.current && owner.isConnected && !owner.ended) {
+        void owner.play().catch(() => {});
       }
     });
-  }, [active, clock, placement, ref, timed]);
+  }, [enabled, pause, ref]);
 
   return {
-    slot, timed, placement,
+    slot, preroll, showSlot: preroll || pause,
     pausedByViewer() {
-      if (clock && active && !blocked && !document.hidden && !placement) setPlacement("reelPause");
+      if (enabled && !blocked && !preroll && !document.hidden) setPause(true);
     },
     onPlay() {
-      if (timed) ref.current?.pause();
-      else if (placement) setPlacement(null);
+      if (preroll) ref.current?.pause();
+      else if (pause) setPause(false);
     },
   };
 }

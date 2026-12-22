@@ -203,7 +203,7 @@ const mediaIdNum = !isSponsored
   const shouldLoad = level !== "off";
   const shouldMountVideo = level === "active";
   const allowSrc = loadLevel !== "off";           // only current + neighbor get a src
-  const shouldAutoPlay = loadLevel === "active";  const [metadataLoaded, setMetadataLoaded] = useState(false);
+  const [metadataLoaded, setMetadataLoaded] = useState(false);
   const [likeBurstVisible, setLikeBurstVisible] = useState(false);
   const likeBurstTimeoutRef = useRef<number | null>(null);
   const [isVertical, setIsVertical] = useState<boolean | null>(null);
@@ -215,7 +215,8 @@ const mediaIdNum = !isSponsored
   // ===== COMMENTS STATE =====
   const [commentsOpen, setCommentsOpen] = useState(false);
   const reelAd = useReelAds(videoRef, shouldMountVideo && !isSponsored,
-    previewEnded || commentsOpen || optionsOpen);
+    previewEnded || commentsOpen || optionsOpen, mediaIdNum);
+  const shouldAutoPlay = shouldMountVideo && !reelAd.preroll;
   const [comments, setComments] = useState<CommentNode[]>([]);
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentsError, setCommentsError] = useState<string | null>(null);
@@ -443,7 +444,7 @@ useEffect(() => {
   const togglePlay = () => {
     const el = videoRef.current;
     if (!el) return;
-    if (previewEnded || reelAd.timed) return;
+    if (previewEnded || reelAd.preroll) return;
     if (el.paused) {
       const maybePlay = el.play();
       if (maybePlay) maybePlay.catch(() => setIsPlaying(false));
@@ -455,7 +456,7 @@ useEffect(() => {
 
   const handlePlay = () => {
     reelAd.onPlay();
-    setIsPlaying(!reelAd.timed);
+    setIsPlaying(!reelAd.preroll);
   };
 
   const handlePause = () => {
@@ -790,13 +791,13 @@ useEffect(() => {
           Watch full video <ArrowUpRight size={18}/>
         </a>
       </div>}
-      {reelAd.placement && (
+      {reelAd.showSlot && (
         <div ref={reelAd.slot} role="group" aria-label="Advertisement"
-          className={`absolute inset-0 z-[60] ${reelAd.timed
-            ? "grid place-items-center bg-black/70"
+          className={`absolute inset-0 z-[60] ${reelAd.preroll
+            ? "grid place-items-center bg-black/70 empty:bg-transparent"
             : "pointer-events-none"}`} />
       )}
-      <div className="contents" inert={reelAd.timed}>
+      <div className="contents" inert={reelAd.preroll}>
       {/* LIKE BURST OVERLAY */}
       {likeBurstVisible && (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">

@@ -1,11 +1,11 @@
 // Browser-side VAST for the Home, Watch and Reels players. Only passive HTTPS media is supported.
 // Never insert creative HTML, execute scripts, or fetch an ad through the server.
-export type Placement = "preroll" | "pause" | "reelTimed" | "reelPause" | "homePreroll" | "homePause";
+export type Placement = "preroll" | "pause" | "reelPreroll" | "reelPause" | "homePreroll" | "homePause";
 
 const tags: Record<Placement, string> = {
   homePreroll: "https://s.magsrv.com/v1/vast.php?idz=6145498&ex-av=name",
   homePause: "https://s.magsrv.com/v1/vast.php?idz=6145560&ex-av=name",
-  reelTimed: "https://s.magsrv.com/v1/vast.php?idz=6145470&ex-av=name",
+  reelPreroll: "https://s.magsrv.com/v1/vast.php?idz=6145470&ex-av=name",
   reelPause: "https://s.magsrv.com/v1/vast.php?idz=6145472&ex-av=name",
   preroll: "https://s.magsrv.com/v1/vast.php?idz=6145456",
   pause: "https://s.magsrv.com/v1/vast.php?idz=6145468&ex-av=name",
@@ -99,12 +99,23 @@ function tracking() {
   return {collect, fire, advance};
 }
 
+export function isInStream(placement: Placement) {
+  return placement === "homePreroll" || placement === "reelPreroll" || placement === "preroll";
+}
+
+export function adDebug(placement: Placement, event: string) {
+  if (new URLSearchParams(location.search).get("adDebug") === "1") {
+    console.info("[Goongram ads]", placement, event);
+  }
+}
+
 export async function requestCreative(placement: Placement, signal: AbortSignal) {
-  // Timed Reels zones can supply an in-video image or a linear video.
-  const kinds = placement === "reelTimed" ? ["NonLinearAds", "Linear"] :
-    [placement === "preroll" || placement === "homePreroll" ? "Linear" : "NonLinearAds"];
+  const kind = isInStream(placement) ? "Linear" : "NonLinearAds";
   const tracker = tracking();
   let target = tags[placement];
+  // Separate real feed opportunities in intermediary caches. Keep the zone,
+  // its frequency controls and every downstream wrapper URL intact.
+  if (placement === "homePreroll" || placement === "reelPreroll") target += expand("&cb=[CACHEBUSTING]");
   const visited = new Set<string>();
   let inheritedClick = "";
   for (let depth = 0; depth < 4 && target && !visited.has(target); depth++) {
@@ -112,44 +123,57 @@ export async function requestCreative(placement: Placement, signal: AbortSignal)
     const response = await fetch(target, {
       signal, cache: "no-store", credentials: "omit", referrerPolicy: "strict-origin-when-cross-origin",
     });
-    if (!response.ok || response.status === 204) return null;
+    if (!response.ok || response.status === 204) {
+      adDebug(placement, response.status === 204 ? "no fill" : "HTTP " + response.status);
+      return null;
+    }
     const body = await response.text();
-    if (!body || body.length > 1000000 || /<!DOCTYPE/i.test(body)) return null;
+    if (!body.trim()) { adDebug(placement, "no fill"); return null; }
+    if (body.length > 1000000 || /<!DOCTYPE/i.test(body)) { adDebug(placement, "invalid response"); return null; }
     const root = new DOMParser().parseFromString(body, "application/xml").documentElement;
-    if (root.localName !== "VAST") return null;
+    if (root.localName !== "VAST") { adDebug(placement, "invalid VAST"); return null; }
     const wrapper = nodes(root, "Wrapper")[0];
-    const inline = nodes(root, "InLine")[0];
-    if (wrapper && !inline) {
-      const part = kinds.flatMap(kind => nodes(wrapper, kind))[0];
+    const inlineAds = nodes(root, "InLine");
+    if (wrapper && !inlineAds.length) {
+      const part = nodes(wrapper, kind)[0];
       tracker.collect(wrapper, part);
       if (part) inheritedClick = url(expand(first(part, part.localName === "Linear" ? "ClickThrough" : "NonLinearClickThrough"))) || inheritedClick;
       target = url(expand(first(wrapper, "VASTAdTagURI")));
       continue;
     }
-    if (!inline) return null;
-    for (const creative of kinds.flatMap(kind => nodes(inline, kind))) {
+    if (!inlineAds.length) { adDebug(placement, "no fill"); return null; }
+    // A response can include companion banners and multiple inlines. Pick one
+    // playable creative and track only its own ad and the traversed wrappers.
+    const choices = inlineAds.flatMap(inline =>
+      nodes(inline, kind).map(creative => ({inline, creative})));
+    for (const {inline, creative} of choices) {
       const linear = creative.localName === "Linear";
       const resources = nodes(creative, linear ? "MediaFile" : "StaticResource");
-      const media = resources.filter(el => {
-        const mime = (el.getAttribute(linear ? "type" : "creativeType") || "").toLowerCase();
+      const mime = (el: Element) => (el.getAttribute(linear ? "type" : "creativeType") || "").split(";")[0].trim().toLowerCase();
+      const files = resources.filter(el => {
         if (el.getAttribute("apiFramework") || !url(expand(el.textContent || ""))) return false;
-        return linear ? /^(video\/(mp4|webm))$/.test(mime) : /^image\/(png|jpe?g|gif|webp)$/.test(mime);
-      }).sort((a,b) => Number(b.getAttribute("type")==="video/mp4") - Number(a.getAttribute("type")==="video/mp4"))[0];
+        return linear ? /^(video\/(mp4|webm))$/.test(mime(el)) : /^image\/(png|jpe?g|gif|webp)$/.test(mime(el));
+      }).sort((a,b) => Number(mime(b)==="video/mp4") - Number(mime(a)==="video/mp4"));
+      const media = files[0];
       if (!media) continue;
+      const alternate = linear && files.find(el => el.textContent?.trim() !== media.textContent?.trim());
       tracker.collect(inline, creative);
       const click = linear ? first(creative,"ClickThrough") : first(media.parentElement || creative,"NonLinearClickThrough");
       return {
         linear,
         src: url(expand(media.textContent!)),
+        alternate: alternate ? url(expand(alternate.textContent!)) : undefined,
         href: url(expand(click)) || inheritedClick,
         skip: creative.getAttribute("skipoffset") || media.parentElement?.getAttribute("skipoffset") || "00:00:05",
         fire: tracker.fire, advance: tracker.advance,
       };
     }
-    tracker.collect(inline);
+    adDebug(placement, "unsupported creative");
+    tracker.collect(inlineAds[0]);
     tracker.fire("error", "403");
     return null;
   }
+  adDebug(placement, "wrapper limit");
   tracker.fire("error", "302");
   return null;
 }

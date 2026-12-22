@@ -31,6 +31,9 @@ await page.route('**/*',async route=>{
    if(scenario==='cancel')await new Promise(r=>setTimeout(r,400));
    let body=xml(path.includes('6145468')||path.includes('6145472')||path.includes('6145560')||scenario==='reel-banner'?banner:linear);
    if(scenario==='empty')body='<VAST/>';
+   if(scenario==='mixed')body=xml(banner+linear.replace('video/webm','Video/WebM; codecs=vp8'));
+   if(scenario==='files')body=xml(linear.replace('<MediaFiles>','<MediaFiles><MediaFile type="video/mp4">'+base+'bad.mp4</MediaFile>'));
+   if(scenario==='multiple')body=xml(linear).replace('<Ad>', '<Ad><InLine><Impression>'+base+'unused</Impression></InLine></Ad><Ad>');
    if(scenario==='broken')body='<VAST><Error>';
    if(scenario==='unsafe')body=body.replace(base+'banner.png','javascript:alert(1)');
    if(scenario==='unsupported')body=body.replace('video/webm','application/javascript');
@@ -79,27 +82,25 @@ for(const resume of [false,true]){
  await done(resume);assert.equal(count('impression'),1,JSON.stringify(requests));
 }
 console.log('pause, close, resume and click target passed');
-const timedUrl='https://s.magsrv.com/v1/vast.php?idz=6145470&ex-av=name';
-await begin('reelTimed','reel-banner');
-await page.waitForSelector('img');
-assert.equal(requests.filter(url=>url===timedUrl).length,1);
+const reelUrl='https://s.magsrv.com/v1/vast.php?idz=6145470&ex-av=name';
+await begin('reelPreroll','reel-banner');
+await done();
+assert.equal(count('impression'),0);
+assert.equal(count('banner.png'),0);
+await begin('reelPreroll','linear');
 assert.equal(await page.getByText(/Skip in/).isDisabled(),true);
 await page.getByText('Skip ad',{exact:true}).click();
 await done();
-assert.equal(count('impression'),1);
-await begin('reelTimed','linear');
-await page.getByText('Skip ad',{exact:true}).click();
-await done();
-assert.ok(requests.includes(timedUrl));
+assert.equal(requests.filter(url=>url.startsWith(reelUrl+"&cb=")).length,1);
 assert.equal(count('skip'),1);
 await begin('reelPause','banner');
 await page.getByText('Resume video').click();
 await done(true);
 assert.ok(requests.includes('https://s.magsrv.com/v1/vast.php?idz=6145472&ex-av=name'));
 assert.equal(count('impression'),1);
-await begin('reelTimed','empty');
+await begin('reelPreroll','empty');
 await done();assert.equal(count('impression'),0);
-console.log('timed Reel banner, linear alternative, no fill and pause passed');
+console.log('Reel pre-roll, banner rejection, no fill and pause passed');
 await begin('pause','cancel');
 await page.waitForTimeout(130);
 await page.evaluate(()=>window.stopSlot());await page.waitForTimeout(500);
@@ -108,6 +109,16 @@ for(const k of ['empty','blocked','broken','unsupported','unsafe','videoerror','
  await begin(k==='unsafe'?'pause':'preroll',k);await done();
  assert.equal(count('impression'),0,k);
  console.log(k,'passed');
+}
+for(const scene of ['mixed','files','multiple']){
+  await begin('reelPreroll',scene);
+  await page.getByText('Skip ad',{exact:true}).click();
+  await done();
+  assert.equal(count('impression'),1);
+  assert.equal(count('unused'),0);
+  assert.equal(count('start'),1);
+  assert.equal(count('banner.png'),0);
+  console.log('Reels video selection',scene,'passed');
 }
 await require('./homeVast.cjs')(page,requests,scene=>{scenario=scene;});
 assert.deepEqual(failures,[]);
