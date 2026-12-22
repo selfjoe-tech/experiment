@@ -1,4 +1,5 @@
 "use client";
+import {AdFullscreenButton} from "../ads/VerticalReelAd";
 import {useReelAds} from "@/app/components/ads/useReelAds";
 import {StoryAvatar} from "@/app/components/stories/StoryProvider";
 
@@ -797,7 +798,9 @@ useEffect(() => {
             ? "grid place-items-center bg-black/70 empty:bg-transparent"
             : "pointer-events-none"}`} />
       )}
-      <div className="contents" inert={reelAd.preroll}>
+      {reelAd.showSlot && showFullscreenButton && onRequestFullscreen &&
+        <AdFullscreenButton fullscreen={!!fullscreen} toggle={onRequestFullscreen}/>}
+      <div className="contents" inert={reelAd.showSlot}>
       {/* LIKE BURST OVERLAY */}
       {likeBurstVisible && (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">

@@ -120,6 +120,19 @@ for(const scene of ['mixed','files','multiple']){
   assert.equal(count('banner.png'),0);
   console.log('Reels video selection',scene,'passed');
 }
+await begin('reelVertical','linear');
+await page.getByText("Sponsored",{exact:true}).waitFor();
+await page.waitForFunction(()=>document.querySelector("#slot video")?.currentTime>0);
+assert.ok(requests.includes("https://s.magsrv.com/v1/vast.php?idzone=6147052"));
+assert.equal(await page.getByRole("button",{name:/Skip/}).count(),0);
+await page.waitForResponse(r=>r.url()===base+'complete');
+await page.waitForFunction(()=>{const v=document.querySelector("#slot video");return v && !v.paused && v.currentTime>0 && v.currentTime<1.5;});
+assert.equal(count('complete'),1);
+assert.equal(count('impression'),1);
+assert.equal(count('start'),1);
+assert.ok(await page.evaluate(()=>!document.querySelector("#slot video")?.paused && !window.results.length));
+await page.evaluate(()=>window.stopSlot());
+console.log("vertical autoplay, free swiping and loop with a single impression passed");
 await require('./homeVast.cjs')(page,requests,scene=>{scenario=scene;});
 assert.deepEqual(failures,[]);
 }finally{await browser.close()}

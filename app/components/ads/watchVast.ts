@@ -1,10 +1,11 @@
 // Browser-side VAST for the Home, Watch and Reels players. Only passive HTTPS media is supported.
 // Never insert creative HTML, execute scripts, or fetch an ad through the server.
-export type Placement = "preroll" | "pause" | "reelPreroll" | "reelPause" | "homePreroll" | "homePause";
+export type Placement = "reelVertical" | "preroll" | "pause" | "reelPreroll" | "reelPause" | "homePreroll" | "homePause";
 
 const tags: Record<Placement, string> = {
   homePreroll: "https://s.magsrv.com/v1/vast.php?idz=6145498&ex-av=name",
   homePause: "https://s.magsrv.com/v1/vast.php?idz=6145560&ex-av=name",
+  reelVertical: "https://s.magsrv.com/v1/vast.php?idzone=6147052",
   reelPreroll: "https://s.magsrv.com/v1/vast.php?idz=6145470&ex-av=name",
   reelPause: "https://s.magsrv.com/v1/vast.php?idz=6145472&ex-av=name",
   preroll: "https://s.magsrv.com/v1/vast.php?idz=6145456",
@@ -100,7 +101,7 @@ function tracking() {
 }
 
 export function isInStream(placement: Placement) {
-  return placement === "homePreroll" || placement === "reelPreroll" || placement === "preroll";
+  return placement === "reelVertical" || placement === "homePreroll" || placement === "reelPreroll" || placement === "preroll";
 }
 
 export function adDebug(placement: Placement, event: string) {
@@ -161,6 +162,7 @@ export async function requestCreative(placement: Placement, signal: AbortSignal)
       const click = linear ? first(creative,"ClickThrough") : first(media.parentElement || creative,"NonLinearClickThrough");
       return {
         linear,
+        title: first(inline, "AdTitle").slice(0, 100),
         src: url(expand(media.textContent!)),
         alternate: alternate ? url(expand(alternate.textContent!)) : undefined,
         href: url(expand(click)) || inheritedClick,

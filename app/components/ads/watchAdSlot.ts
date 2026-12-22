@@ -2,6 +2,10 @@ import {adDebug, isInStream, requestCreative, seconds, type Placement} from "./w
 
 type Creative = NonNullable<Awaited<ReturnType<typeof requestCreative>>>;
 
+// Keep only the parsed creative, its idempotent trackers and the playhead
+// between visits. No detached player or decoder is held by the feed.
+export type AdPlayback = {creative?: Creative; time?: number};
+
 const control = "inline-flex min-h-10 items-center justify-center rounded-full border border-white/25 bg-black/80 px-4 text-sm font-semibold text-white shadow-sm hover:bg-zinc-800 focus-visible:ring-2 focus-visible:ring-white";
 
 function button(text: string, action: () => void) {
@@ -24,7 +28,12 @@ function link(ad: Creative) {
 }
 
 // Own only the ad slot. The creator's element retains its source and playhead.
-export function mountWatchAd(slot: HTMLElement, placement: Placement, finish: (resume: boolean) => void) {
+export function mountWatchAd(
+  slot: HTMLElement, placement: Placement, finish: (resume: boolean) => void,
+  playback?: AdPlayback, onShown?: () => void,
+) {
+  const vertical = placement === "reelVertical";
+  const threshold = vertical ? 0.5 : 0.25;
   const linear = isInStream(placement);
   const controller = new AbortController();
   const {signal} = controller;
@@ -52,6 +61,10 @@ export function mountWatchAd(slot: HTMLElement, placement: Placement, finish: (r
     gateObserver?.disconnect();
     document.removeEventListener("visibilitychange", check);
     if (player) {
+      if (playback && shown && player.currentTime > 0) {
+        playback.time = player.ended ? 0 : player.currentTime;
+        if (!player.ended && !player.paused) ad?.fire("pause");
+      }
       player.pause();
       player.removeAttribute("src");
       player.replaceChildren();
@@ -62,6 +75,7 @@ export function mountWatchAd(slot: HTMLElement, placement: Placement, finish: (r
 
   function done(resume = false) {
     if (signal.aborted) return;
+    playback = undefined;
     dispose();
     finish(resume);
   }
@@ -85,6 +99,8 @@ export function mountWatchAd(slot: HTMLElement, placement: Placement, finish: (r
   function impression() {
     if (shown || !ad || !ready || !eligible() || signal.aborted) return;
     shown = true;
+    onShown?.();
+    if (playback?.time) ad.fire("resume");
     window.clearTimeout(timeout);
     adDebug(placement, linear ? "video shown" : "banner shown");
     ad.fire("impression");
@@ -131,7 +147,7 @@ export function mountWatchAd(slot: HTMLElement, placement: Placement, finish: (r
     video.className = "absolute inset-0 h-full w-full bg-black object-contain";
     const label = document.createElement("span");
     label.className = "absolute left-3 top-3 rounded-md bg-black/80 px-3 py-1.5 text-xs font-medium tabular-nums text-white";
-    label.textContent = "Ad";
+    label.textContent = vertical ? "Sponsored" : "Ad";
     const mute = button("Unmute ad", () => {
       video.muted = !video.muted;
       mute.textContent = video.muted ? "Unmute ad" : "Mute ad";
@@ -146,7 +162,14 @@ export function mountWatchAd(slot: HTMLElement, placement: Placement, finish: (r
     skip.disabled = true;
     skip.style.display = "none";
     skip.classList.add("absolute","bottom-4","right-3","disabled:opacity-80");
-    slot.replaceChildren(video,label,mute,skip);
+    slot.replaceChildren(video,label,mute);
+    if (!vertical) slot.append(skip);
+    if (vertical && creative.title) {
+      const title = document.createElement("p");
+      title.textContent = creative.title;
+      title.className = "absolute bottom-18 left-3 right-12 line-clamp-2 text-sm font-semibold text-white drop-shadow-md";
+      slot.append(title);
+    }
     if (creative.href) {
       const visit = link(creative);
       visit.textContent = "Learn more";
@@ -158,6 +181,7 @@ export function mountWatchAd(slot: HTMLElement, placement: Placement, finish: (r
       const time = video.currentTime;
       const duration = video.duration;
       creative.advance(time,duration);
+      if (vertical) return;
       label.textContent = "Ad · " + Math.max(0,Math.ceil(duration-time)) + "s";
       const offset = seconds(creative.skip,duration,5);
       if (offset >= duration) return;
@@ -166,6 +190,12 @@ export function mountWatchAd(slot: HTMLElement, placement: Placement, finish: (r
       skip.disabled = left > 0;
       skip.textContent = left > 0 ? "Skip in " + left + "s" : "Skip ad";
     };
+    if (playback?.time) {
+      const resumeAt = playback.time;
+      video.addEventListener("loadedmetadata", () => {
+        if (resumeAt < video.duration) video.currentTime = resumeAt;
+      }, {once:true, signal});
+    }
     let lastTime = -1;
     video.addEventListener("playing", () => {
       ready = true;
@@ -185,6 +215,12 @@ export function mountWatchAd(slot: HTMLElement, placement: Placement, finish: (r
         creative.advance(video.duration,video.duration);
         creative.fire("complete");
       }
+      if (vertical && !signal.aborted) {
+        lastTime = -1;
+        video.currentTime = 0;
+        check();
+        return;
+      }
       done();
     },{signal});
     video.addEventListener("error", () => fail("405"),{signal});
@@ -201,13 +237,14 @@ export function mountWatchAd(slot: HTMLElement, placement: Placement, finish: (r
 
   async function request() {
     requested = true;
-    adDebug(placement, "request");
+    adDebug(placement, playback?.creative ? "resuming creative" : "request");
     guard(3500,"301");
     try {
-      const creative = await requestCreative(placement,signal);
+      const creative = playback?.creative ?? await requestCreative(placement,signal);
       if (signal.aborted) return;
       if (!creative) return done();
       ad = creative;
+      if (playback) playback.creative = creative;
       guard(4000,linear ? "402" : "502");
       if (linear) preroll(creative);
       else banner(creative);
@@ -245,9 +282,9 @@ export function mountWatchAd(slot: HTMLElement, placement: Placement, finish: (r
   document.addEventListener("visibilitychange",check);
   if ("IntersectionObserver" in window) {
     observer = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting && entry.intersectionRatio >= 0.25;
+      visible = entry.isIntersecting && entry.intersectionRatio >= threshold;
       check();
-    },{threshold:[0,0.25]});
+    },{threshold:[0,threshold]});
     observer.observe(slot);
   } else {
     visible = true;

@@ -3,12 +3,17 @@
 import React, {
   UIEvent,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import VideoCard from "./VideoCard";
+import {ReelAdContext, ReelBreakContext} from "../ads/useReelAds";
+import VerticalReelAd, {type VerticalItem} from "../ads/VerticalReelAd";
+import {MIN_VERTICAL_FEED} from "../ads/reelAdPlan";
+import {adDebug, requestCreative} from "../ads/watchVast";
 import { isReelsShortcut } from "@/lib/reelsShortcuts";
 import type { FeedTab, Video } from "./types";
 import {
@@ -46,7 +51,8 @@ export default function VideoFeed({
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const lastScrollTop = useRef(0);
 
-  const [videos, setVideos] = useState<Video[]>([]);
+  const reelAds = useContext(ReelAdContext);
+  const [videos, setVideos] = useState<(Video | VerticalItem)[]>([]);
 
   const [isMuted, setIsMuted] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -93,7 +99,7 @@ export default function VideoFeed({
       setOverlayOpen(false);
       return;
     }
-    const h = cardH || el.clientHeight || window.innerHeight || 1;
+    const h = el.clientHeight || cardH || window.innerHeight || 1;
     const absIndex = Math.round(el.scrollTop / h);
     requestScrollToAbsIndex(absIndex);
     setOverlayOpen(false);
@@ -103,9 +109,11 @@ export default function VideoFeed({
     const el = scrollRef.current;
     if (!el) return;
     if (pendingScrollAbsIndexRef.current == null) return;
-    if (!cardH) return;
-
-    el.scrollTop = pendingScrollAbsIndexRef.current * cardH;
+    // A fullscreen transition changes the scrollport height before the
+    // ResizeObserver runs. Keep the same row and its mounted ad player.
+    const height = el.clientHeight || cardH;
+    if (!height) return;
+    el.scrollTop = pendingScrollAbsIndexRef.current * height;
     pendingScrollAbsIndexRef.current = null;
   }, [overlayOpen, cardH]);
 
@@ -156,9 +164,48 @@ export default function VideoFeed({
   const currentIndexRef = useRef(0);
 
   const videosLenRef = useRef(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     videosLenRef.current = videos.length;
   }, [videos.length]);
+
+  const verticalRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => { verticalRequest.current?.abort(); }, [activeTab, suspended]);
+
+  // The current creator keeps playing while VAST loads. Only insert a real
+  // creative, and never splice behind someone who already swiped past it.
+  const offerBreak = useCallback((key: string, position: number) => {
+    if (!reelAds) return false;
+    const index = currentIndexRef.current;
+    const kind = reelAds.select(position, seenIdsRef.current.size, index + 1 < videosLenRef.current);
+    if (kind === "preroll") return false;
+    if (kind === "none") return true;
+    const generation = feedGeneration.current;
+    verticalRequest.current?.abort();
+    const controller = new AbortController();
+    verticalRequest.current = controller;
+    const timer = window.setTimeout(() => controller.abort(), 3500);
+    void requestCreative("reelVertical", controller.signal).then(creative => {
+      const el = scrollRef.current;
+      if (!creative || controller.signal.aborted || generation !== feedGeneration.current ||
+          !el || document.hidden || index !== currentIndexRef.current ||
+          Math.abs(el.scrollTop - index * el.clientHeight) > el.clientHeight * 0.1) return;
+      setVideos(rows => {
+        const anchor = rows[index], next = rows[index + 1];
+        if (!anchor || "vertical" in anchor || String(anchor.mediaId) !== key || !next || "vertical" in next) return rows;
+        const ad: VerticalItem = {vertical:true, id:key, playback:{creative}};
+        return [...rows.slice(0, index + 1), ad, ...rows.slice(index + 1)];
+      });
+    }).catch(() => adDebug("reelVertical", "request failed or cancelled")).finally(() => {
+      window.clearTimeout(timer);
+      if (verticalRequest.current === controller) verticalRequest.current = null;
+    });
+    return true;
+  }, [reelAds]);
+
+  // A failed media file gives its slot directly to the next creator.
+  const removeVertical = useCallback((item: VerticalItem) => {
+    setVideos(rows => rows.filter(row => row !== item));
+  }, []);
 
   const rafTickingRef = useRef(false);
   const lastPrefetchLenRef = useRef<number>(0);
@@ -174,11 +221,15 @@ export default function VideoFeed({
     try {
       const excludeIds = Array.from(seenIdsRef.current);
 
+      // Keep the small first paint. On the first swipe fetch enough creator
+      // metadata for vertical placements, still mounting one player at a time.
+      const limit = reelAds && excludeIds.length === BATCH_SIZE
+        ? MIN_VERTICAL_FEED - BATCH_SIZE : BATCH_SIZE;
       const batch = activeTab === "following"
-        ? await fetchFollowingVideosBatch({ limit: BATCH_SIZE, excludeIds })
+        ? await fetchFollowingVideosBatch({ limit, excludeIds })
         : activeTab === "forYou"
-          ? await fetchForYouVideosBatch({ limit: BATCH_SIZE, excludeIds })
-          : await fetchTrendingVideosBatch({ limit: BATCH_SIZE, excludeIds });
+          ? await fetchForYouVideosBatch({ limit, excludeIds })
+          : await fetchTrendingVideosBatch({ limit, excludeIds });
 
       if (generation !== feedGeneration.current) return;
       if (!batch || batch.length === 0) {
@@ -187,11 +238,12 @@ export default function VideoFeed({
         return;
       }
 
-      // Only creator videos. Sponsored feed cards are disabled.
-      const mediaOnly = batch.filter(v => !v._isAd && (typeof v.mediaId !== "number" || !seenIdsRef.current.has(v.mediaId)));
-      for (const video of mediaOnly) {
-        if (typeof video.mediaId === "number") seenIdsRef.current.add(video.mediaId);
-      }
+      // Provider items never enter the organic ID set or count toward paging.
+      const mediaOnly = batch.filter(video => {
+        if (video._isAd || seenIdsRef.current.has(video.mediaId)) return false;
+        seenIdsRef.current.add(video.mediaId);
+        return true;
+      });
       setVideos(prev => [...prev, ...mediaOnly]);
     } catch (err: any) {
       if (generation !== feedGeneration.current) return;
@@ -204,7 +256,7 @@ export default function VideoFeed({
         loadingRef.current = false;
       }
     }
-  }, [activeTab]);
+  }, [activeTab, reelAds]);
 
   const handleScroll = (e: UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget;
@@ -222,12 +274,13 @@ export default function VideoFeed({
     requestAnimationFrame(() => {
       rafTickingRef.current = false;
 
-      const h = cardH || el.clientHeight || window.innerHeight || 1;
+      const h = el.clientHeight || cardH || window.innerHeight || 1;
 
       const absoluteIndex = Math.round(el.scrollTop / h);
       const idx = clamp(absoluteIndex, 0, Math.max(0, videosLenRef.current - 1));
 
       if (idx !== currentIndexRef.current) {
+        verticalRequest.current?.abort();
         currentIndexRef.current = idx;
         setCurrentIndex(idx);
       }
@@ -250,7 +303,7 @@ export default function VideoFeed({
   const activeVideo = suspended ? null : videos[currentIndex];
   useEffect(() => {
     const v = activeVideo;
-    if (!v) return;
+    if (!v || "vertical" in v) return;
 
     const mediaId = v.mediaId;
     if (typeof mediaId !== "number") return;
@@ -359,6 +412,7 @@ export default function VideoFeed({
   return (
     <>
       <div className={overlayOpen ? "reels-fullscreen fixed inset-0 z-[80] flex min-h-0 flex-col bg-black" : withAds ? "relative h-full min-h-0" : "relative"}>
+        <ReelBreakContext.Provider value={reelAds ? offerBreak : undefined}>
         <main ref={scrollRef} onScroll={handleScroll} className={mainClass}>
           {feedError && (
             <div className="sticky top-0 z-20 bg-red-900/90 text-red-100 text-xs px-4 py-2 text-center">
@@ -373,15 +427,22 @@ export default function VideoFeed({
           )}
 
           {videos.map((video, index) => (
-            <section key={`media-${video.mediaId ?? video.id}`}
+            <section key={"vertical" in video ? "vertical-" + video.id : "media-" + (video.mediaId ?? video.id)}
               className={`snap-center snap-always flex items-center justify-center w-full ${sectionHeightClass}`}>
+              {"vertical" in video ? (
+                !suspended && index === currentIndex &&
+                  <VerticalReelAd item={video} remove={removeVertical} fullscreen={overlayOpen}
+                    toggle={() => openOverlayAtIndex(index)}/>
+              ) : (
               <VideoCard video={video} fillContainer={withAds} onRequestFullscreen={() => openOverlayAtIndex(index)}
                 toggleMute={toggleMute} isMuted={isMuted}
                 loadLevel={!suspended && index === currentIndex ? "active" : "off"}
                 fullscreen={overlayOpen} maximize/>
+              )}
             </section>
           ))}
         </main>
+        </ReelBreakContext.Provider>
       </div>
     </>
   );

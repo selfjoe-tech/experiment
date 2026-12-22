@@ -4,15 +4,14 @@ import { useEffect, useState } from "react";
 import { ArrowRight, LockKeyhole } from "lucide-react";
 import DesktopShell from "@/app/components/feed/layout/DesktopShell";
 import MobileChrome from "@/app/components/feed/layout/MobileChrome";
-import {createFeedAdSchedule} from "@/app/components/ads/feedAdSchedule";
-import {ReelAdContext} from "@/app/components/ads/useReelAds";
+import {createReelAdSchedule, ReelAdContext} from "@/app/components/ads/useReelAds";
 import VideoFeed from "@/app/components/feed/VideoFeed";
 import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
 import type { FeedTab } from "@/app/components/feed/types";
 import { getIsLoggedInFromCookies } from "@/lib/actions/auth";
 
 export default function ReelsPage() {
-  const [adSchedule] = useState(createFeedAdSchedule);
+  const [adSchedule] = useState(createReelAdSchedule);
   const [activeTab, setActiveTab] = useState<FeedTab>("forYou");
   const [isMobileSearching, setIsMobileSearching] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");

@@ -15,6 +15,10 @@ on:
       - "app/components/ads/feedAdSchedule.ts"
       - "app/components/ads/useFeedPreroll.ts"
       - "app/components/ads/useReelAds.ts"
+      - "app/components/ads/reelAdPlan.ts"
+      - "app/components/ads/VerticalReelAd.tsx"
+      - "app/components/feed/VideoFeed.tsx"
+      - "tests/reelAdPlan.test.mjs"
       - "app/components/feed/VideoCard.tsx"
       - "tests/feedAdSchedule.test.mjs"
       - "tests/watchVast.cjs"
@@ -30,7 +34,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node --test tests/feedAdSchedule.test.mjs
+      - run: node --test tests/feedAdSchedule.test.mjs tests/reelAdPlan.test.mjs
       - run: |
           npm install --prefix "$RUNNER_TEMP/watch-deps" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1 esbuild@0.25.12 react@19.2.3 react-dom@19.2.3
           if ! command -v ffmpeg; then

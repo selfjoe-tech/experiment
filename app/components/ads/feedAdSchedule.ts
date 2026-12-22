@@ -1,6 +1,9 @@
-// Each mounted feed owns one independent schedule across its tabs and pages.
-export function createFeedAdSchedule() {
+import type {AdPlayback} from "./watchAdSlot";
+
+// A feed visit owns the counters and any interrupted pre-rolls.
+export function createFeedAdSchedule(interval = 3) {
   const visited = new Set<string>();
+  const pending = new Map<string, AdPlayback>();
   // A tall Home viewport can have multiple visible videos. Serialize their ads.
   const queue = new Set<() => void>();
   function enqueue(start: () => () => void) {
@@ -15,16 +18,25 @@ export function createFeedAdSchedule() {
       if (first) queue.values().next().value?.();
     };
   }
+  function take(key: string) {
+    if (visited.has(key)) return false;
+    visited.add(key);
+    return visited.size % interval === 0;
+  }
+
   return {
-    enqueue,
+    enqueue, take,
     has: (key: string) => visited.has(key),
-    take(key: string) {
-      if (visited.has(key)) return false;
-      visited.add(key);
-      // Reserve the position before requesting VAST. A miss on 3 must not
-      // cause a retry on 4, or on a replay of 3.
-      return visited.size % 3 === 0;
+    needsCheck: (key: string) => !visited.has(key) || pending.has(key),
+    reserve(key: string, offerBreak?: (key: string, position: number) => boolean) {
+      const saved = pending.get(key);
+      if (saved) return saved;
+      if (!take(key) || offerBreak?.(key, visited.size)) return null;
+      const playback: AdPlayback = {};
+      pending.set(key, playback);
+      return playback;
     },
+    complete(key: string) { pending.delete(key); },
   };
 }
 export type FeedAdSchedule = ReturnType<typeof createFeedAdSchedule>;
