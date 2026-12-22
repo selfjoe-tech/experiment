@@ -32,8 +32,12 @@ export default function PwaProvider({ children }: { children: ReactNode }) {
     const iosStandalone = () => (navigator as Navigator & { standalone?: boolean }).standalone === true;
     const syncDisplay = () => setInstalled(standalone.matches || iosStandalone());
     const capturePrompt = (event: Event) => {
-      event.preventDefault();
-      setPromptEvent(event as InstallPromptEvent);
+      // Leave the browser's install UI available. /app can also prompt from a
+      // user gesture until this one-shot event has been consumed.
+      const offer = event as InstallPromptEvent;
+      setPromptEvent(offer);
+      const clear = () => setPromptEvent(current => current === offer ? null : current);
+      void offer.userChoice?.then(clear, clear);
     };
     const onInstalled = () => {
       setInstalled(true);
@@ -68,7 +72,7 @@ export default function PwaProvider({ children }: { children: ReactNode }) {
     } catch {
       return "unavailable";
     } finally {
-      setPromptEvent(null);
+      setPromptEvent(current => current === promptEvent ? null : current);
     }
   };
 
