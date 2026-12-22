@@ -29,7 +29,7 @@ await page.route('**/*',async route=>{
  if(path.startsWith('https://s.magsrv.com/')||path===base+'wrapper'){
    if(scenario==='timeout')return;
    if(scenario==='cancel')await new Promise(r=>setTimeout(r,400));
-   let body=xml(path.includes('6145468')||path.includes('6145472')||scenario==='reel-banner'?banner:linear);
+   let body=xml(path.includes('6145468')||path.includes('6145472')||path.includes('6145560')||scenario==='reel-banner'?banner:linear);
    if(scenario==='empty')body='<VAST/>';
    if(scenario==='broken')body='<VAST><Error>';
    if(scenario==='unsafe')body=body.replace(base+'banner.png','javascript:alert(1)');
@@ -38,7 +38,7 @@ await page.route('**/*',async route=>{
    if(scenario==='blocked')return route.abort();
    return route.fulfill({headers,contentType:'application/xml',body}).catch(()=>{});
  }
- if(path===base+'video.webm')return route.fulfill({headers,contentType:'video/webm',body:scenario==='videoerror'?Buffer.from('oops'):fs.readFileSync(require("node:path").join(require("node:os").tmpdir(),"watch-test.webm"))});
+ if(path===base+'video.webm'||path.startsWith(base+'creator'))return route.fulfill({headers,contentType:'video/webm',body:scenario==='videoerror'?Buffer.from('oops'):fs.readFileSync(require("node:path").join(require("node:os").tmpdir(),"watch-test.webm"))});
  return route.fulfill({headers,contentType:'image/png',body:pixel});
 });
 await page.goto(base);
@@ -109,6 +109,7 @@ for(const k of ['empty','blocked','broken','unsupported','unsafe','videoerror','
  assert.equal(count('impression'),0,k);
  console.log(k,'passed');
 }
+await require('./homeVast.cjs')(page,requests,scene=>{scenario=scene;});
 assert.deepEqual(failures,[]);
 }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

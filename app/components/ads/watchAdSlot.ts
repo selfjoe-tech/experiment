@@ -26,7 +26,7 @@ function link(ad: Creative) {
 // Own only the ad slot. The creator's element retains its source and playhead.
 export function mountWatchAd(slot: HTMLElement, placement: Placement, finish: (resume: boolean) => void) {
   const timed = placement === "reelTimed";
-  let linear = placement === "preroll";
+  let linear = placement === "preroll" || placement === "homePreroll";
   let countdown: number | undefined;
   let lastVisible: number | null = null;
   const controller = new AbortController();

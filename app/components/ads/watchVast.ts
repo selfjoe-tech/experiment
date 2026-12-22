@@ -1,8 +1,10 @@
-// Browser-side VAST for the Watch and Reels players. Only passive HTTPS media is supported.
+// Browser-side VAST for the Home, Watch and Reels players. Only passive HTTPS media is supported.
 // Never insert creative HTML, execute scripts, or fetch an ad through the server.
-export type Placement = "preroll" | "pause" | "reelTimed" | "reelPause";
+export type Placement = "preroll" | "pause" | "reelTimed" | "reelPause" | "homePreroll" | "homePause";
 
 const tags: Record<Placement, string> = {
+  homePreroll: "https://s.magsrv.com/v1/vast.php?idz=6145498&ex-av=name",
+  homePause: "https://s.magsrv.com/v1/vast.php?idz=6145560&ex-av=name",
   reelTimed: "https://s.magsrv.com/v1/vast.php?idz=6145470&ex-av=name",
   reelPause: "https://s.magsrv.com/v1/vast.php?idz=6145472&ex-av=name",
   preroll: "https://s.magsrv.com/v1/vast.php?idz=6145456",
@@ -100,7 +102,7 @@ function tracking() {
 export async function requestCreative(placement: Placement, signal: AbortSignal) {
   // Timed Reels zones can supply an in-video image or a linear video.
   const kinds = placement === "reelTimed" ? ["NonLinearAds", "Linear"] :
-    [placement === "preroll" ? "Linear" : "NonLinearAds"];
+    [placement === "preroll" || placement === "homePreroll" ? "Linear" : "NonLinearAds"];
   const tracker = tracking();
   let target = tags[placement];
   const visited = new Set<string>();

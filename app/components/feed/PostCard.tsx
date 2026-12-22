@@ -1,4 +1,5 @@
 "use client";
+import {useHomeVideoAds} from "@/app/components/ads/useHomeVideoAds";
 import {StoryAvatar} from "@/app/components/stories/StoryProvider";
 
 import { memo, useCallback, useEffect, useRef, useState } from "react";
@@ -49,12 +50,14 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
   const viewed = useRef(false);
   const [visible, setVisible] = useState(false);
   const {poster,nearby}=useNearVideoPoster(mediaRef,post.type==="video"?post.src:null,post.poster);
-  useRecommendationWatchTime(videoRef,viewerId,post.id,visible&&post.type==="video",true);
   const [muted, setMuted] = useState(true);
   const [playing, setPlaying] = useState(false);
   const [videoDuration, setVideoDuration] = useState(post.durationSeconds ?? 0);
   const [playedSeconds, setPlayedSeconds] = useState(0);
   const [previewEnded, setPreviewEnded] = useState(false);
+  const videoAd = useHomeVideoAds(videoRef, post.id, 0, visible && post.type === "video" && !previewEnded);
+  const showVideo = visible && !videoAd.preroll;
+  useRecommendationWatchTime(videoRef,viewerId,post.id,showVideo&&post.type==="video",true);
   const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [liked, setLiked] = useState(post.likedByMe);
   const [likes, setLikes] = useState(post.likes);
@@ -102,14 +105,20 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
     const observer = new IntersectionObserver(entries => {
       const active = entries.some(entry => entry.isIntersecting && entry.intersectionRatio > 0.58);
       setVisible(active);
-      if (active && !viewed.current) {
-        viewed.current = true;
-        registerView(post.id).catch(() => {});
-      }
     }, { threshold: [0, 0.58, 0.8] });
     observer.observe(target);
     return () => observer.disconnect();
   }, [post.id]);
+
+  // An ad on its own isn't a view of the creator's video.
+  const recordView = useCallback(() => {
+    if (!visible || viewed.current) return;
+    viewed.current = true;
+    registerView(post.id).catch(() => {});
+  }, [visible, post.id]);
+  useEffect(() => {
+    if (detail || post.type === "image" || post.carouselItems?.[carouselIndex]?.type === "image") recordView();
+  }, [detail, post.type, post.carouselItems, carouselIndex, recordView]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -117,7 +126,7 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
 
     // The Home feed can contain many posts. Only the visible video should
     // hold a media URL and decoder buffers on mobile.
-    if (!visible) {
+    if (!showVideo) {
       video.pause();
       video.removeAttribute("src");
       video.load();
@@ -127,7 +136,7 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
 
     if (!previewEnded) void video.play().catch(() => {});
     else video.pause();
-  }, [visible, previewEnded, nearby]);
+  }, [showVideo, previewEnded]);
 
   useEffect(() => () => {
     if (burstTimer.current) clearTimeout(burstTimer.current);
@@ -167,9 +176,12 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
 
   const toggleVideoPlayback = () => {
     const video = videoRef.current;
-    if (!video || previewEnded) return;
+    if (!video || previewEnded || videoAd.preroll) return;
     if (video.paused) void video.play().catch(() => {});
-    else video.pause();
+    else {
+      video.pause();
+      videoAd.pausedByViewer();
+    }
   };
   const clickVideo = () => {
     if (clickTimer.current) {
@@ -287,17 +299,18 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
     </header>}
 
     <div ref={mediaRef} className={detail?"carousel-detail-media relative flex w-full items-center justify-center overflow-hidden bg-black":`relative flex aspect-[4/5] max-h-[650px] w-full items-center justify-center overflow-hidden rounded-md ${post.type === "image" ? "mt-2 bg-[#090a0c]" : "bg-black"}`} onDoubleClick={post.type === "image" ? doubleClickVideo : undefined}>
-      {post.type === "carousel" ? <HomeCarousel items={post.carouselItems||[]} visible={visible} viewerId={viewerId} id={post.id} onLike={()=>void toggleLike(true)} detail={detail} initialIndex={initialCarouselIndex} initialSeconds={initialCarouselSeconds} onIndexChange={setCarouselIndex} onPlaybackChange={detail?undefined:(index,seconds)=>{setCarouselIndex(index);setCarouselSeconds(seconds);}} onDownload={detail?setDownloadIndex:undefined}/> : post.type === "video" ?
-        ((nearby || visible) ? <video ref={videoRef} src={visible ? post.src : undefined} poster={poster} loop playsInline muted={muted} preload={visible ? "metadata" : "none"}
+      {post.type === "carousel" ? <HomeCarousel onVideoPlaying={recordView} items={post.carouselItems||[]} visible={visible} viewerId={viewerId} id={post.id} onLike={()=>void toggleLike(true)} detail={detail} initialIndex={initialCarouselIndex} initialSeconds={initialCarouselSeconds} onIndexChange={setCarouselIndex} onPlaybackChange={detail?undefined:(index,seconds)=>{setCarouselIndex(index);setCarouselSeconds(seconds);}} onDownload={detail?setDownloadIndex:undefined}/> : post.type === "video" ?
+        ((nearby || visible) ? <video ref={videoRef} src={showVideo ? post.src : undefined} poster={poster} loop playsInline muted={muted} preload={showVideo ? "metadata" : "none"}
           onLoadedMetadata={event => {
             const duration = event.currentTarget.duration;
             if (Number.isFinite(duration) && duration > 0) setVideoDuration(duration);
           }}
           onTimeUpdate={timeUpdate}
-          onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
+          onPlay={() => { videoAd.onPlay(); setPlaying(true); }} onPlaying={recordView} onPause={() => setPlaying(false)}
           className="absolute inset-0 h-full w-full cursor-pointer object-cover" aria-label={post.title || "Video post"} /> : <div aria-hidden="true" className="absolute inset-0 bg-[#101114]"/>) :
         <Image src={post.src} alt={post.title || "Image post"} fill sizes="(max-width: 640px) 100vw, 520px" priority={prioritizeImage} className="object-contain" />}
-      {post.type === "video" && <>
+      {videoAd.overlay}
+      {post.type === "video" && !videoAd.preroll && <>
         <button type="button" onClick={clickVideo} aria-label={playing ? "Pause video; double click to like" : "Play video; double click to like"} className="absolute inset-0 z-[5] touch-manipulation cursor-pointer bg-transparent focus-visible:outline-2 focus-visible:outline-white"/>
         {/* Creator information and original runtime sit ON the video, not outside it. */}
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-28 bg-gradient-to-b from-black/65 via-black/20 to-transparent" aria-hidden="true" />
