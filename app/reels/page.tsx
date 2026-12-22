@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight, LockKeyhole } from "lucide-react";
 import DesktopShell from "@/app/components/feed/layout/DesktopShell";
 import MobileChrome from "@/app/components/feed/layout/MobileChrome";
-import {createReelClock, saveReelClock} from "@/app/components/ads/reelAdClock";
+import {createFeedAdSchedule} from "@/app/components/ads/feedAdSchedule";
 import {ReelAdContext} from "@/app/components/ads/useReelAds";
 import VideoFeed from "@/app/components/feed/VideoFeed";
 import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
@@ -12,12 +12,7 @@ import type { FeedTab } from "@/app/components/feed/types";
 import { getIsLoggedInFromCookies } from "@/lib/actions/auth";
 
 export default function ReelsPage() {
-  const [adClock] = useState(createReelClock);
-  useEffect(() => {
-    const save = () => saveReelClock(adClock);
-    window.addEventListener("pagehide", save);
-    return () => { window.removeEventListener("pagehide", save); save(); };
-  }, [adClock]);
+  const [adSchedule] = useState(createFeedAdSchedule);
   const [activeTab, setActiveTab] = useState<FeedTab>("forYou");
   const [isMobileSearching, setIsMobileSearching] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -90,7 +85,7 @@ export default function ReelsPage() {
       {showFollowingGate && <FollowingLoginGate onBrowseForYou={() => selectTab("forYou")}/>}
       {authLoaded ? (
         <div hidden={showFollowingGate} className="h-full min-h-0">
-          <ReelAdContext.Provider value={adClock}>
+          <ReelAdContext.Provider value={adSchedule}>
           <VideoFeed
             withAds
             suspended={showFollowingGate}

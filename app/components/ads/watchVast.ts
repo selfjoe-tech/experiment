@@ -1,11 +1,11 @@
 // Browser-side VAST for the Home, Watch and Reels players. Only passive HTTPS media is supported.
 // Never insert creative HTML, execute scripts, or fetch an ad through the server.
-export type Placement = "preroll" | "pause" | "reelTimed" | "reelPause" | "homePreroll" | "homePause";
+export type Placement = "preroll" | "pause" | "reelPreroll" | "reelPause" | "homePreroll" | "homePause";
 
 const tags: Record<Placement, string> = {
   homePreroll: "https://s.magsrv.com/v1/vast.php?idz=6145498&ex-av=name",
   homePause: "https://s.magsrv.com/v1/vast.php?idz=6145560&ex-av=name",
-  reelTimed: "https://s.magsrv.com/v1/vast.php?idz=6145470&ex-av=name",
+  reelPreroll: "https://s.magsrv.com/v1/vast.php?idz=6145470&ex-av=name",
   reelPause: "https://s.magsrv.com/v1/vast.php?idz=6145472&ex-av=name",
   preroll: "https://s.magsrv.com/v1/vast.php?idz=6145456",
   pause: "https://s.magsrv.com/v1/vast.php?idz=6145468&ex-av=name",
@@ -100,7 +100,7 @@ function tracking() {
 }
 
 export function isInStream(placement: Placement) {
-  return placement === "homePreroll" || placement === "reelTimed" || placement === "preroll";
+  return placement === "homePreroll" || placement === "reelPreroll" || placement === "preroll";
 }
 
 export function adDebug(placement: Placement, event: string) {
@@ -115,7 +115,7 @@ export async function requestCreative(placement: Placement, signal: AbortSignal)
   let target = tags[placement];
   // Separate real feed opportunities in intermediary caches. Keep the zone,
   // its frequency controls and every downstream wrapper URL intact.
-  if (placement === "homePreroll" || placement === "reelTimed") target += expand("&cb=[CACHEBUSTING]");
+  if (placement === "homePreroll" || placement === "reelPreroll") target += expand("&cb=[CACHEBUSTING]");
   const visited = new Set<string>();
   let inheritedClick = "";
   for (let depth = 0; depth < 4 && target && !visited.has(target); depth++) {

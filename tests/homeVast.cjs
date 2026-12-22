@@ -10,7 +10,7 @@ module.exports = async function homeVast(page, requests, scenario) {
     stdin:{resolveDir:process.cwd(), loader:"jsx", contents:`
       import {createRoot} from "react-dom/client";
       import VideoCard from "./app/components/feed/VideoCard";
-      import {createReelClock} from "./app/components/ads/reelAdClock";
+      import {createFeedAdSchedule} from "./app/components/ads/feedAdSchedule";
       import {ReelAdContext} from "./app/components/ads/useReelAds";
       import PostCard from "./app/components/feed/PostCard";
       import {createHomeAdSession,HomeAdContext} from "./app/components/ads/useHomeVideoAds";
@@ -18,8 +18,8 @@ module.exports = async function homeVast(page, requests, scenario) {
       const session=createHomeAdSession();
       window.views=[];
       window.homeSession=session;
-      window.clock=createReelClock();
-      window.reel=id=>root.render(<ReelAdContext.Provider value={window.clock}>
+      window.reelSchedule=createFeedAdSchedule();
+      window.reel=id=>root.render(<ReelAdContext.Provider value={window.reelSchedule}>
         <VideoCard key={id} loadLevel="active" isMuted fillContainer video={{id,mediaId:id,username:"test",likes:0,likedByMe:false,src:"/creator"+id+".webm"}}/>
       </ReelAdContext.Provider>);
       window.render=(ids,home=true)=>{
@@ -75,15 +75,11 @@ module.exports = async function homeVast(page, requests, scenario) {
   requests.length=0;
   scenario("linear");
   await render([4,5]);
-  await page.getByText(/Skip in/).waitFor();
-  assert.equal(count(preroll),1);
-  assert.deepEqual(await page.evaluate(()=>window.views),[]);
-  assert.equal(requests.some(r=>r.includes("/creator")),false);
-  await click("Skip ad");
   await playing(4);
-  await page.waitForFunction(()=>window.views.includes(4));
   await playing(5);
-  assert.equal(count(preroll),2);
+  assert.equal(count(preroll),0);
+  await render([4]);
+  await playing(4);
   await click("Pause video");
   await click("Resume video");
   await playing(4);
@@ -96,68 +92,95 @@ module.exports = async function homeVast(page, requests, scenario) {
   await page.waitForSelector("article",{state:"detached"});
   await render([4]);
   await playing(4);
-  assert.equal(count(preroll),2);
+  assert.equal(count(preroll),0);
+
+  await render([6]); // third unique Home video
+  await page.getByText(/Skip in/).waitFor();
+  assert.equal(count(preroll),1);
+  assert.equal(await page.evaluate(()=>window.views.includes(6)),false);
+  assert.equal(requests.some(r=>r.includes("/creator6.")),false);
+  await click("Skip ad");
+  await playing(6);
+  await page.waitForFunction(()=>window.views.includes(6));
   await render([3]);
   await page.waitForSelector('img[alt^="Photo"]');
-  await page.waitForTimeout(350);
-  assert.equal(count(preroll),2);
-  scenario("empty");
+  await page.waitForTimeout(300);
   await click("Next item");
   await playing(1);
-  assert.equal(count(pause),2);
-  scenario("linear");
   await click("Pause");
   await click("Resume video");
   await playing(1);
   assert.equal(count(pause),3);
   await click("Next item");
-  await page.getByText(/Skip in/).waitFor();
+  await playing(2);
   await click("Previous item");
   await playing(1);
-  assert.equal(count(preroll),4);
-  assert.equal(await page.evaluate(()=>window.homeSession.shown.has("3/1")),false);
-  // An interrupted ad that really played is counted, unlike the empty one.
-  assert.equal(await page.evaluate(()=>window.homeSession.shown.has("3/2")),true);
-  await page.evaluate(()=>window.homeSession.retryAfter.set("3/1",Date.now()-1));
-  await click("Previous item");
-  await page.waitForSelector('img[alt^="Photo"]');
-  await click("Next item");
-  await click("Skip ad");
-  await playing(1);
-  assert.equal(count(preroll),5);
-  await render([6],false);
-  await playing(6);
-  await page.waitForTimeout(350);
-  assert.equal(count(preroll),5);
-  assert.equal(new Set(requests.filter(url=>url.startsWith(preroll+"&cb="))).size,5);
-  console.log("Home queued pre-roll, skip, view attribution, pause, replay, carousel, retry and opt-in passed");
-
-  const timed="https://s.magsrv.com/v1/vast.php?idz=6145470&ex-av=name";
-  const reel=id=>page.evaluate(id=>window.reel(id),id);
-  await reel(7);
-  await playing(7);
-  await page.waitForFunction(()=>window.clock.remaining < 3500);
-  assert.equal(count(timed),0);
-  await reel(8);
-  await playing(8);
-  await page.getByText(/Skip in/).waitFor();
-  assert.equal(count(timed),1);
-  assert.equal(await page.evaluate(()=>window.clock.remaining),300000);
-  await click("Skip ad");
-  await playing(8);
+  assert.equal(count(preroll),1);
   scenario("empty");
-  await page.evaluate(()=>window.clock.remaining=300);
-  await page.waitForFunction(()=>window.clock.remaining>20000 && window.clock.remaining<=30000);
-  await page.waitForFunction(()=>!document.querySelector('[aria-label="Advertisement"]'));
-  await playing(8);
-  assert.equal(count(timed),2);
+  await render([10]); // sixth, no fill
+  await playing(10);
+  assert.equal(count(preroll),2);
   scenario("linear");
-  await reel(9);
-  await playing(9);
-  await page.evaluate(()=>window.clock.remaining=300);
+  for (const id of [11,10,12]) {
+    await render([id]);
+    await playing(id);
+    assert.equal(count(preroll),2);
+  }
+  await render([13],false);
+  await playing(13);
+  assert.equal(count(preroll),2);
+  await render([14]); // ninth
+  await page.getByText(/Skip in/).waitFor();
+  assert.equal(count(preroll),3);
+  await playing(14); // ad completes normally
+  assert.equal(new Set(requests.filter(url=>url.startsWith(preroll+"&cb="))).size,3);
+  console.log("Home 3/6/9, skip, attribution, pause, replay, carousel, opt-in, no fill and completion passed");
+
+  const reelTag="https://s.magsrv.com/v1/vast.php?idz=6145470&ex-av=name";
+  const reelPause="https://s.magsrv.com/v1/vast.php?idz=6145472&ex-av=name";
+  const reel=id=>page.evaluate(id=>window.reel(id),id);
+  await page.evaluate(()=>document.querySelector("#root").dataset.ageConfirmed="false");
+  await reel(100);
+  await page.waitForSelector(".reels-card");
+  await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(()=>window.reelSchedule.has("100")),false);
+  await page.evaluate(()=>document.querySelector("#root").dataset.ageConfirmed="true");
+  await playing(100);
+  await click("Pause video");
+  await click("Resume video");
+  await playing(100);
+  assert.equal(count(reelPause),1);
+  await reel(101);
+  await playing(101);
+  await reel(100);
+  await playing(100);
+  assert.equal(count(reelTag),0);
+  await reel(102); // third Reel
+  await page.getByText(/Skip in/).waitFor();
+  assert.equal(count(reelTag),1);
+  assert.equal(await page.evaluate(()=>document.querySelector('video[src$="creator102.webm"]').paused),true);
   await click("Skip ad");
-  await playing(9);
-  assert.equal(count(timed),3);
-  assert.ok(await page.evaluate(()=>window.clock.remaining>290000));
-  console.log("Reels initial delay across swipes, skip, no fill, retry and playback resume passed");
+  await playing(102);
+  for (const id of [103,102,104]) {
+    await reel(id);
+    await playing(id);
+    assert.equal(count(reelTag),1);
+  }
+  scenario("empty");
+  await reel(105); // sixth
+  await playing(105);
+  assert.equal(count(reelTag),2);
+  scenario("linear");
+  for (const id of [106,107]) {
+    await reel(id);
+    await playing(id);
+    assert.equal(count(reelTag),2);
+  }
+  await reel(108); // ninth
+  await page.getByText(/Skip in/).waitFor();
+  assert.equal(count(reelTag),3);
+  await playing(108);
+  assert.equal(count(reelPause),1);
+  assert.equal(count(preroll),3);
+  console.log("Reels 3/6/9, age gate, viewer pause, skip, replay, no fill and playback resume passed");
 };

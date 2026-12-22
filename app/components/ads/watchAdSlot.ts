@@ -24,7 +24,7 @@ function link(ad: Creative) {
 }
 
 // Own only the ad slot. The creator's element retains its source and playhead.
-export function mountWatchAd(slot: HTMLElement, placement: Placement, finish: (resume: boolean) => void, onShown?: () => void) {
+export function mountWatchAd(slot: HTMLElement, placement: Placement, finish: (resume: boolean) => void) {
   const linear = isInStream(placement);
   const controller = new AbortController();
   const {signal} = controller;
@@ -87,7 +87,6 @@ export function mountWatchAd(slot: HTMLElement, placement: Placement, finish: (r
     shown = true;
     window.clearTimeout(timeout);
     adDebug(placement, linear ? "video shown" : "banner shown");
-    onShown?.();
     ad.fire("impression");
     ad.fire("creativeView");
     if (linear) ad.fire("start");
