@@ -28,10 +28,17 @@ module.exports = async function homeVast(page, requests, scenario) {
         return {namespace:"mock",path};
       });
       build.onLoad({filter:/.*/,namespace:"mock"},()=>({contents:`
-        module.exports=new Proxy({
-          useNearVideoPoster:()=>({nearby:true}),
-          registerView:async id=>window.views.push(id)
-        },{get:(obj,key)=>obj[key]||(()=>null)});
+        const blank=()=>null;
+        module.exports=Object.assign(blank,{
+          useNearVideoPoster:()=>({nearby:true}), useRouter:()=>({}),
+          registerView:async id=>window.views.push(id),
+          useRecommendationWatchTime:blank, relativePostTime:blank, StoryAvatar:blank,
+          Dialog:blank, DialogContent:blank, DialogTitle:blank,
+          ArrowUpRight:blank, Bookmark:blank, Check:blank, Download:blank, Ellipsis:blank,
+          Eye:blank, Heart:blank, Loader2:blank, MessageCircle:blank, Pause:blank, Play:blank,
+          Send:blank, Volume2:blank, VolumeX:blank, X:blank, ChevronLeft:blank,
+          ChevronRight:blank, Maximize:blank
+        });
       `}));
     }}],
   });
@@ -59,7 +66,7 @@ module.exports = async function homeVast(page, requests, scenario) {
   assert.equal(count(preroll),1);
   assert.deepEqual(await page.evaluate(()=>window.views),[]);
   assert.equal(requests.some(r=>r.includes("/creator")),false);
-  await page.getByText("Skip ad",{exact:true}).click();
+  await click("Skip ad");
   await playing(4);
   await page.waitForFunction(()=>window.views.includes(4));
   await playing(5);
