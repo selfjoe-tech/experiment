@@ -67,7 +67,7 @@ module.exports = async function homeVast(page, requests, scenario) {
   await page.addScriptTag({content:bundle.outputFiles[0].text});
   const preroll="https://s.magsrv.com/v1/vast.php?idz=6145498&ex-av=name";
   const pause="https://s.magsrv.com/v1/vast.php?idz=6145560&ex-av=name";
-  const count=tag=>requests.filter(url=>url===tag).length;
+  const count=tag=>requests.filter(url=>url===tag||url.startsWith(tag+"&cb=")).length;
   const render=(ids,home=true)=>page.evaluate(([ids,home])=>window.render(ids,home),[ids,home]);
   const click=name=>page.getByRole("button",{name,exact:true}).first().evaluate(button=>button.click());
   const playing=id=>page.waitForFunction(id=>[...document.querySelectorAll("video")].some(
@@ -129,6 +129,7 @@ module.exports = async function homeVast(page, requests, scenario) {
   await playing(6);
   await page.waitForTimeout(350);
   assert.equal(count(preroll),5);
+  assert.equal(new Set(requests.filter(url=>url.startsWith(preroll+"&cb="))).size,5);
   console.log("Home queued pre-roll, skip, view attribution, pause, replay, carousel, retry and opt-in passed");
 
   const timed="https://s.magsrv.com/v1/vast.php?idz=6145470&ex-av=name";
@@ -147,6 +148,7 @@ module.exports = async function homeVast(page, requests, scenario) {
   scenario("empty");
   await page.evaluate(()=>window.clock.remaining=300);
   await page.waitForFunction(()=>window.clock.remaining>20000 && window.clock.remaining<=30000);
+  await page.waitForFunction(()=>!document.querySelector('[aria-label="Advertisement"]'));
   await playing(8);
   assert.equal(count(timed),2);
   scenario("linear");

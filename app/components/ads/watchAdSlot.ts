@@ -1,4 +1,4 @@
-import {adDebug, requestCreative, seconds, type Placement} from "./watchVast";
+import {adDebug, isInStream, requestCreative, seconds, type Placement} from "./watchVast";
 
 type Creative = NonNullable<Awaited<ReturnType<typeof requestCreative>>>;
 
@@ -25,13 +25,10 @@ function link(ad: Creative) {
 
 // Own only the ad slot. The creator's element retains its source and playhead.
 export function mountWatchAd(slot: HTMLElement, placement: Placement, finish: (resume: boolean) => void, onShown?: () => void) {
-  const timed = placement === "reelTimed";
-  let linear = placement === "preroll" || placement === "homePreroll";
-  let countdown: number | undefined;
-  let lastVisible: number | null = null;
+  const linear = isInStream(placement);
   const controller = new AbortController();
   const {signal} = controller;
-  if (linear || timed) {
+  if (linear) {
     const spinner = document.createElement("span");
     spinner.className = "h-6 w-6 animate-spin rounded-full border-2 border-white/30 border-t-white";
     slot.append(spinner);
@@ -50,7 +47,6 @@ export function mountWatchAd(slot: HTMLElement, placement: Placement, finish: (r
   function dispose() {
     if (signal.aborted) return;
     controller.abort();
-    window.clearInterval(countdown);
     window.clearTimeout(timeout);
     observer?.disconnect();
     gateObserver?.disconnect();
@@ -118,36 +114,10 @@ export function mountWatchAd(slot: HTMLElement, placement: Placement, finish: (r
     holder.append(image);
     const actions = document.createElement("div");
     actions.className = "flex flex-wrap items-center justify-center gap-2";
-    if (timed) {
-      const skip = button("Skip ad", () => {
-        if (skip.disabled || !shown) return;
-        creative.fire("skip");
-        done();
-      });
-      // Count only visible banner time, independently of the paused Reel.
-      const delay = seconds(creative.skip,10,5);
-      const closeAfter = Math.max(10,delay+3);
-      let elapsed = 0;
-      const tick = () => {
-        if (!shown || !eligible()) { lastVisible = null; return; }
-        const now = performance.now();
-        if (lastVisible !== null) elapsed += (now-lastVisible)/1000;
-        lastVisible = now;
-        if (elapsed >= closeAfter) { done(); return; }
-        const left = Math.ceil(delay-elapsed);
-        skip.disabled = left > 0;
-        skip.textContent = left > 0 ? "Skip in " + left + "s" : "Skip ad";
-      };
-      skip.disabled = true;
-      skip.textContent = "Skip in " + Math.ceil(delay) + "s";
-      countdown = window.setInterval(tick,100);
-      actions.append(skip);
-    } else {
-      actions.append(button("Close ad", () => {
-        creative.fire("close");
-        done();
-      }),button("Resume video", () => done(true)));
-    }
+    actions.append(button("Close ad", () => {
+      creative.fire("close");
+      done();
+    }),button("Resume video", () => done(true)));
     panel.append(holder,actions);
     slot.replaceChildren(panel);
     image.src = creative.src;
@@ -239,7 +209,6 @@ export function mountWatchAd(slot: HTMLElement, placement: Placement, finish: (r
       if (signal.aborted) return;
       if (!creative) return done();
       ad = creative;
-      linear = creative.linear;
       guard(4000,linear ? "402" : "502");
       if (linear) preroll(creative);
       else banner(creative);
@@ -252,7 +221,6 @@ export function mountWatchAd(slot: HTMLElement, placement: Placement, finish: (r
   function check() {
     if (signal.aborted) return;
     if (!eligible()) {
-      lastVisible = null;
       if (player && !player.paused) {
         player.pause();
         if (shown) ad?.fire("pause");

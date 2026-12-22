@@ -99,6 +99,10 @@ function tracking() {
   return {collect, fire, advance};
 }
 
+export function isInStream(placement: Placement) {
+  return placement === "homePreroll" || placement === "reelTimed" || placement === "preroll";
+}
+
 export function adDebug(placement: Placement, event: string) {
   if (new URLSearchParams(location.search).get("adDebug") === "1") {
     console.info("[Goongram ads]", placement, event);
@@ -106,11 +110,12 @@ export function adDebug(placement: Placement, event: string) {
 }
 
 export async function requestCreative(placement: Placement, signal: AbortSignal) {
-  // Timed Reels zones can supply an in-video image or a linear video.
-  const kinds = placement === "reelTimed" ? ["Linear", "NonLinearAds"] :
-    [placement === "preroll" || placement === "homePreroll" ? "Linear" : "NonLinearAds"];
+  const kind = isInStream(placement) ? "Linear" : "NonLinearAds";
   const tracker = tracking();
   let target = tags[placement];
+  // Separate real feed opportunities in intermediary caches. Keep the zone,
+  // its frequency controls and every downstream wrapper URL intact.
+  if (placement === "homePreroll" || placement === "reelTimed") target += expand("&cb=[CACHEBUSTING]");
   const visited = new Set<string>();
   let inheritedClick = "";
   for (let depth = 0; depth < 4 && target && !visited.has(target); depth++) {
@@ -130,7 +135,7 @@ export async function requestCreative(placement: Placement, signal: AbortSignal)
     const wrapper = nodes(root, "Wrapper")[0];
     const inlineAds = nodes(root, "InLine");
     if (wrapper && !inlineAds.length) {
-      const part = kinds.flatMap(kind => nodes(wrapper, kind))[0];
+      const part = nodes(wrapper, kind)[0];
       tracker.collect(wrapper, part);
       if (part) inheritedClick = url(expand(first(part, part.localName === "Linear" ? "ClickThrough" : "NonLinearClickThrough"))) || inheritedClick;
       target = url(expand(first(wrapper, "VASTAdTagURI")));
@@ -139,8 +144,8 @@ export async function requestCreative(placement: Placement, signal: AbortSignal)
     if (!inlineAds.length) { adDebug(placement, "no fill"); return null; }
     // A response can include companion banners and multiple inlines. Pick one
     // playable creative and track only its own ad and the traversed wrappers.
-    const choices = kinds.flatMap(kind => inlineAds.flatMap(inline =>
-      nodes(inline, kind).map(creative => ({inline, creative}))));
+    const choices = inlineAds.flatMap(inline =>
+      nodes(inline, kind).map(creative => ({inline, creative})));
     for (const {inline, creative} of choices) {
       const linear = creative.localName === "Linear";
       const resources = nodes(creative, linear ? "MediaFile" : "StaticResource");
