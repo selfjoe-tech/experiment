@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import { ArrowRight, LockKeyhole } from "lucide-react";
 import DesktopShell from "@/app/components/feed/layout/DesktopShell";
 import MobileChrome from "@/app/components/feed/layout/MobileChrome";
+import {ReelAdContext} from "@/app/components/ads/useReelAds";
 import VideoFeed from "@/app/components/feed/VideoFeed";
 import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
 import type { FeedTab } from "@/app/components/feed/types";
 import { getIsLoggedInFromCookies } from "@/lib/actions/auth";
 
 export default function ReelsPage() {
+  const [adClock] = useState(() => ({elapsed: 0}));
   const [activeTab, setActiveTab] = useState<FeedTab>("forYou");
   const [isMobileSearching, setIsMobileSearching] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -82,6 +84,7 @@ export default function ReelsPage() {
       {showFollowingGate && <FollowingLoginGate onBrowseForYou={() => selectTab("forYou")}/>}
       {authLoaded ? (
         <div hidden={showFollowingGate} className="h-full min-h-0">
+          <ReelAdContext.Provider value={adClock}>
           <VideoFeed
             withAds
             suspended={showFollowingGate}
@@ -93,6 +96,7 @@ export default function ReelsPage() {
               setMobileNavHidden(hide);
             }}
           />
+          </ReelAdContext.Provider>
         </div>
       ) : (
         <div className="flex h-full items-center justify-center lg:pl-[76px]">

@@ -29,7 +29,7 @@ await page.route('**/*',async route=>{
  if(path.startsWith('https://s.magsrv.com/')||path===base+'wrapper'){
    if(scenario==='timeout')return;
    if(scenario==='cancel')await new Promise(r=>setTimeout(r,400));
-   let body=xml(path.includes('6145468')?banner:linear);
+   let body=xml(path.includes('6145468')||path.includes('6145472')||scenario==='reel-banner'?banner:linear);
    if(scenario==='empty')body='<VAST/>';
    if(scenario==='broken')body='<VAST><Error>';
    if(scenario==='unsafe')body=body.replace(base+'banner.png','javascript:alert(1)');
@@ -79,6 +79,27 @@ for(const resume of [false,true]){
  await done(resume);assert.equal(count('impression'),1,JSON.stringify(requests));
 }
 console.log('pause, close, resume and click target passed');
+const timedUrl='https://s.magsrv.com/v1/vast.php?idz=6145470&ex-av=name';
+await begin('reelTimed','reel-banner');
+await page.waitForSelector('img');
+assert.equal(requests.filter(url=>url===timedUrl).length,1);
+assert.equal(await page.getByText(/Skip in/).isDisabled(),true);
+await page.getByText('Skip ad',{exact:true}).click();
+await done();
+assert.equal(count('impression'),1);
+await begin('reelTimed','linear');
+await page.getByText('Skip ad',{exact:true}).click();
+await done();
+assert.ok(requests.includes(timedUrl));
+assert.equal(count('skip'),1);
+await begin('reelPause','banner');
+await page.getByText('Resume video').click();
+await done(true);
+assert.ok(requests.includes('https://s.magsrv.com/v1/vast.php?idz=6145472&ex-av=name'));
+assert.equal(count('impression'),1);
+await begin('reelTimed','empty');
+await done();assert.equal(count('impression'),0);
+console.log('timed Reel banner, linear alternative, no fill and pause passed');
 await begin('pause','cancel');
 await page.waitForTimeout(130);
 await page.evaluate(()=>window.stopSlot());await page.waitForTimeout(500);
