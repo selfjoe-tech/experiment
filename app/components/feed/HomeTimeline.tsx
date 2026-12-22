@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import DesktopShell from "@/app/components/feed/layout/DesktopShell";
 import MobileChrome from "@/app/components/feed/layout/MobileChrome";
+import {createHomeAdSession, HomeAdContext} from "@/app/components/ads/useHomeVideoAds";
 import PostCard from "@/app/components/feed/PostCard";
 import {
   fetchHomeFeedBatch,
@@ -27,6 +28,7 @@ function PostSkeleton() {
 }
 
 export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[]; viewerId: string | null } | null }) {
+  const [adSession] = useState(createHomeAdSession);
   const hideFeedTabs = useAutoHideHeader();
   const [mode, setMode] = useState<HomeFeedMode>("forYou");
   const [viewerId, setViewerId] = useState<string | null>(initial?.viewerId ?? null);
@@ -178,9 +180,11 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
               <a href="/auth/login" className="mt-6 inline-block rounded-lg bg-[#8ea4ff] px-5 py-2.5 text-sm font-semibold text-black">Log in</a>
             </div> : null}
             <div hidden={mode === "following" && !viewerId && viewerLoaded}>
-              {posts.map((post, index) => (
-                <PostCard key={post.id} post={post} viewerId={viewerId} prioritizeImage={index === 0}/>
-              ))}
+              <HomeAdContext.Provider value={adSession}>
+                {posts.map((post, index) => (
+                  <PostCard key={post.id} post={post} viewerId={viewerId} prioritizeImage={index === 0}/>
+                ))}
+              </HomeAdContext.Provider>
               <div ref={sentinel} className="h-4" aria-hidden="true"/>
               {loading && (posts.length === 0 ? <><PostSkeleton/><PostSkeleton/></> : <div className="flex justify-center py-8"><Loader2 className="animate-spin text-white/55" size={23}/></div>)}
               {!loading && error && <div className="flex flex-col items-center gap-3 py-12 text-center"><p className="text-sm text-white/55">{error}</p><button className="flex items-center gap-2 rounded-lg border border-white/15 px-4 py-2 text-sm" onClick={() => void loadMore(mode, session.current)}><RefreshCw size={16}/> Try again</button></div>}
