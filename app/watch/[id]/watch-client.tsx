@@ -227,6 +227,7 @@ export default function WatchClient({ mediaId, startAtSeconds = 0 }: { mediaId: 
             {loading ? <div className="mx-auto aspect-[9/16] w-full max-w-none animate-pulse rounded-[22px] bg-white/[.055] lg:aspect-auto lg:h-[min(82dvh,900px)] lg:max-w-none" aria-label="Loading video" /> :
               error || !video ? <div className="mx-auto flex aspect-[9/16] w-full max-w-none items-center justify-center rounded-[22px] border border-white/10 bg-black px-6 text-center text-sm text-white/50 lg:aspect-auto lg:h-[min(82dvh,900px)] lg:max-w-none">{error || "Video not found."}</div> :
               <WatchVideoCard key={video.mediaId} video={video}
+                  watchAds
                   actionsBelow
                   className="mx-auto aspect-[9/16] max-w-none border border-white/10 shadow-[0_20px_90px_rgba(0,0,0,.55)] lg:aspect-auto lg:h-[min(82dvh,900px)] lg:max-w-none"
                   startAtSeconds={startAtSeconds}

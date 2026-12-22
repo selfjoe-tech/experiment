@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import NextTopLoader from "nextjs-toploader";
+import WatchClientHints from "@/app/components/ads/WatchClientHints";
 import SiteFrame from "@/app/components/SiteFrame";
 
 const geistSans = Geist({
@@ -113,6 +114,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className="dark">
       <head>
+        <WatchClientHints />
         <link rel="icon" href="/favicon.png" />
         <meta name="juicyads-site-verification" content="d154c93bad30202f17ebc96da399812a"></meta>
         <meta name="google-site-verification" content="dp1vZyGCsv8Y2cnMBWxwkWzR5WplxcyIFFEhl7MV9TU" />
