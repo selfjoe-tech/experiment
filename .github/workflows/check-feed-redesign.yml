@@ -38,7 +38,7 @@ jobs:
           echo "SEO route and utility diagnostics:"
           grep -E '^(lib/seo/|app/components/seo/PublicMediaDirectory|app/videos/|app/images/|app/indexnow/|app/api/seo/|app/sitemap|app/image/|app/creators/|app/watch/\[id\]/page\.tsx|app/\[username\]/page\.tsx|app/robots\.tsx|app/components/age/AdultAgeGate\.tsx|app/explore/\[tab\]/layout\.tsx|app/explore/\[tab\]/\[tag\]/page\.tsx)' ts-diagnostics.txt && exit 1 || true
           echo "Ad player diagnostics:"
-          if grep -E '^app/components/(ads/(useFeedPreroll|feedAdSchedule|useReelAds|reelAdPlan|VerticalReelAd|watchVast|watchAdSlot)\.tsx?|feed/VideoFeed\.tsx).*error TS' ts-diagnostics.txt; then
+          if grep -E '^app/components/(ads/(useFeedPreroll|feedAdSchedule|useReelAds|reelAdPlan|VerticalReelAd|WatchRecommendationWidget|watchVast|watchAdSlot)\.tsx?|feed/VideoFeed\.tsx).*error TS' ts-diagnostics.txt; then
             exit 1
           fi
           echo "Reels initialization-order diagnostics:"
