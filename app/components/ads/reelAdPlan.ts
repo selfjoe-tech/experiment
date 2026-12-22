@@ -21,7 +21,10 @@ export function createReelAdPlan(now = () => Date.now()) {
     select(position: number, organicCount: number, hasNext: boolean) {
       // Never stack two formats on one break or interrupt right after a pause ad.
       if (position % REEL_INTERVAL || now() - lastPause < 30000) return "none";
-      if (organicCount < MIN_VERTICAL_FEED) return "preroll";
+      // Use the creator ordinal so skips, replays and empty responses never
+      // shift a placement. Only the odd breaks may insert a swipeable item.
+      const isVerticalTurn = (position / REEL_INTERVAL) % 2 === 1;
+      if (!isVerticalTurn || organicCount < MIN_VERTICAL_FEED) return "preroll";
       return hasNext ? "vertical" : "none";
     },
   };

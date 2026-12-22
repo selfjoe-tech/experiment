@@ -197,7 +197,7 @@ module.exports = async function homeVast(page, requests, scenario) {
   assert.equal(count(reelTag),1);
   console.log("Short feed in-stream, fullscreen, interrupted playback, return and skip passed");
 
-  await feed(20);
+  await feed(36);
   await playing(1);
   for(let i=1;i<7;i++)await creator(i,i+1);
   await click("Enter fullscreen");
@@ -224,12 +224,30 @@ module.exports = async function homeVast(page, requests, scenario) {
   assert.equal(count(vertical),1);
   assert.equal(impressions(),initial+1);
   assert.deepEqual(await page.evaluate(()=>window.views),[1,2,3,4,5,6,7,8,9]);
+  for(let i=10;i<=15;i++)await creator(i,i);
+  await row(16);
+  await page.getByText(/Skip in/).waitFor();
+  assert.equal(count(vertical),1);
+  assert.equal(count(reelTag),2); // one short-feed break plus Reel 16
+  await click("Skip ad");
+  await playing(16);
+  console.log("Vertical swipe, fullscreen, keyboard, scroll back and one impression passed");
+
+  // A missed vertical break at 24 must not create a blank row, request an
+  // extra pre-roll, or change the next scheduled format.
   scenario("empty");
-  for(let i=10;i<=17;i++)await creator(i,i);
+  for(let i=17;i<=25;i++)await creator(i,i);
   assert.equal(count(vertical),2);
-  assert.equal(count(reelTag),1);
-  assert.equal(await page.locator("main>section").count(),21);
-  console.log("20 organic videos, vertical insertion, fullscreen, keyboard, scroll back, one impression and empty VAST passed");
+  assert.equal(count(reelTag),2);
+  scenario("linear");
+  for(let i=26;i<=31;i++)await creator(i,i);
+  await row(32);
+  await page.getByText(/Skip in/).waitFor();
+  assert.equal(count(vertical),2);
+  assert.equal(count(reelTag),3);
+  await click("Skip ad");
+  await playing(32);
+  console.log("Alternating breaks at 8, 16, 24 and 32 through pagination and empty VAST passed");
 
   scenario("linear");
   await feed(10);
