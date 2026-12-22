@@ -4,6 +4,8 @@ on:
     paths:
       - "app/components/ads/watch*.ts"
       - "app/components/ads/WatchClientHints.tsx"
+      - "app/components/ads/WatchRecommendationWidget.tsx"
+      - "tests/watchRecommendations.cjs"
       - "app/components/feed/WatchVideoCard.tsx"
       - "app/watch/**"
       - "app/reels/**"
@@ -42,3 +44,4 @@ jobs:
             sudo apt-get -qq install -y ffmpeg
           fi
       - run: NODE_PATH="$RUNNER_TEMP/watch-deps/node_modules" node tests/watchVast.cjs
+      - run: NODE_PATH="$RUNNER_TEMP/watch-deps/node_modules" node tests/watchRecommendations.cjs

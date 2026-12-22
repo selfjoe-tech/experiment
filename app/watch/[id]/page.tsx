@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import WatchClient from "./watch-client";
 import WatchBottomAds from "@/app/components/ads/WatchBottomAds";
+import WatchRecommendationWidget from "@/app/components/ads/WatchRecommendationWidget";
 import { getPublicMedia, publicMediaUrl, publicHttps, mediaTitle, absolute, isoDuration, safeJsonLd, BRAND, DEFAULT_IMAGE } from "@/lib/seo/public";
 
 type Props={params:Promise<{id:string}>;searchParams:Promise<{s?:string|string[]}>};
@@ -73,6 +74,7 @@ export default async function WatchPage({params,searchParams}:Props){
   </section> */}
   <div className="mx-auto max-w-[1100px] px-4 pb-24 pt-2 lg:pl-[92px] lg:pb-12">
    <WatchBottomAds />
+   <WatchRecommendationWidget key={id} />
   </div>
  </div>;
 }
