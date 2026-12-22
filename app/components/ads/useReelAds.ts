@@ -1,7 +1,7 @@
 "use client";
 
 import {createContext, useContext, useEffect, useRef, useState, type RefObject} from "react";
-import {trackReelTime, type ReelClock} from "./reelAdClock";
+import {reelAdShown, trackReelTime, type ReelClock} from "./reelAdClock";
 import {mountWatchAd} from "./watchAdSlot";
 
 // No provider outside /reels, including other surfaces that use VideoCard.
@@ -30,7 +30,7 @@ export function useReelAds(ref: RefObject<HTMLVideoElement | null>, active: bool
       if ((resume || timed) && ref.current === video && video.isConnected && !video.ended) {
         void video.play().catch(() => {}); // Keep the native Reel play action available.
       }
-    });
+    }, timed ? () => reelAdShown(clock) : undefined);
   }, [active, clock, placement, ref, timed]);
 
   return {

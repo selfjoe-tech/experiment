@@ -31,6 +31,9 @@ await page.route('**/*',async route=>{
    if(scenario==='cancel')await new Promise(r=>setTimeout(r,400));
    let body=xml(path.includes('6145468')||path.includes('6145472')||path.includes('6145560')||scenario==='reel-banner'?banner:linear);
    if(scenario==='empty')body='<VAST/>';
+   if(scenario==='mixed')body=xml(banner+linear.replace('video/webm','Video/WebM; codecs=vp8'));
+   if(scenario==='files')body=xml(linear.replace('<MediaFiles>','<MediaFiles><MediaFile type="video/mp4">'+base+'bad.mp4</MediaFile>'));
+   if(scenario==='multiple')body=xml(linear).replace('<Ad>', '<Ad><InLine><Impression>'+base+'unused</Impression></InLine></Ad><Ad>');
    if(scenario==='broken')body='<VAST><Error>';
    if(scenario==='unsafe')body=body.replace(base+'banner.png','javascript:alert(1)');
    if(scenario==='unsupported')body=body.replace('video/webm','application/javascript');
@@ -108,6 +111,16 @@ for(const k of ['empty','blocked','broken','unsupported','unsafe','videoerror','
  await begin(k==='unsafe'?'pause':'preroll',k);await done();
  assert.equal(count('impression'),0,k);
  console.log(k,'passed');
+}
+for(const scene of ['mixed','files','multiple']){
+  await begin('reelTimed',scene);
+  await page.getByText('Skip ad',{exact:true}).click();
+  await done();
+  assert.equal(count('impression'),1);
+  assert.equal(count('unused'),0);
+  assert.equal(count('start'),1);
+  assert.equal(count('banner.png'),0);
+  console.log('Reels video selection',scene,'passed');
 }
 await require('./homeVast.cjs')(page,requests,scene=>{scenario=scene;});
 assert.deepEqual(failures,[]);

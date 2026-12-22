@@ -1,4 +1,4 @@
-import {requestCreative, seconds, type Placement} from "./watchVast";
+import {adDebug, requestCreative, seconds, type Placement} from "./watchVast";
 
 type Creative = NonNullable<Awaited<ReturnType<typeof requestCreative>>>;
 
@@ -24,7 +24,7 @@ function link(ad: Creative) {
 }
 
 // Own only the ad slot. The creator's element retains its source and playhead.
-export function mountWatchAd(slot: HTMLElement, placement: Placement, finish: (resume: boolean) => void) {
+export function mountWatchAd(slot: HTMLElement, placement: Placement, finish: (resume: boolean) => void, onShown?: () => void) {
   const timed = placement === "reelTimed";
   let linear = placement === "preroll" || placement === "homePreroll";
   let countdown: number | undefined;
@@ -58,6 +58,7 @@ export function mountWatchAd(slot: HTMLElement, placement: Placement, finish: (r
     if (player) {
       player.pause();
       player.removeAttribute("src");
+      player.replaceChildren();
       player.load();
     }
     slot.replaceChildren();
@@ -71,6 +72,7 @@ export function mountWatchAd(slot: HTMLElement, placement: Placement, finish: (r
 
   function fail(code: string) {
     if (signal.aborted) return;
+    adDebug(placement, "playback error " + code);
     ad?.fire("error",code);
     done();
   }
@@ -88,6 +90,8 @@ export function mountWatchAd(slot: HTMLElement, placement: Placement, finish: (r
     if (shown || !ad || !ready || !eligible() || signal.aborted) return;
     shown = true;
     window.clearTimeout(timeout);
+    adDebug(placement, linear ? "video shown" : "banner shown");
+    onShown?.();
     ad.fire("impression");
     ad.fire("creativeView");
     if (linear) ad.fire("start");
@@ -215,12 +219,20 @@ export function mountWatchAd(slot: HTMLElement, placement: Placement, finish: (r
       done();
     },{signal});
     video.addEventListener("error", () => fail("405"),{signal});
-    video.src = creative.src;
+    if (creative.alternate) {
+      // Let the browser try another file for the same creative before giving up.
+      for (const src of [creative.src, creative.alternate]) {
+        const source = document.createElement("source");
+        source.src = src;
+        video.append(source);
+      }
+    } else video.src = creative.src;
     check();
   }
 
   async function request() {
     requested = true;
+    adDebug(placement, "request");
     guard(3500,"301");
     try {
       const creative = await requestCreative(placement,signal);
@@ -231,7 +243,10 @@ export function mountWatchAd(slot: HTMLElement, placement: Placement, finish: (r
       guard(4000,linear ? "402" : "502");
       if (linear) preroll(creative);
       else banner(creative);
-    } catch { done(); }
+    } catch {
+      if (!signal.aborted) adDebug(placement, "request failed or blocked");
+      done();
+    }
   }
 
   function check() {

@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {trackReelTime, intervalMs} from "../app/components/ads/reelAdClock.ts";
+import {trackReelTime, intervalMs, createReelClock, saveReelClock, reelAdShown, firstDelayMs, retryMs} from "../app/components/ads/reelAdClock.ts";
 
 test("five minutes of visible playback across cards, with independent pauses and cleanup", t => {
   let now = 0;
@@ -14,7 +14,9 @@ test("five minutes of visible playback across cards, with independent pauses and
     disconnect() {}
   };
   t.after(()=>{delete globalThis.document;delete globalThis.window;delete globalThis.IntersectionObserver;});
-  const clock = {elapsed:0};
+  const clock = createReelClock();
+  assert.equal(clock.remaining, firstDelayMs);
+  assert.equal(firstDelayMs, 5000);
   let requests=0;
   let confirmed=false;
   function card() {
@@ -35,10 +37,10 @@ test("five minutes of visible playback across cards, with independent pauses and
   assert.equal(intervalMs,300000);
   const a=card();
   a.play(310);
-  assert.equal(clock.elapsed,0);
+  assert.equal(clock.remaining,firstDelayMs);
   confirmed=true;
   a.video.dispatchEvent(new Event("playing"));
-  a.play(180);
+  a.play(3);
   a.stop();
   a.play(50);
   const b=card();
@@ -59,17 +61,52 @@ test("five minutes of visible playback across cards, with independent pauses and
   b.play(300);
   b.video.readyState=4;
   b.video.dispatchEvent(new Event("playing"));
-  assert.equal(clock.elapsed,180000);
-  b.play(119);
+  assert.equal(clock.remaining,2000);
+  b.play(1);
   assert.equal(requests,0);
   b.play(1);
   assert.equal(requests,1);
-  assert.equal(clock.elapsed,0);
+  assert.equal(clock.remaining,retryMs);
   b.stop();
+  // An empty response and a swipe before display never consume the full interval.
   const c=card();
-  c.play(299);
+  c.play(29);
   assert.equal(requests,1);
   c.play(1);
   assert.equal(requests,2);
+  assert.equal(clock.remaining,60000);
   c.stop();
+  const d=card();
+  d.play(60);
+  assert.equal(requests,3);
+  d.stop();
+  for(let cycle=0;cycle<2;cycle++){
+    reelAdShown(clock);
+    assert.equal(clock.remaining,intervalMs);
+    const next=card();
+    next.play(299);
+    assert.equal(requests,3+cycle);
+    next.play(1);
+    assert.equal(requests,4+cycle);
+    next.stop();
+  }
+});
+
+
+test("a return to Reels restores the timer and tolerates unavailable tab storage", t => {
+  let value;
+  globalThis.sessionStorage = {getItem:()=>value,setItem:(_,data)=>{value=data;}};
+  t.after(()=>{delete globalThis.sessionStorage;});
+  const clock=createReelClock();
+  reelAdShown(clock);
+  assert.equal(createReelClock().remaining,300000);
+  clock.remaining=67000;
+  saveReelClock(clock);
+  assert.equal(createReelClock().remaining,67000);
+  value="[0,0]";
+  assert.equal(createReelClock().remaining,5000);
+  value="invalid";
+  assert.equal(createReelClock().remaining,5000);
+  globalThis.sessionStorage.getItem=()=>{throw Error("disabled");};
+  assert.equal(createReelClock().remaining,5000);
 });

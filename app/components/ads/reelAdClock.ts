@@ -1,7 +1,34 @@
 export const intervalMs = 5 * 60 * 1000;
-export type ReelClock = {elapsed: number};
+export const firstDelayMs = 5000;
+export const retryMs = 30000;
+const storageKey = "goongram:reel-ad-clock:v2";
+export type ReelClock = { remaining: number; retry: number };
 
-// The page owns elapsed time. Each active card owns only its event listeners.
+// Remember only playback intervals in this tab, including document navigations
+// away from Reels. No wall-clock time is credited in the background.
+export function createReelClock(): ReelClock {
+  try {
+    const [remaining, retry] = JSON.parse(sessionStorage.getItem(storageKey) || "[]");
+    if (Number.isFinite(remaining) && remaining >= 0 && remaining <= intervalMs &&
+        Number.isFinite(retry) && retry >= retryMs && retry <= intervalMs) {
+      return {remaining, retry};
+    }
+  } catch { /* Storage can be unavailable in a private tab. */ }
+  return {remaining: firstDelayMs, retry: retryMs};
+}
+
+export function saveReelClock(clock: ReelClock) {
+  try { sessionStorage.setItem(storageKey, JSON.stringify([clock.remaining, clock.retry])); }
+  catch { /* The in-memory timer still works. */ }
+}
+
+export function reelAdShown(clock: ReelClock) {
+  clock.remaining = intervalMs;
+  clock.retry = retryMs;
+  saveReelClock(clock);
+}
+
+// The page owns the countdown. Each active card owns only its event listeners.
 // Use wall time bounded by real playback events so a seek never adds watch time.
 export function trackReelTime(video: HTMLVideoElement, clock: ReelClock, due: () => void) {
   const gate = video.closest("[data-age-confirmed]");
@@ -20,10 +47,14 @@ export function trackReelTime(video: HTMLVideoElement, clock: ReelClock, due: ()
     const previous = last;
     reset();
     if (previous === null || last === null) return;
-    clock.elapsed += Math.min(1000, Math.max(0,last-previous));
-    if (clock.elapsed < intervalMs || (video.duration > 30 && video.currentTime >= 30)) return;
+    clock.remaining = Math.max(0, clock.remaining - Math.min(1000, Math.max(0,last-previous)));
+    if (clock.remaining > 0 || (video.duration > 30 && video.currentTime >= 30)) return;
     fired = true;
-    clock.elapsed = 0;
+    // Reserve the opportunity across swipes. Only a real impression starts
+    // the five-minute interval. Back off on empty, failed or abandoned loads.
+    clock.remaining = clock.retry;
+    clock.retry = Math.min(intervalMs, clock.retry * 2);
+    saveReelClock(clock);
     due();
   }
   const observer = visible ? null : new IntersectionObserver(([entry]) => {
