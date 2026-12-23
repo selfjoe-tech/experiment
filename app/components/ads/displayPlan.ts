@@ -20,5 +20,5 @@ export function withFeedCards<T>(items: T[], isVideo: (item: T) => boolean, prev
 // Leave the first video after a sponsored card uninterrupted.
 export function homeBreakDue(position: number) {
   const step = position % CARD_INTERVAL;
-  return step === 2 || step === 4;
+  return step === 2 || step === 4 || step === 0;
 }

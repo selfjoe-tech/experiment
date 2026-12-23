@@ -17,7 +17,7 @@ export default function SiteFrame({children}:{children:ReactNode}) {
   const path = usePathname();
   if (path === "/admin" || path.startsWith("/admin/")) return <>{children}</>;
   if (publicInfo.has(path.replace(/\/$/, ""))) return <>{children}</>;
-  // Keep the local archive picker and bookmark list outside third-party ad scripts.
+  // Keep pasted post links and import previews outside third-party ad scripts.
   if (path.replace(/\/$/, "") === "/upload/import/x") return <AdultAgeGate>{children}</AdultAgeGate>;
   if (path.startsWith("/auth/")) return <AdultAgeGate>{children}</AdultAgeGate>;
   return <>

@@ -63,5 +63,5 @@ test("five-video cards ignore photos, preserve media indices and continue across
   assert.deepEqual(rows.filter(r => r.showCard).map(r => r.index), [6,11]);
   assert.deepEqual(withFeedCards(media.slice(4), x => x === "v", 3).map(r=>r.showCard), rows.slice(4).map(r=>r.showCard));
   const home = createFeedAdSchedule(homeBreakDue);
-  assert.deepEqual(Array.from({length:11}, (_,i)=>i+1).filter(n => home.take(String(n))), [2,4,7,9]);
+  assert.deepEqual(Array.from({length:11}, (_,i)=>i+1).filter(n => home.take(String(n))), [2,4,5,7,9,10]);
 });
