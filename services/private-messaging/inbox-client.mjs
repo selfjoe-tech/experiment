@@ -42,21 +42,25 @@ export function createInboxClient({client,account,local,getPinnedFingerprint,rem
    metadata:{conversation:room.id,id,sender:account,version:1},body:{text,storyId,replyTo,forwarded,photos:descriptors}});
   return action("send",{conversation_id:room.id,id,envelope,delivery_pending:pending});
  }
- async function open(room,row,lookups=new Map(),batch=[row]){
+ function signer(row){
+  const wire=atob(row.envelope).split(".");
+  const header=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(wire[0].replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0))));
+  return header.kid;
+ }
+ async function open(room,row,lookups=new Map(),batch=[row],allowHistory=true){
   if(row.unsent_at)return {...row,body:null};
   check(row.conversation_id===room.id&&[account,room.peer].includes(row.sender),"Invalid message");
   if(row.delivery_pending&&row.sender!==account)throw Error("Pending delivery");
-  const wire=atob(row.envelope).split(".");
-  const header=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(wire[0].replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0))));
+  const kid=signer(row);
   if(!lookups.has(row.sender))lookups.set(row.sender,directory(row.sender));
   const devices=await lookups.get(row.sender);
-  const matching=devices.find(d=>d.device.fingerprint===header.kid);
+  const matching=devices.find(d=>d.device.fingerprint===kid);
   check(matching,"Unknown sender device");
   const expectedFingerprint=await getPinnedFingerprint(row.sender,matching.device.device) || (rememberFirstSeenDevice?await rememberFirstSeenDevice(matching.device):null);
   check(expectedFingerprint,"Unverified sender device");
   // Historical messages signed by a revoked device are not trusted automatically.
   check(!matching.revoked_at,"Sender device revoked; history verification required");
-  const body=await decryptMessage({local,pending:row.delivery_pending===true,senderPin:{device:matching.device,expectedFingerprint},recipient:row.sender===account?room.peer:account,metadata:{conversation:room.id,id:row.id,sender:row.sender,version:row.version},envelope:row.envelope,history:async()=>{
+  const body=await decryptMessage({local,pending:row.delivery_pending===true,senderPin:{device:matching.device,expectedFingerprint},recipient:row.sender===account?room.peer:account,metadata:{conversation:room.id,id:row.id,sender:row.sender,version:row.version},envelope:row.envelope,history:!allowHistory?undefined:async()=>{
     if(!lookups.has(account))lookups.set(account,directory(account));
     if(!lookups.has("history"))lookups.set("history",rpc("dm_history_sync_v1",{target_id:local.publicDevice.device,ids:batch.map(r=>r.id)}));
     const copy=(await lookups.get("history")).find(c=>c.id===row.id);
@@ -95,7 +99,80 @@ export function createInboxClient({client,account,local,getPinnedFingerprint,rem
    return delivered;
   }finally{flushing=false;}
  }
- return {register,deliverPending,preview:async(room)=>room.preview_message?open(room,room.preview_message):null,inbox:()=>action("inbox"),request:peer=>action("request",{peer}),accept:room=>action("accept",{conversation_id:room.id}),decline:room=>action("decline",{conversation_id:room.id}),block:peer=>action("block",{peer}),fetch:async(room,before_seq)=>{const lookups=new Map();const batch=await action("fetch",{conversation_id:room.id,...(before_seq?{before_seq}:{})});return Promise.all(batch.map(async row=>{try{return await open(room,row,lookups,batch);}catch(error){return {...row,body:null,locked:true,needsHistory:error.message==="History required"};}}));},send,
+ // This path only runs after the original signature was checked and no sibling
+ // copy exists. The original envelope stays on the row for revision checks.
+ const recovery=(action,args={})=>rpc("dm_redelivery_v1",{action,args:{...args,device:local.publicDevice.device}});
+ async function readBatch(room,batch){
+  const lookups=new Map(),requests=[];
+  const rows=await Promise.all(batch.map(async row=>{
+   try{return await open(room,row,lookups,batch);}
+   catch(error){
+    const needsHistory=error.message==="History required";
+    if(needsHistory&&row.sender===room.peer&&!row.delivery_pending&&!row.unsent_at){
+     const source=(await lookups.get(row.sender)).find(d=>!d.revoked_at&&d.device.fingerprint===signer(row));
+     if(source)requests.push({id:row.id,version:row.version,source:source.device.device});
+    }
+    return {...row,body:null,locked:true,needsHistory};
+   }
+  }));
+  if(!requests.length)return rows;
+  try{
+   const copies=await recovery("request",{items:requests});
+   const requested=new Set(requests.map(r=>r.id));
+   for(const copy of copies){
+    if(!requested.has(copy.id))continue;
+    const row=rows.find(r=>r.id===copy.id);
+    try{
+     // Require the exact original signer, conversation, sender, id, version
+     // and intended recipient. Never chain a recovery through another copy.
+     const replay={...row,envelope:copy.envelope};
+     if(signer(replay)!==signer(row))continue;
+     const opened=await open(room,replay,lookups,batch,false);
+     if(opened.body)Object.assign(row,{body:opened.body,locked:false,needsHistory:false});
+    }catch{} // Leave just this row unread and retry on the next refresh.
+   }
+  }catch{} // A temporary delivery outage must not hide the rest of the batch.
+  return rows;
+ }
+ let sendingCopies=false,after="0";
+ async function redeliver(checkRevision,active=()=>true){
+  if(sendingCopies||!active())return;
+  sendingCopies=true;
+  try{
+   const work=await recovery("pending",{after});
+   const lookups=new Map();
+   for(const {job,row,peer,target} of work){
+    if(!active())return;
+    try{
+     if(row.sender!==account||row.delivery_pending||row.unsent_at||peer===account||!uuid(peer)||
+        signer(row)!==local.publicDevice.fingerprint)continue;
+     const room={id:row.conversation_id,peer};
+     const original=await open(room,row,lookups,[row],false);
+     await checkRevision(original);
+     if(!lookups.has(peer))lookups.set(peer,directory(peer));
+     const dest=(await lookups.get(peer)).find(d=>!d.revoked_at&&d.device.device===target&&d.device.account===peer);
+     if(!dest)continue;
+     const expectedFingerprint=await getPinnedFingerprint(peer,target)||await rememberFirstSeenDevice?.(dest.device);
+     if(!expectedFingerprint)continue;
+     const envelope=await encryptMessage({local,recipient:peer,metadata:{
+       conversation:room.id,id:row.id,sender:account,version:row.version
+     },body:original.body,pins:[
+       {device:local.publicDevice,expectedFingerprint:local.publicDevice.fingerprint},
+       {device:dest.device,expectedFingerprint}
+     ]});
+     if(!active())return;
+     await recovery("supply",{job,target,id:row.id,version:row.version,envelope});
+    }catch{} // One offline or changed device must not block other recipients.
+   }
+   after=work.length===12?work.at(-1).job:"0";
+  }finally{sendingCopies=false;}
+ }
+ return {register,deliverPending,redeliver,preview:async room=>{
+   if(!room.preview_message)return null;
+   const [row]=await readBatch(room,[room.preview_message]);
+   if(row.locked)throw Error("Unavailable preview");
+   return row;
+ },inbox:()=>action("inbox"),request:peer=>action("request",{peer}),accept:room=>action("accept",{conversation_id:room.id}),decline:room=>action("decline",{conversation_id:room.id}),block:peer=>action("block",{peer}),fetch:async(room,before_seq)=>readBatch(room,await action("fetch",{conversation_id:room.id,...(before_seq?{before_seq}:{})})),send,
  edit:async(room,row,text)=>{check(row.sender===account&&row.body&&!row.unsent_at,"Message unavailable");const envelope=await seal(room,row.id,row.version+1,{...row.body,text});return action("edit",{conversation_id:room.id,id:row.id,version:row.version,envelope});},
  unsend:(room,row)=>action("unsend",{conversation_id:room.id,id:row.id}),hide:(room,row)=>action("hide",{conversation_id:room.id,id:row.id}),read:(room,row)=>action("read",{conversation_id:room.id,seq:row.seq}),
  // Re-encrypt text when forwarding. Photo forwarding requires new reservations and fresh photo keys.

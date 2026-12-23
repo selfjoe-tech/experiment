@@ -258,3 +258,62 @@ test("newly readable history propagates without enrolling another device",async 
  await sync();
  assert.equal(saved,1);
 });
+
+test("incoming history can be redelivered asynchronously by the original signer without the old recipient browser",async()=>{
+ const {createInboxClient}=await import("../services/private-messaging/inbox-client.mjs");
+ const phone=await createDevice(recipient);
+ const chat={id:metadata.conversation,status:"accepted",peer:metadata.sender,last_seq:1};
+ const message={id:metadata.id,conversation_id:chat.id,seq:1,sender:metadata.sender,version:1,envelope:await seal({text})};
+ const devices=[alice,bob,phone,outsider].map(local=>({device:local.publicDevice}));
+ const key=phone.publicDevice.device;
+ let work=[],copies=[],running=true,changed=false,requests=0;
+ function session(local){
+  const account=local.publicDevice.account;
+  const client={async rpc(name,{action,args}){
+   if(name==="dm_history_sync_v1")return {data:[]};
+   if(action==="list")return {data:devices.filter(d=>d.device.account===args.account)};
+   if(action==="fetch")return {data:[message]};
+   if(name!=="dm_redelivery_v1")throw Error("unexpected RPC");
+   if(action==="request"){
+    requests++;
+    assert.equal(account,recipient);
+    assert.equal(args.device,key);
+    assert.equal(args.items[0].source,alice.publicDevice.device);
+    if(!copies.length)work=[{job:"3",peer:recipient,target:key,row:message}];
+    return {data:copies};
+   }
+   if(action==="pending")return {data:work};
+   if(action==="supply"){
+    assert.equal(account,metadata.sender);
+    assert.equal(args.target,key);
+    assert.equal(args.id,message.id);
+    assert.equal(args.version,1);
+    copies=[{id:args.id,envelope:args.envelope}];work=[];
+    return {data:true};
+   }
+   throw Error("unexpected action");
+  }};
+  return createInboxClient({account,client,local,getPinnedFingerprint:async(owner,id)=>
+   changed&&id===key?outsider.publicDevice.fingerprint:devices.find(d=>d.device.account===owner&&d.device.device===id)?.device.fingerprint});
+ }
+ const receiver=session(phone);
+ assert.equal((await receiver.fetch(chat))[0].needsHistory,true);
+ assert.equal(requests,1);
+ // The receiving browser has now closed. No keys from Bob are used.
+ const sender=session(alice),send=()=>sender.redeliver(async()=>{},()=>running);
+ changed=true;await send();assert.equal(copies.length,0);
+ changed=false;running=false;await send();assert.equal(copies.length,0);
+ running=true;await send();assert.equal(copies.length,1);
+ assert.ok(!JSON.stringify(copies).includes(text));
+ const saved=copies[0].envelope;
+ copies[0].envelope=await encryptMessage({local:alice,recipient,pins:[pin(alice),pin(phone)],metadata:{...metadata,version:2},body:{text:"later revision"}});
+ assert.ok((await receiver.fetch(chat))[0].locked);
+ copies[0].envelope=saved;
+ const row=(await session(phone).fetch(chat))[0];
+ assert.equal(row.body.text,text);
+ assert.equal(row.envelope,message.envelope);
+ assert.equal(row.locked,false);
+ assert.equal((await session(phone).preview({...chat,preview_message:message})).body.text,text);
+ message.unsent_at=new Date().toISOString();
+ assert.equal((await receiver.fetch(chat))[0].body,null);
+});

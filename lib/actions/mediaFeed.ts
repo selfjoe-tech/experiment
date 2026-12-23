@@ -125,7 +125,7 @@ export async function fetchTrendingVideosBatch(opts: {
     baseQuery().order("created_at", { ascending: false }).order("id", { ascending: false }).limit(poolSize),
     baseQuery().order("like_count", { ascending: false, nullsFirst: false }).order("id", { ascending: false }).limit(poolSize),
   ];
-  if (affinity.tags?.length) requests.push(baseQuery().overlaps("tags", affinity.tags).order("like_count", { ascending: false, nullsFirst: false }).limit(poolSize));
+  if (affinity.tags?.length) requests.push(baseQuery().overlaps("tags", affinity.tags).order("created_at", { ascending: false, nullsFirst: false }).order("id", { ascending: false }).limit(poolSize));
   if (affinity.creators?.length) requests.push(baseQuery().in("owner_id", affinity.creators).order("created_at", { ascending: false }).limit(poolSize));
   const results = await Promise.all(requests);
   for (const result of results.slice(0, 2)) if (result.error) throw new Error(result.error.message);

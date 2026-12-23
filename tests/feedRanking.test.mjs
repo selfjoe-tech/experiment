@@ -36,3 +36,12 @@ test("avoids consecutive creators when alternatives exist", () => {
   assert.notEqual(result[0].owner_id, result[1].owner_id);
 });
 test("empty pool is safe", () => assert.deepEqual(rankFeed([], 7), []));
+
+test("Reels reserve most places for the last 48 hours and fill older inventories",()=>{
+ const rows=Array.from({length:20},(_,i)=>row(i+1,i<10?5:0.5,i<10?5000:0,i<10?50000:0));
+ for(let i=0;i<50;i++){
+  const batch=rankFeed(rows,10,{},seeded(i),now);
+  assert.ok(batch.filter(r=>r.id>10).length>=7);
+ }
+ assert.equal(rankFeed(rows.slice(0,8),10,{},seeded(55),now).length,8);
+});
