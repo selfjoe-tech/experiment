@@ -15,18 +15,16 @@ export type ExploreItem =
       alt?: string;
       views?: number;
       score?: number;
-      date?: number; // timestamp
+      date?: number;
     }
   | {
       id: string;
-      type: "gif" | "video" | "niche";
+      type: "gif" | "video";
       src: string;
       poster?: string;
       views?: number;
       score?: number;
-      date?: number; 
-      name?: string;
-      slug?: string;
+      date?: number;
     }
   | {
       id: string;
@@ -34,10 +32,20 @@ export type ExploreItem =
       name: string;
       avatar: string;
       followers?: number;
+      verified?: boolean;
       score?: number;
-      date?: number; // timestamp
+      date?: number;
+    }
+  | {
+      id: string;
+      type: "niche";
+      slug: string;
+      name: string;
+      src: string;
+      count?: number;
+      score?: number;
+      date?: number;
     };
-
 
 export type ExploreTabKey = "gifs" | "images" | "creators" | "niches";
 

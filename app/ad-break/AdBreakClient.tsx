@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import ExoDisplayAd from "@/app/components/ads/ExoDisplayAd";
-import {zones} from "@/app/components/ads/displayPlan";
+import ExoDisplayAd from "../components/ads/ExoDisplayAd";
+import {zones} from "../components/ads/displayPlan";
 
 const WAIT_SECONDS = 5;
 const WAIT_MS = WAIT_SECONDS * 1000;

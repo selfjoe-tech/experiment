@@ -208,7 +208,7 @@ const [initialOverlayIndex, setInitialOverlayIndex] = useState<number | null>(nu
           </header>
 
           <aside aria-label="Explore advertisements"
-            className="isolate px-3 pb-4 sm:px-6 lg:fixed lg:right-0 lg:top-[186px] lg:z-[1] lg:w-[340px] lg:px-1 lg:pb-0">
+            className="isolate px-3 pb-4 sm:px-6 lg:fixed lg:right-0 lg:top-[186px] lg:z-[1] lg:max-h-[calc(100dvh-186px)] lg:w-[340px] lg:overflow-y-auto lg:px-1 lg:pb-0">
             <StaticPageAdPair />
           </aside>
 

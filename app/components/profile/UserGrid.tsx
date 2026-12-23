@@ -221,7 +221,7 @@ export default function UserGrid({ username, tab, sortBy, onVideoClick }: Props)
               <button type="button" className={`w-full h-full ${tileChrome}`}
                 onClick={() => onVideoClick?.(m as any, index, mediaItems)}>
                 <GridVideoPreview src={m.src} cacheKey={`user-media-${m.id}`}
-                  className="w-full h-full" hoverPlay mobileLimit={6} mobileMode="still" />
+                  className="w-full h-full" hoverPlay />
               </button>
             )}
           />

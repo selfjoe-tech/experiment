@@ -62,7 +62,7 @@ export default function ExoDisplayAd({zone, tile = false, onDismiss}: Props) {
     const eligible = () => !disposed && !served.current && slot.isConnected && near &&
       !document.hidden && (!gate || gate.getAttribute("data-age-confirmed") === "true");
 
-    async function serve() {
+    const serve = async () => {
       if (loading || !eligible()) return;
       loading = true;
       try {
@@ -92,7 +92,7 @@ export default function ExoDisplayAd({zone, tile = false, onDismiss}: Props) {
       } finally {
         loading = false;
       }
-    }
+    };
 
     const visibility = near ? null : new IntersectionObserver(([entry]) => {
       near = entry.isIntersecting;
