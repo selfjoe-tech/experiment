@@ -1,11 +1,11 @@
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
-import { SITE, publicMediaUrl, publicHttps, mediaTitle } from "./public";
+import { SITE, publicMediaUrl, publicHttps, mediaCopy } from "./public";
 
 export const CHUNK_SIZE = 500;
 export type SitemapKind = "profiles" | "videos" | "images" | "niches";
 export const SITEMAP_KINDS: SitemapKind[] = ["profiles","videos","images","niches"];
 export function escapeXml(value: string): string {
-  return value.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+  return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
     .replace(/"/g,"&quot;").replace(/'/g,"&apos;");
 }
 export function xmlResponse(body: string): Response {
@@ -43,7 +43,7 @@ export function urlset(entries: Entry[]): string {
       (e.video?'<video:video><video:thumbnail_loc>'+escapeXml(e.video.thumbnail)+'</video:thumbnail_loc>'+
         '<video:title>'+escapeXml(e.video.title)+'</video:title><video:description>'+escapeXml(e.video.description)+'</video:description>'+
         (e.video.content?'<video:content_loc>'+escapeXml(e.video.content)+'</video:content_loc>':'')+
-        (e.video.duration?'<video:duration>'+Math.ceil(e.video.duration)+'</video:duration>':'')+
+        (e.video.duration && e.video.duration>0 && e.video.duration<=28800?'<video:duration>'+Math.ceil(e.video.duration)+'</video:duration>':'')+
         '<video:family_friendly>no</video:family_friendly></video:video>':'')+
       '</url>').join('\n')+'\n</urlset>';
 }
@@ -67,7 +67,7 @@ export async function sitemapChunk(kind:SitemapKind,page:number):Promise<string>
     })));
   }
   const {data,error}=await db.from("public_seo_media")
-    .select("id,title,description,created_at,storage_path,thumbnail_path,duration_seconds")
+    .select("id,title,description,created_at,storage_path,thumbnail_path,duration_seconds,username,tags")
     .eq("media_type",kind==="videos"?"video":"image")
     .order("id").range(from,to);
   if(error)throw error;
@@ -78,9 +78,8 @@ export async function sitemapChunk(kind:SitemapKind,page:number):Promise<string>
     return {loc,lastmod:m.created_at,image:img,
       // A generic logo is NOT a real video thumbnail. Omit video extension
       // until a real, crawler-accessible thumbnail exists.
-      video:kind==="videos" && img?{
-        thumbnail:img,title:mediaTitle(m.title,m.description,"video",m.id),
-        description:m.description?.trim()||m.title?.trim()||"Video on Goon Gram",
+      video:kind==="videos" && img && content?{
+        thumbnail:img,...mediaCopy(m),
         content,duration:m.duration_seconds?Number(m.duration_seconds):undefined,
       }:undefined};
   }));

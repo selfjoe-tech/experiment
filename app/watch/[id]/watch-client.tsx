@@ -149,7 +149,7 @@ function WatchRecommendations({ mediaId }: { mediaId: number }) {
   </section>;
 }
 
-export default function WatchClient({ mediaId, startAtSeconds = 0 }: { mediaId: number; startAtSeconds?: number }) {
+export default function WatchClient({ mediaId, name, poster, startAtSeconds = 0 }: { mediaId: number; name:string; poster?:string; startAtSeconds?: number }) {
   const [video, setVideo] = useState<Video | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -226,12 +226,13 @@ export default function WatchClient({ mediaId, startAtSeconds = 0 }: { mediaId: 
             </div>
             {loading ? <div className="mx-auto aspect-[9/16] w-full max-w-none animate-pulse rounded-[22px] bg-white/[.055] lg:aspect-auto lg:h-[min(82dvh,900px)] lg:max-w-none" aria-label="Loading video" /> :
               error || !video ? <div className="mx-auto flex aspect-[9/16] w-full max-w-none items-center justify-center rounded-[22px] border border-white/10 bg-black px-6 text-center text-sm text-white/50 lg:aspect-auto lg:h-[min(82dvh,900px)] lg:max-w-none">{error || "Video not found."}</div> :
-              <WatchVideoCard key={video.mediaId} video={video}
+              <WatchVideoCard key={video.mediaId} video={{...video,poster}}
                   watchAds
                   actionsBelow
                   className="mx-auto aspect-[9/16] max-w-none border border-white/10 shadow-[0_20px_90px_rgba(0,0,0,.55)] lg:aspect-auto lg:h-[min(82dvh,900px)] lg:max-w-none"
                   startAtSeconds={startAtSeconds}
                   isMuted={muted} toggleMute={() => setMuted(value => !value)}/>}
+            <h1 className="mt-4 text-base font-semibold break-words">{name}</h1>
             {video?.createdAt && !loading && !error && <time dateTime={video.createdAt} className="mt-3 block text-xs text-white/60">Published {exactPostDate(video.createdAt)}</time>}
           </section>
           {/* Same established sponsor zones; unrelated to player playback. */}

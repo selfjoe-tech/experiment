@@ -7,6 +7,8 @@ export type Video = {
   mediaId: number;
   createdAt?: string | null;
   src: string;
+  poster?: string;
+  type?: "video";
   title: string;
   description: string;
   username: string;

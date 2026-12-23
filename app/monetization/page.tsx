@@ -1,3 +1,4 @@
+import { Interactive } from "@/app/components/seo/PublicMode";
 import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
 import type { Metadata } from "next";
 import DesktopShell from "@/app/components/feed/layout/DesktopShell";
@@ -10,11 +11,11 @@ import { CREATOR_RATE_PER_1000 } from "@/lib/creator-monetization-rates";
 export const metadata: Metadata = {
   title: "Creator monetization",
   description: "How Goongram creators earn from eligible video watch links, including rates, eligible page loads and manual PayPal payouts.",
-  alternates: { canonical: "https://goongram.com/monetization" },
+  alternates: { canonical: "https://www.goongram.com/monetization" },
   openGraph: {
     title: "Creator monetization | Goongram",
     description: "Learn how video monetization works before joining Goongram.",
-    url: "https://goongram.com/monetization",
+    url: "https://www.goongram.com/monetization",
   },
 };
 
@@ -66,8 +67,8 @@ export default async function MonetizationInfoPage() {
   const exampleUrl = exampleId ? `https://goongram.com/watch/${exampleId}` : null;
 
   return <div className="min-h-screen bg-[#0b0d10] text-white">
-    <DesktopShell />
-    <MobileChrome />
+    <Interactive><DesktopShell /></Interactive>
+    <Interactive><MobileChrome /></Interactive>
     <main className="mx-auto w-full max-w-[1200px] px-5 pb-32 pt-[94px] sm:px-9 lg:pl-[106px] lg:pr-8 lg:pt-16">
       <div className="mx-auto max-w-[920px]">
         <header className="border-b border-white/10 pb-10 sm:pb-12">
@@ -97,7 +98,7 @@ export default async function MonetizationInfoPage() {
             Your monetizable link begins with <span className="font-mono text-white">goongram.com/watch/</span> followed by
             your video ID. An example of what it looks like:
           </p>
-          <WatchLinkExample url={exampleUrl}/>
+          <Interactive><WatchLinkExample url={exampleUrl}/></Interactive>
           
         </section>
 
@@ -206,7 +207,7 @@ export default async function MonetizationInfoPage() {
           </div>
         </section>
       </div>
-    <div className="mt-8 min-w-0 border-t border-white/10 pt-5"><StaticPageAdPair/></div>
+    <div className="mt-8 min-w-0 border-t border-white/10 pt-5"><Interactive><StaticPageAdPair/></Interactive></div>
       </main>
   </div>;
 }

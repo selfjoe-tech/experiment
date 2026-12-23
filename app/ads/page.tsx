@@ -1,10 +1,7 @@
 import type { Metadata } from "next";
 import AdsPageClient from "./_components/AdsPageClient";
 
-const SITE_NAME = "Goon Gram";
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://goongram.com").replace(/\/$/, "");
-const DEFAULT_OG_IMAGE =
-  "https://dzgpkywovaezlaabuxhl.supabase.co/storage/v1/object/public/og-images/brand/logo7.png";
+import { SITE as SITE_URL, BRAND as SITE_NAME, DEFAULT_IMAGE as DEFAULT_OG_IMAGE } from "@/lib/seo/metadata";
 
 function abs(path: string) {
   return `${SITE_URL}${path.startsWith("/") ? path : `/${path}`}`;

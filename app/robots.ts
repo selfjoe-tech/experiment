@@ -3,11 +3,11 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: [{
       userAgent:"*",
-      allow:"/",
+      allow:["/","/api/oembed"],
       // Keep noindex pages crawlable so search engines can read their directives.
-      disallow:["/api/","/_next/","/admin/"],
+      disallow:["/api/","/admin/"],
     }],
-    sitemap:"https://goongram.com/sitemap.xml",
-    host:"https://goongram.com",
+    sitemap:"https://www.goongram.com/sitemap.xml",
+    host:"https://www.goongram.com",
   };
 }

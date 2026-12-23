@@ -1,3 +1,4 @@
+import { Interactive } from "@/app/components/seo/PublicMode";
 import type { Metadata } from "next";
 import { ArrowDownToLine } from "lucide-react";
 import DesktopShell from "@/app/components/feed/layout/DesktopShell";
@@ -8,14 +9,14 @@ import UrlDownloaderClient from "./UrlDownloaderClient";
 export const metadata: Metadata = {
   title: "Video and Image Downloader for X, Redgifs and Goongram",
   description: "Download photos and videos from public X posts, direct image links and supported Goongram and Redgifs videos.",
-  alternates: { canonical: "https://goongram.com/download" },
+  alternates: { canonical: "https://www.goongram.com/download" },
 };
 
 export default function DownloadPage() {
   return (
     <div className="min-h-[100dvh] bg-[#0b0d10] text-white">
-      <DesktopShell />
-      <MobileChrome />
+      <Interactive><DesktopShell /></Interactive>
+      <Interactive><MobileChrome /></Interactive>
 
       <main className="mx-auto w-full max-w-[1540px] px-4 pb-[120px] pt-[125px] sm:px-6 lg:pl-[104px] lg:pr-8 lg:pt-14 min-[1360px]:pl-[125px]">
         <div className="mx-auto w-full max-w-[1190px]">
@@ -33,11 +34,11 @@ export default function DownloadPage() {
 
           <div className="mt-9 grid min-w-0 grid-cols-1 items-start gap-8 lg:grid-cols-[minmax(0,1fr)_328px] lg:gap-7">
             <section className="min-w-0">
-              <UrlDownloaderClient />
+              <Interactive><UrlDownloaderClient /></Interactive>
             </section>
 
             <aside aria-label="Sponsored ad placements" className="min-w-0 border-t border-white/10 pt-5 lg:border-t-0 lg:pt-0">
-              <StaticPageAdPair />
+              <Interactive><StaticPageAdPair /></Interactive>
             </aside>
           </div>
 

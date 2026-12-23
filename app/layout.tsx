@@ -16,13 +16,10 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const SITE_NAME = "Goon Gram";
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://goongram.com").replace(/\/$/, "");
+import { SITE as SITE_URL, BRAND as SITE_NAME, DEFAULT_IMAGE as DEFAULT_OG_IMAGE } from "@/lib/seo/metadata";
 const DEFAULT_TITLE = `${SITE_NAME} | Porn Videos & Clips`;
 const DEFAULT_DESCRIPTION =
   "Goon Gram is a short-form adult video platform. Discover trending creators, niches, and content in a continuous feed.";
-const DEFAULT_OG_IMAGE =
-  "https://goongram.com/icons/logo7.png";
 
 const siteJsonLd = {
   "@context": "https://schema.org",
@@ -110,7 +107,10 @@ export const viewport: Viewport = {
   themeColor: "#000000",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+import {headers} from "next/headers";
+import {googleCrawler} from "@/lib/seo/crawler";
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="dark">
       <head>
@@ -133,7 +133,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
 
         <SiteJsonLd />
-        <SiteFrame>{children}</SiteFrame>
+        <SiteFrame verifiedCrawler={process.env.VERCEL==="1" && await googleCrawler(await headers())}>{children}</SiteFrame>
       </body>
     </html>
   );

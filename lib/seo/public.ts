@@ -1,8 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 
-export const SITE = "https://goongram.com";
-export const BRAND = "Goon Gram";
-export const DEFAULT_IMAGE = `${SITE}/icons/logo7.png`;
+import { cache } from "react";
+import { SITE } from "./metadata";
+export { SITE, BRAND, DEFAULT_IMAGE, mediaCopy } from "./metadata";
 
 export function absolute(path: string): string {
   return `${SITE}${path.startsWith("/") ? path : `/${path}`}`;
@@ -44,7 +44,7 @@ export type PublicMedia = {
   view_count: number | null; like_count: number | null;
   owner: { username: string; avatar_url: string | null } | null;
 };
-export async function getPublicMedia(id: number, type?: "video" | "image"): Promise<PublicMedia | null> {
+export const getPublicMedia = cache(async function getPublicMedia(id: number, type?: "video" | "image"): Promise<PublicMedia | null> {
   if (!Number.isSafeInteger(id) || id < 1) return null;
   const db = await createClient();
   let query = db.from("public_seo_media")
@@ -52,19 +52,20 @@ export async function getPublicMedia(id: number, type?: "video" | "image"): Prom
     .eq("id", id);
   if (type) query = query.eq("media_type", type);
   const { data, error } = await query.maybeSingle();
-  if (error || !data) return null;
+  if (error) throw new Error("Public media temporarily unavailable");
+  if (!data) return null;
   return {
     ...data,
     audience: null,
     like_count: null,
     owner: data.username ? {username:data.username,avatar_url:data.avatar_url} : null,
   } as PublicMedia;
-}
+});
 export type PublicProfile = {
   id: string; username: string; avatar_url: string | null; bio: string | null;
   verified: boolean; created_at: string; follower_count: number;
 };
-export async function getPublicProfile(username: string): Promise<PublicProfile | null> {
+export const getPublicProfile = cache(async function getPublicProfile(username: string): Promise<PublicProfile | null> {
   if (!username || username.length > 80) return null;
   const db = await createClient();
   // Profile existence is independent of search indexing eligibility.
@@ -77,15 +78,16 @@ export async function getPublicProfile(username: string): Promise<PublicProfile 
   const { data, error } = await db.from("profiles").select(columns).ilike("username", literal).maybeSingle();
   if (error) throw new Error("Unable to load profile.");
   return data as PublicProfile | null;
-}
-export async function getPublicCreatorMedia(ownerId: string, limit = 16) {
+});
+export const getPublicCreatorMedia = cache(async function getPublicCreatorMedia(ownerId: string, limit = 16) {
   const db = await createClient();
   const { data, error } = await db.from("public_seo_media")
-    .select("id,media_type,title,description,storage_path,thumbnail_path,created_at")
+    .select("id,media_type,title,description,storage_path,thumbnail_path,created_at,tags,username,duration_seconds")
     .eq("owner_id", ownerId).in("media_type", ["video","image"])
     .order("created_at", { ascending: false }).limit(limit);
-  return error ? [] : data ?? [];
-}
+  if (error) throw new Error("Public posts temporarily unavailable");
+  return data ?? [];
+});
 export function seoEligibleProfile(profile: PublicProfile, posts: unknown[]): boolean {
   // An otherwise empty account should not become a thin search landing page.
   return Boolean(profile.username.trim()) && (posts.length > 0 || (profile.bio?.trim().length ?? 0) >= 12);

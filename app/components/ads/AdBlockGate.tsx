@@ -116,7 +116,7 @@ async function checkAccess(signal: AbortSignal, mounted: boolean): Promise<Acces
     vendorReachable, controlReachable: control === "ok", vendorHealthy: healthy });
 }
 
-function AdAccessCheck({ children }: { children: ReactNode }) {
+function AdAccessCheck({ children, preview }: { children: ReactNode; preview?: ReactNode }) {
   const [state, setState] = useState<GateState>("checking");
   const [attempt, setAttempt] = useState(0);
   const mounted = useRef(false);
@@ -170,7 +170,7 @@ function AdAccessCheck({ children }: { children: ReactNode }) {
   // initialize advertising inventory in a hidden document subtree.
   return (
     <>
-      {state === "allowed" && children}
+      {state === "allowed" ? children : preview && <div inert aria-hidden="true">{preview}</div>}
       {state !== "allowed" && (
         <div className="fixed inset-0 z-[250] grid place-items-center overflow-y-auto bg-[#08080b] p-5 text-white">
           {state === "checking" ? (
@@ -192,8 +192,8 @@ function AdAccessCheck({ children }: { children: ReactNode }) {
   );
 }
 
-export default function AdBlockGate({ children }: { children: ReactNode }) {
+export default function AdBlockGate({ children, preview }: { children: ReactNode; preview?: ReactNode }) {
   const pathname = usePathname();
   if (process.env.NEXT_PUBLIC_ADBLOCK_GATE_DISABLED === "true" || isAdAccessExempt(pathname)) return <>{children}</>;
-  return <AdAccessCheck>{children}</AdAccessCheck>;
+  return <AdAccessCheck preview={preview}>{children}</AdAccessCheck>;
 }

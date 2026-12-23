@@ -1,25 +1,29 @@
+import {Interactive} from "@/app/components/seo/PublicMode";
+import {cache} from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ExploreNicheTagClient from "./ExploreNicheTagClient";
 import { createClient } from "@/lib/supabase/server";
-import { absolute, mediaTitle, publicMediaUrl, publicHttps, safeJsonLd } from "@/lib/seo/public";
+import { absolute, mediaCopy, publicMediaUrl, publicHttps, safeJsonLd } from "@/lib/seo/public";
 
 type Props={params:Promise<{tab:string;tag:string}>};
 type TagPost={id:number;media_type:string;title:string|null;description:string|null;storage_path:string|null;thumbnail_path:string|null};
 const eligibleTabs=["niches","gifs","videos","images"];
-async function getTopic(tab:string,slug:string){
+const getTopic=cache(async function getTopic(tab:string,slug:string){
  if(!eligibleTabs.includes(tab)||!slug||slug.length>100||!/^[\w-]+$/.test(slug))return null;
  const db=await createClient();
- const {data:tag}=await db.from("public_seo_tags").select("slug,label").eq("slug",slug).maybeSingle();
+ const {data:tag,error}=await db.from("public_seo_tags").select("slug,label").eq("slug",slug).maybeSingle();
+ if(error)throw Error("Topic lookup temporarily unavailable");
  if(!tag)return null;
- let q=db.from("public_seo_media").select("id,media_type,title,description,storage_path,thumbnail_path")
+ let q=db.from("public_seo_media").select("id,media_type,title,description,storage_path,thumbnail_path,username,tags,duration_seconds")
   .overlaps("tags",[tag.slug,tag.label].filter(Boolean)).order("created_at",{ascending:false}).limit(16);
  if(tab==="gifs"||tab==="videos")q=q.eq("media_type","video");
  else if(tab==="images")q=q.eq("media_type","image");
  else q=q.in("media_type",["video","image"]);
- const {data}=await q;
+ const {data,error:postError}=await q;
+ if(postError)throw Error("Topic posts temporarily unavailable");
  return {tag,posts:(data??[]) as TagPost[]};
-}
+});
 export async function generateMetadata({params}:Props):Promise<Metadata>{
  const {tab,tag}=await params;
  const topic=await getTopic(tab,tag);
@@ -45,18 +49,18 @@ export default async function ExploreNicheTagPage({params}:Props){
  }:null;
  return <>
   {schema&&<script type="application/ld+json" dangerouslySetInnerHTML={{__html:safeJsonLd(schema)}}/>}
-  <ExploreNicheTagClient/>
+  <Interactive><ExploreNicheTagClient/></Interactive>
   {topic.posts.length>0&&<section className="mx-auto max-w-[1000px] px-4 pb-28 pt-8 text-white lg:pl-[100px]">
-   <h2 className="mb-4 text-lg font-semibold">{topic.tag.label} posts</h2>
+   <h1 className="mb-4 text-lg font-semibold">{topic.tag.label} posts</h1>
    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
     {topic.posts.map(p=>{
      const href=p.media_type==="video"?`/watch/${p.id}`:`/image/${p.id}`;
      const img=publicHttps(publicMediaUrl(p.media_type==="video"?p.thumbnail_path:p.storage_path));
      return <a key={p.id} href={href} className="min-w-0 rounded-lg border border-white/10 p-2 text-sm transition hover:border-white/30">
-      {img?<img src={img} alt={mediaTitle(p.title,p.description,p.media_type,p.id)}
+      {img?<img src={img} alt={mediaCopy(p).title}
        loading="lazy" className="mb-2 aspect-square w-full rounded object-cover"/>:
        <div className="mb-2 flex aspect-square items-center justify-center rounded bg-white/[.06] text-xs">Video</div>}
-      <span className="block truncate text-white/75">{mediaTitle(p.title,p.description,p.media_type,p.id)}</span>
+      <span className="block truncate text-white/75">{mediaCopy(p).title}</span>
      </a>;
     })}
    </div>

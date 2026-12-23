@@ -35,7 +35,8 @@ export async function createVideoThumbnail(id:number, ownerId?:string):Promise<"
   const row=data as Row;
   const source=ownedVideoKey(row);
   const outputKey=thumbnailKey(row);
-  if(!ffmpeg)throw new Error("FFmpeg unavailable");
+  const binary=ffmpeg;
+  if(!binary)throw new Error("FFmpeg unavailable");
   const dir=await mkdtemp(join(tmpdir(),"goongram-thumb-"));
   try {
     const input=join(dir,"input"), output=join(dir,"frame.jpg");
@@ -48,7 +49,7 @@ export async function createVideoThumbnail(id:number, ownerId?:string):Promise<"
     await pipeline(Readable.fromWeb(response.body as Parameters<typeof Readable.fromWeb>[0]),limiter,createWriteStream(input));
     const at=Math.min(1,Math.max(0,Number(row.duration_seconds||1)-0.05));
     const extract=async(seconds:number,timeout:number)=>{
-      await run(ffmpeg,["-hide_banner","-loglevel","error","-nostdin","-y","-threads","1","-protocol_whitelist","file,pipe",
+      await run(binary,["-hide_banner","-loglevel","error","-nostdin","-y","-threads","1","-protocol_whitelist","file,pipe",
         "-ss",String(seconds),"-i",input,"-map","0:v:0","-an","-sn","-dn","-frames:v","1",
         "-vf","scale=480:480:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1","-q:v","5","-threads","1",output],{timeout,maxBuffer:65536});
       const size=(await stat(output)).size;if(size<4||size>MAX_JPEG)throw new Error("Invalid thumbnail size");
