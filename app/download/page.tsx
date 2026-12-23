@@ -3,7 +3,6 @@ import { ArrowDownToLine } from "lucide-react";
 import DesktopShell from "@/app/components/feed/layout/DesktopShell";
 import MobileChrome from "@/app/components/feed/layout/MobileChrome";
 import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
-import WatchBottomAds from "@/app/components/ads/WatchBottomAds";
 import UrlDownloaderClient from "./UrlDownloaderClient";
 
 export const metadata: Metadata = {
@@ -38,17 +37,10 @@ export default function DownloadPage() {
             </section>
 
             <aside aria-label="Sponsored ad placements" className="min-w-0 border-t border-white/10 pt-5 lg:border-t-0 lg:pt-0">
-              <h2 className="mb-3 text-[13px] font-medium text-white/55">Sponsored</h2>
               <StaticPageAdPair />
             </aside>
           </div>
 
-          <div className="mt-12">
-            {/* The page-level floating zone 1130842 is mounted once by RootLayout.
-                This footer adds 1130841 and 1107996 once; the rail above adds
-                1130835, 1130836, 1130843 and 1130846 once. */}
-            <WatchBottomAds />
-          </div>
         </div>
       </main>
     </div>

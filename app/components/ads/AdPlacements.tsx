@@ -1,12 +1,6 @@
 "use client";
 
-/**
- * Retired multi-placement interface.
- *
- * All legacy route, menu, grid, footer and playback ads are disabled.
- * The only active advertisement is the single SitewideAd mounted in app/layout.tsx.
- * These compatibility exports do not create <ins> elements or load scripts.
- */
+// Compatibility exports for the retired placement interface.
 export function AdSlot() { return null; }
 export function SponsoredAdPanel() { return null; }
 export function DesktopAdRail() { return null; }

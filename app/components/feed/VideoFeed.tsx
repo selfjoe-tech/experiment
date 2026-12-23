@@ -11,7 +11,9 @@ import React, {
 } from "react";
 import VideoCard from "./VideoCard";
 import {ReelAdContext, ReelBreakContext} from "../ads/useReelAds";
-import VerticalReelAd, {type VerticalItem} from "../ads/VerticalReelAd";
+import ExoDisplayAd from "../ads/ExoDisplayAd";
+import {zones, withFeedCards} from "../ads/displayPlan";
+import VerticalReelAd, {AdFullscreenButton, type VerticalItem} from "../ads/VerticalReelAd";
 import {MIN_VERTICAL_FEED} from "../ads/reelAdPlan";
 import {adDebug, requestCreative} from "../ads/watchVast";
 import { isReelsShortcut } from "@/lib/reelsShortcuts";
@@ -26,6 +28,9 @@ import { Loader2, LucideLoader } from "lucide-react";
 
 const BATCH_SIZE = 3;
 const PREFETCH_AHEAD = 2;
+
+type DisplayItem = {vertical: true; display: true; id: string};
+type FeedItem = Video | VerticalItem | DisplayItem;
 
 type Props = {
   activeTab: FeedTab;
@@ -52,7 +57,7 @@ export default function VideoFeed({
   const lastScrollTop = useRef(0);
 
   const reelAds = useContext(ReelAdContext);
-  const [videos, setVideos] = useState<(Video | VerticalItem)[]>([]);
+  const [videos, setVideos] = useState<FeedItem[]>([]);
 
   const [isMuted, setIsMuted] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -163,10 +168,12 @@ export default function VideoFeed({
   const [currentIndex, setCurrentIndex] = useState(0);
   const currentIndexRef = useRef(0);
 
+  const rowsRef = useRef(videos);
   const videosLenRef = useRef(0);
   useLayoutEffect(() => {
+    rowsRef.current = videos;
     videosLenRef.current = videos.length;
-  }, [videos.length]);
+  }, [videos]);
 
   const verticalRequest = useRef<AbortController | null>(null);
   useEffect(() => () => { verticalRequest.current?.abort(); }, [activeTab, suspended]);
@@ -177,6 +184,9 @@ export default function VideoFeed({
     if (!reelAds) return false;
     const index = currentIndexRef.current;
     const kind = reelAds.select(position, seenIdsRef.current.size, index + 1 < videosLenRef.current);
+    // Rapid skips can move the distinct playback count out of phase with the feed.
+    const neighbor = rowsRef.current[index + (kind === "preroll" ? -1 : 1)];
+    if (neighbor && "vertical" in neighbor) return true;
     if (kind === "preroll") return false;
     if (kind === "none") return true;
     const generation = feedGeneration.current;
@@ -204,6 +214,20 @@ export default function VideoFeed({
 
   // A failed media file gives its slot directly to the next creator.
   const removeVertical = useCallback((item: VerticalItem) => {
+    setVideos(rows => rows.filter(row => row !== item));
+  }, []);
+
+  const removeDisplay = useCallback((item: DisplayItem) => {
+    const index = rowsRef.current.indexOf(item);
+    if (index < 0) return;
+    // An empty provider response can arrive after the viewer swipes past.
+    const current = currentIndexRef.current;
+    if (index < current || (index === current && current === rowsRef.current.length - 1)) {
+      currentIndexRef.current = Math.max(0, current - 1);
+      setCurrentIndex(currentIndexRef.current);
+      const el = scrollRef.current;
+      if (el) el.scrollTop = currentIndexRef.current * el.clientHeight;
+    }
     setVideos(rows => rows.filter(row => row !== item));
   }, []);
 
@@ -244,7 +268,12 @@ export default function VideoFeed({
         seenIdsRef.current.add(video.mediaId);
         return true;
       });
-      setVideos(prev => [...prev, ...mediaOnly]);
+      const additions: FeedItem[] = [];
+      for (const {item, showCard} of withFeedCards(mediaOnly, () => !!reelAds, excludeIds.length)) {
+        additions.push(item);
+        if (showCard) additions.push({vertical: true, display: true, id: "card-" + item.mediaId});
+      }
+      setVideos(prev => [...prev, ...additions]);
     } catch (err: any) {
       if (generation !== feedGeneration.current) return;
       console.error("loadMore feed error", err);
@@ -428,8 +457,18 @@ export default function VideoFeed({
 
           {videos.map((video, index) => (
             <section key={"vertical" in video ? "vertical-" + video.id : "media-" + (video.mediaId ?? video.id)}
+              data-feed-card={"display" in video ? "true" : undefined}
               className={`snap-center snap-always flex items-center justify-center w-full ${sectionHeightClass}`}>
-              {"vertical" in video ? (
+              {"display" in video ? (
+                <div className="relative flex h-full w-full items-center justify-center bg-black text-white">
+                  <div className="w-full max-w-[480px] px-3">
+                    <ExoDisplayAd zone={zones.card} onDismiss={() => removeDisplay(video)} />
+                  </div>
+                  {!suspended && index === currentIndex && (
+                    <AdFullscreenButton fullscreen={overlayOpen} toggle={() => openOverlayAtIndex(index)} />
+                  )}
+                </div>
+              ) : "vertical" in video ? (
                 !suspended && index === currentIndex &&
                   <VerticalReelAd item={video} remove={removeVertical} fullscreen={overlayOpen}
                     toggle={() => openOverlayAtIndex(index)}/>

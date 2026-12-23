@@ -1,7 +1,7 @@
 import type {AdPlayback} from "./watchAdSlot";
 
 // A feed visit owns the counters and any interrupted pre-rolls.
-export function createFeedAdSchedule(interval = 3) {
+export function createFeedAdSchedule(due: (position: number) => boolean = position => position % 3 === 0) {
   const visited = new Set<string>();
   const pending = new Map<string, AdPlayback>();
   // A tall Home viewport can have multiple visible videos. Serialize their ads.
@@ -21,7 +21,7 @@ export function createFeedAdSchedule(interval = 3) {
   function take(key: string) {
     if (visited.has(key)) return false;
     visited.add(key);
-    return visited.size % interval === 0;
+    return due(visited.size);
   }
 
   return {

@@ -9,8 +9,11 @@ const esbuild = require("esbuild");
     stdin:{resolveDir:process.cwd(), loader:"jsx", contents:`
       import {createRoot} from "react-dom/client";
       import Widget from "./app/components/ads/WatchRecommendationWidget";
+      import AdBreak from "./app/ad-break/AdBreakClient";
+      import Spinner from "./app/components/ui/LoadingSpinner";
       const root = createRoot(document.querySelector("#root"));
       window.render = id => root.render(id ? <Widget key={id}/> : null);
+      window.checkPlacements = () => root.render(<><Spinner/><AdBreak destination="/" /></>);
       window.render(1);
     `},
     plugins:[{name:"icons",setup(build){
@@ -34,7 +37,8 @@ const esbuild = require("esbuild");
           window.AdProvider = {push(command){
             if (!command.serve) throw Error("Missing serve command");
             window.calls = (window.calls || 0)+1;
-            const slot = document.querySelector("ins.eas6a97888e20[data-zoneid='6147054']");
+            const slot = document.querySelector("ins[data-zoneid]:empty");
+            if (!slot) throw Error("Duplicate serve command");
             if (!window.empty) {
               const tile = document.createElement("div");
               tile.style.cssText = "height:160px;width:100%";
@@ -47,10 +51,8 @@ const esbuild = require("esbuild");
       await page.setContent('<div style="height:2200px"></div><div id="root" data-age-confirmed="false"></div>');
       await page.addScriptTag({content:outputFiles[0].text});
       const slot = page.locator('ins[data-zoneid="6147054"]');
-      await slot.waitFor({state:"attached"});
-      assert.deepEqual(await slot.evaluate(el=>({...el.dataset})),{
-        zoneid:"6147054",keywords:"keywords",sub:"123450000",blockAdTypes:"0",exAv:"name",
-      });
+      await page.locator('[data-display-zone="6147054"]').waitFor({state:"attached"});
+      assert.equal(await slot.count(),0);
       const confirm = allowed=>page.evaluate(allowed=>document.querySelector("#root").dataset.ageConfirmed=String(allowed),allowed);
       const scroll = async y=>{
         await page.evaluate(y=>window.scrollTo(0,y),y);
@@ -66,6 +68,9 @@ const esbuild = require("esbuild");
       const dismiss = page.getByRole("button",{name:"Close sponsored recommendations"});
       await dismiss.waitFor();
       assert.equal(await slot.count(),1);
+      assert.deepEqual(await slot.evaluate(el=>({...el.dataset})),{
+        zoneid:"6147054",keywords:"keywords",sub:"123450000",blockAdTypes:"0",exAv:"name",
+      });
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
       await page.evaluate(()=>window.render(1));
       await scroll(0);
@@ -78,7 +83,26 @@ const esbuild = require("esbuild");
       await page.waitForTimeout(100);
       assert.equal(await dismiss.count(),0);
       assert.equal(loads,1);
+      await page.evaluate(()=>{
+        window.empty=false;
+        document.querySelector("#root").previousElementSibling.remove();
+        window.checkPlacements();
+      });
+      const spinner = page.getByRole("status",{name:"Loading"});
+      await spinner.waitFor();
+      assert.equal(await spinner.locator("path").count(),12);
+      assert.equal(await spinner.getAttribute("width"),"56");
+      assert.match(await spinner.getAttribute("class"),/text-white/);
+      await page.waitForFunction(()=>window.calls===7);
+      const ads = await page.locator("ins").evaluateAll(nodes=>nodes.map(n=>[n.dataset.zoneid,n.className]));
+      assert.deepEqual(ads,[
+        ["6147670","eas6a97888e2"],["6147672","eas6a97888e2"],
+        ["6147674","eas6a97888e2"],["6147676","eas6a97888e2"],
+        ["6147054","eas6a97888e20"],
+      ]);
+      assert.equal(loads,1);
       assert.deepEqual(errors,[]);
+      console.log("Ad break",width,"all display zones, shared loader and spinner passed");
       console.log("Watch footer",width,"age, lazy loading, dismiss, navigation, no fill and deduplication passed");
       await page.close();
     }

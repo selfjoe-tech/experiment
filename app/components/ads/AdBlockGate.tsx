@@ -1,5 +1,7 @@
 "use client";
 
+import LoadingSpinner from "../ui/LoadingSpinner";
+
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AD_SCRIPT_URL, decideAdAccess, type AccessDecision } from "@/lib/adAccess";
 import { usePathname } from "next/navigation";
@@ -73,8 +75,7 @@ async function providerHealthy(signal: AbortSignal) {
 function livePlacementHidden() {
   // Only inspect mounted placements that were actually queued. Empty/no-fill
   // ads, responsive hidden ancestors and unmounted/closed ads are not evidence.
-  for (const wrapper of document.querySelectorAll<HTMLElement>("[data-juicy-zone]")) {
-    if (!["queued", "markup-present"].includes(wrapper.dataset.adStatus ?? "")) continue;
+  for (const wrapper of document.querySelectorAll<HTMLElement>("[data-display-filled]")) {
     const node = wrapper.querySelector("ins");
     if (!node || !wrapper.parentElement?.getClientRects().length) continue;
     const hidden = (element: HTMLElement) => {
@@ -84,25 +85,6 @@ function livePlacementHidden() {
     if (hidden(wrapper) || (wrapper.getBoundingClientRect().width > 0 && hidden(node))) return true;
   }
   return false;
-}
-
-function waitForLoader(signal: AbortSignal): Promise<boolean> {
-  const status = () => document.documentElement.dataset.juicyLoader;
-  if (status() === "loaded") return Promise.resolve(true);
-  if (status() === "error" || signal.aborted) return Promise.resolve(false);
-  return new Promise(resolve => {
-    const finish = (ok: boolean) => {
-      window.removeEventListener("goongram:juicy-loader", changed);
-      signal.removeEventListener("abort", aborted);
-      resolve(ok);
-    };
-    const changed = () => { if (status() === "loaded" || status() === "error") finish(status() === "loaded"); };
-    const aborted = () => finish(false);
-    window.addEventListener("goongram:juicy-loader", changed);
-    signal.addEventListener("abort", aborted, { once: true });
-    changed();
-    if (signal.aborted) aborted();
-  });
 }
 
 async function checkAccess(signal: AbortSignal, mounted: boolean): Promise<AccessDecision> {
@@ -118,17 +100,13 @@ async function checkAccess(signal: AbortSignal, mounted: boolean): Promise<Acces
   if (probeSignal.aborted || control !== "ok" || bait === "unknown") return "unavailable";
   const firstPartyBlocked = control === "ok" && bait === "failed";
   if (firstPartyBlocked) return "blocked";
-  // Initial preflight verifies the vendor URL without executing the script.
-  // The real loader runs only after the ad-bearing document is mounted.
-  const loaderSignal = AbortSignal.any([signal, AbortSignal.timeout(10000)]);
-  const loaderReady = !mounted || await waitForLoader(loaderSignal);
-  if (loaderSignal.aborted) return "unavailable";
-  const vendorReachable = vendor && loaderReady;
+  // Display slots load on proximity, so a page may never mount the script.
+  const vendorReachable = vendor;
   let healthy = false;
   if (!vendorReachable && control === "ok") {
     healthy = await providerHealthy(AbortSignal.any([signal, AbortSignal.timeout(4500)]));
     // Retry the browser request once before classifying a transient failure.
-    if (healthy && loaderReady) {
+    if (healthy) {
       const retrySignal = AbortSignal.any([signal, AbortSignal.timeout(3500)]);
       if (await vendorProbe(retrySignal)) return "allowed";
       if (retrySignal.aborted) return "unavailable";
@@ -147,7 +125,6 @@ function AdAccessCheck({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     let running = false;
-    let verifyTimer: number | undefined;
     const abort = new AbortController();
     const run = async () => {
       if (running || locked.current || document.visibilityState !== "visible") return;
@@ -158,13 +135,9 @@ function AdAccessCheck({ children }: { children: ReactNode }) {
         // Strict policy: never grant access when ad availability is unverified.
         // Distinguish connectivity/provider failures from confirmed blocking.
         const next = result;
-        const firstMount = next === "allowed" && !mounted.current;
         if (next === "allowed") mounted.current = true;
         else locked.current = true;
         setState(next);
-        // Verify actual script execution immediately after mounting; the
-        // timed check also catches a loader that never emits an event.
-        if (firstMount) verifyTimer = window.setTimeout(() => { void run(); }, 50);
       } catch {
         if (active) { locked.current = true; setState("unavailable"); }
       } finally { running = false; }
@@ -172,28 +145,22 @@ function AdAccessCheck({ children }: { children: ReactNode }) {
     const timer = window.setTimeout(run, 180);
     const interval = window.setInterval(run, 60_000);
     const onVisible = () => { if (document.visibilityState === "visible") void run(); };
-    const onLoader = () => {
-      if (mounted.current) void run();
-    };
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);
-    window.addEventListener("goongram:juicy-loader", onLoader);
     return () => {
       active = false;
       window.clearTimeout(timer);
-      if (verifyTimer !== undefined) window.clearTimeout(verifyTimer);
       window.clearInterval(interval);
       abort.abort();
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);
-      window.removeEventListener("goongram:juicy-loader", onLoader);
     };
   }, [attempt]);
 
   const recheck = () => {
     // A previously mounted document has one-use ad zones; reload so that
     // legitimate placements can initialize normally after disabling a blocker.
-    if (mounted.current || document.documentElement.dataset.juicyLoader === "error") { window.location.reload(); return; }
+    if (mounted.current) { window.location.reload(); return; }
     locked.current = false;
     setState("checking");
     setAttempt(value => value + 1);
@@ -207,10 +174,7 @@ function AdAccessCheck({ children }: { children: ReactNode }) {
       {state !== "allowed" && (
         <div className="fixed inset-0 z-[250] grid place-items-center overflow-y-auto bg-[#08080b] p-5 text-white">
           {state === "checking" ? (
-            <div role="status" className="flex flex-col items-center gap-4 text-sm text-white/65">
-              <span className="h-8 w-8 animate-spin rounded-full border-2 border-white/15 border-t-pink-500"/>
-              
-            </div>
+            <LoadingSpinner />
           ) : (
             <section role="alertdialog" aria-modal="true" aria-labelledby="adblock-title" aria-describedby="adblock-description" className="w-full max-w-[430px] rounded-2xl border border-white/10 bg-[#14151a] p-7 text-center shadow-2xl sm:p-10">
               <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-pink-500/10 text-pink-400">{state === "unavailable" ? <WifiOff size={32}/> : <ShieldAlert size={32}/>}</div>

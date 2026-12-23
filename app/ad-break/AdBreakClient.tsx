@@ -1,20 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
-import WatchBottomAds from "@/app/components/ads/WatchBottomAds";
+import ExoDisplayAd from "../components/ads/ExoDisplayAd";
+import {zones} from "../components/ads/displayPlan";
 
 const WAIT_SECONDS = 5;
 const WAIT_MS = WAIT_SECONDS * 1000;
 
-/**
- * Reuses seven unique ad placements:
- *   1130842 SitewideAd (already mounted in RootLayout),
- *   1130835 / 1130836 / 1130843 / 1130846 StaticPageAdPair,
- *   1130841 / 1107996 WatchBottomAds.
- *
- * Never duplicate the floating zone or trigger watch earnings on this page.
- */
 export default function AdBreakClient({ destination }: { destination: string }) {
   const [secondsLeft, setSecondsLeft] = useState(WAIT_SECONDS);
 
@@ -59,9 +51,12 @@ export default function AdBreakClient({ destination }: { destination: string }) 
           
         </header>
 
-        <section aria-label="Existing site advertisements" className="space-y-8">
-          <StaticPageAdPair compactOnMobile />
-          <WatchBottomAds />
+        <section aria-label="Sponsored placements" className="grid min-w-0 items-start gap-3 sm:grid-cols-2">
+          {Object.values(zones).map(zone => (
+            <div key={zone} className={zone === zones.recommendations ? "min-w-0 sm:col-span-2" : "min-w-0"}>
+              <ExoDisplayAd zone={zone} />
+            </div>
+          ))}
         </section>
       </main>
     </div>

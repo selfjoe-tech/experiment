@@ -55,3 +55,13 @@ test("leaving an in-stream ad preserves its original slot until dismissal", () =
   assert.ok(feed.reserve("6", offer));
   assert.deepEqual(offers, [3,6]);
 });
+
+import {withFeedCards, homeBreakDue} from "../app/components/ads/displayPlan.ts";
+test("five-video cards ignore photos, preserve media indices and continue across batches", () => {
+  const media = ["v","v","i","v","v","i","v","v","v","v","v","v"];
+  const rows = withFeedCards(media, item => item === "v");
+  assert.deepEqual(rows.filter(r => r.showCard).map(r => r.index), [6,11]);
+  assert.deepEqual(withFeedCards(media.slice(4), x => x === "v", 3).map(r=>r.showCard), rows.slice(4).map(r=>r.showCard));
+  const home = createFeedAdSchedule(homeBreakDue);
+  assert.deepEqual(Array.from({length:11}, (_,i)=>i+1).filter(n => home.take(String(n))), [2,4,7,9]);
+});

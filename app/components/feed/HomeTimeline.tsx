@@ -1,7 +1,7 @@
 "use client";
 import {StoryTray} from "@/app/components/stories/StoryProvider";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import DesktopShell from "@/app/components/feed/layout/DesktopShell";
 import MobileChrome from "@/app/components/feed/layout/MobileChrome";
@@ -16,6 +16,8 @@ import { readInterests } from "@/lib/client/homeInterests";
 import { getUserIdFromCookies } from "@/lib/actions/auth";
 import { useAutoHideHeader } from "@/app/hooks/useAutoHideHeader";
 import HomeDiscovery, { HomeSocials } from "./HomeDiscovery";
+import ExoDisplayAd from "../ads/ExoDisplayAd";
+import {withFeedCards, zones} from "../ads/displayPlan";
 import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
 import PwaInstallBanner from "@/app/components/pwa/PwaInstallBanner";
 
@@ -162,7 +164,7 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
     <DesktopShell/>
     <MobileChrome/>
     <div className="h-[58px] lg:hidden" aria-hidden="true"/>
-    <main className="min-h-screen pb-[calc(255px+env(safe-area-inset-bottom))] pt-0 lg:pb-0 lg:pl-[204px] xl:pl-[244px] lg:pt-0">
+    <main className="min-h-screen pb-[calc(76px+env(safe-area-inset-bottom))] pt-0 lg:pb-0 lg:pl-[204px] xl:pl-[244px] lg:pt-0">
       <div className="mx-auto flex w-full max-w-[1040px] flex-col items-center gap-4 px-0 pt-0 sm:px-6 lg:grid lg:max-w-none lg:grid-cols-[minmax(0,1fr)_minmax(368px,38%)] lg:items-start lg:gap-0 lg:px-0">
         <section className="order-2 min-w-0 w-full max-w-[480px] lg:order-1 lg:mx-auto lg:max-w-[600px] lg:px-4 lg:pb-20 xl:px-7">
           <div className={`sticky top-[58px] z-30 border-b border-white/10 bg-[#0b0d10]/95 px-4 pb-2 pt-3 backdrop-blur-xl transition-all duration-300 sm:px-0 lg:top-0 ${hideFeedTabs ? "pointer-events-none -translate-y-full opacity-0" : "translate-y-0 opacity-100"}`}>
@@ -181,8 +183,12 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
             </div> : null}
             <div hidden={mode === "following" && !viewerId && viewerLoaded}>
               <HomeAdContext.Provider value={adSession}>
-                {posts.map((post, index) => (
-                  <PostCard key={post.id} post={post} viewerId={viewerId} prioritizeImage={index === 0}/>
+                {withFeedCards(posts, post => post.type === "video" ||
+                  !!post.carouselItems?.some(item => item.type === "video")).map(({item: post, index, showCard}) => (
+                  <Fragment key={post.id}>
+                    <PostCard post={post} viewerId={viewerId} prioritizeImage={index === 0}/>
+                    {showCard && <ExoDisplayAd zone={zones.card} />}
+                  </Fragment>
                 ))}
               </HomeAdContext.Provider>
               <div ref={sentinel} className="h-4" aria-hidden="true"/>

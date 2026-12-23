@@ -3,9 +3,10 @@
 import {createContext, useContext, useEffect, useRef, useState, type RefObject} from "react";
 import {mountWatchAd} from "./watchAdSlot";
 import {createFeedAdSchedule, type FeedAdSchedule} from "./feedAdSchedule";
+import {homeBreakDue} from "./displayPlan";
 import {useFeedPreroll} from "./useFeedPreroll";
 
-export const createHomeAdSession = createFeedAdSchedule;
+export const createHomeAdSession = () => createFeedAdSchedule(homeBreakDue);
 export const HomeAdContext = createContext<FeedAdSchedule | null>(null);
 
 export function useHomeVideoAds(

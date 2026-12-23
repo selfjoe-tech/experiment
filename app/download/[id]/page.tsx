@@ -4,7 +4,6 @@ import Image from "next/image";
 import { ArrowLeft, ArrowUpRight, Film, Play } from "lucide-react";
 import DesktopShell from "@/app/components/feed/layout/DesktopShell";
 import MobileChrome from "@/app/components/feed/layout/MobileChrome";
-import InlineContentAd from "@/app/components/ads/InlineContentAd";
 import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
 import DownloadVideoButton from "./DownloadVideoButton";
 import { createClient } from "@/lib/supabase/server";
@@ -151,10 +150,6 @@ export default async function DownloadVideoPage({ params }: PageProps) {
                 </div>
               </section>
 
-              <section className="mt-9 border-t border-white/10 pt-6" aria-label="Sponsored advertisement">
-                <p className="mb-4 text-[11px] font-medium text-white/45">Sponsored</p>
-                <InlineContentAd variant="banner"/>
-              </section>
             </article>
 
             <aside className="min-w-0 border-t border-white/10 pt-6 lg:border-t-0 lg:pt-0" aria-label="Sponsored placements">
