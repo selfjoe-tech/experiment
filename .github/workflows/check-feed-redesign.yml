@@ -22,6 +22,10 @@ jobs:
       CI: "true"
     steps:
       - uses: actions/checkout@v4
+      - name: Inventory ad placements and global loading UI
+        run: |
+          git grep -ilE 'juicy|jads[.]co|11308[0-9]{2}|1107996|feedAdZones|WatchMonetizedAds|InlineContentAd|SitewideAd|WatchBottomAds|BottomAdBanner|StaticPageAdPair|AdBlockGate|ad-provider[.]js|magsrv|GlobalLoad|LoadingSpinner|PageLoader' -- app lib public tests scripts services '*.ts' '*.tsx' || true
+          git ls-files app | grep -iE 'loading|spinner|loader|advert' || true
       - uses: actions/setup-node@v4
         with:
           node-version: 22
