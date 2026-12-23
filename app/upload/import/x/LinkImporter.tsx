@@ -140,6 +140,7 @@ export default function LinkImporter({viewerId}: {viewerId:string}) {
           update(id, {error:explain(error)});
         }
       }
+      requestAnimationFrame(() => document.getElementById("batch-status")?.scrollIntoView({block:"center"}));
       setMessage(`${saved} of ${selected.length} published.` +
         (failed ? ` ${failed} failed. Check your profile before retrying.` : "") +
         (saved + failed < selected.length ? " Remaining videos are still selected." : ""));
@@ -189,7 +190,7 @@ export default function LinkImporter({viewerId}: {viewerId:string}) {
         </div>
       </section>
 
-      <div role="status" className={phase === "publishing" ? "sticky top-2 z-10 rounded-xl border border-white/15 bg-neutral-900 p-4 text-sm" : "text-sm text-white/80"}>
+      <div id="batch-status" role="status" className={phase === "publishing" ? "fixed inset-x-3 bottom-6 z-50 mx-auto max-w-xl rounded-xl border border-white/15 bg-neutral-900 p-4 text-sm shadow-xl" : "text-sm text-white/80"}>
         {message}
         {phase === "publishing" && <button className="ml-3 text-blue-300" disabled={stopping}
           onClick={() => {stop.current = true; setStopping(true);}}>

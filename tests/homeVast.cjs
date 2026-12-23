@@ -143,24 +143,26 @@ module.exports = async function homeVast(page, requests, scenario) {
   await click("Previous item");
   await playing(1);
   assert.equal(count(preroll),2);
-  await render([10]);
-  await playing(10);
-  assert.equal(count(preroll),2);
   scenario("linear");
-  for (const id of [11,10]) {
+  await render([10]); // fifth, an additional pre-roll before the creator video
+  await page.getByText(/Skip in/).waitFor();
+  await click("Skip ad");
+  await playing(10);
+  assert.equal(count(preroll),3);
+  for (const id of [11,10]) { // sixth and a replay
     await render([id]);
     await playing(id);
-    assert.equal(count(preroll),2);
+    assert.equal(count(preroll),3);
   }
   await render([13],false);
   await playing(13);
-  assert.equal(count(preroll),2);
+  assert.equal(count(preroll),3);
   await render([14]); // seventh
   await page.getByText(/Skip in/).waitFor();
-  assert.equal(count(preroll),3);
+  assert.equal(count(preroll),4);
   await playing(14); // ad completes normally
-  assert.equal(new Set(requests.filter(url=>url.startsWith(preroll+"&cb="))).size,3);
-  console.log("Home 2/4/7, skip, attribution, pause, replay, carousel, opt-in, no fill and completion passed");
+  assert.equal(new Set(requests.filter(url=>url.startsWith(preroll+"&cb="))).size,4);
+  console.log("Home 2/4/5/7, skip, attribution, pause, replay, carousel, opt-in, no fill and completion passed");
 
   const reelTag="https://s.magsrv.com/v1/vast.php?idz=6145470&ex-av=name";
   const reelPause="https://s.magsrv.com/v1/vast.php?idz=6145472&ex-av=name";
