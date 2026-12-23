@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   Compass, Heart, Home, LogIn, Menu, PlusSquare, Search, MessageCircle,
-  Clapperboard, CircleDollarSign, Bookmark, X, ChevronRight, Download, Megaphone, type LucideIcon,
+  Clapperboard, CircleDollarSign, Bookmark, X, ChevronRight, Download, FileDown, Megaphone, type LucideIcon,
 } from "lucide-react";
 import { getUserProfileFromCookies } from "@/lib/actions/auth";
 
@@ -39,6 +39,7 @@ const NAV: Array<{ label: string; href: string; icon: LucideIcon }> = [
   { label: "Explore", href: "/explore/videos", icon: Compass },
   { label: "Reels", href: "/reels", icon: Clapperboard },
   {label:"Messages",href:"https://messages.goongram.com/",icon:MessageCircle},
+  { label: "Downloader", href: "/download", icon: FileDown },
   { label: "Earn", href: "/monetization", icon: CircleDollarSign },
   { label: "History", href: "/history", icon: Bookmark },
   { label: "Create", href: UPLOAD_URL, icon: PlusSquare },
@@ -87,7 +88,7 @@ export function DesktopNavigation() {
           const count=label==="Messages"?activity.messages:label==="Notifications"?activity.unread:0;
           const inner = <><span className="relative"><Icon size={25} strokeWidth={selected ? 2.5 : 1.8} className="shrink-0" /><CountBadge count={count}/></span><span className={navExpanded ? "min-w-0 truncate whitespace-nowrap" : "hidden"}>{label}</span></>;
           return onClick ? <button key={label} type="button" aria-label={count?label+", "+countLabel(count)+" unread":label} onClick={onClick} className={cls}>{inner}</button>
-            : <a key={label} href={href} rel={label==="Messages"?"noreferrer":undefined} aria-label={count?label+", "+countLabel(count)+" unread":label} aria-current={selected ? "page" : undefined} className={cls}>{inner}</a>;
+            : <a key={label} href={href} title={href==="/download"?"Download videos and images from X, RedGIFs and Goongram":undefined} rel={label==="Messages"?"noreferrer":undefined} aria-label={count?label+", "+countLabel(count)+" unread":label} aria-current={selected ? "page" : undefined} className={cls}>{inner}</a>;
         })}
         {viewer.username ? (
           <a href={`/${encodeURIComponent(viewer.username)}`} className={`group flex h-[52px] items-center gap-4 rounded-lg px-3 text-[15px] hover:bg-white/[0.07] ${navExpanded ? "justify-start" : "justify-center"}`}>
