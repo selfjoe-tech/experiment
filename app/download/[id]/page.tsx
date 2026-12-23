@@ -76,7 +76,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     title: video ? `Download ${video.title}` : "Video unavailable",
     description: video ? `Download ${video.title} from Goongram.` : "This video could not be found.",
     robots: { index: false, follow: false },
-    alternates: { canonical: `https://goongram.com/download/${id}` },
+    alternates: { canonical: `https://www.goongram.com/download/${id}` },
   };
 }
 

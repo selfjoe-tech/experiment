@@ -1,3 +1,5 @@
+import {Interactive} from "@/app/components/seo/PublicMode";
+import {notFound} from "next/navigation";
 import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
@@ -12,7 +14,7 @@ export async function generateMetadata({searchParams}:{searchParams:Promise<{pag
  return {
   title: page>1 ? "Discover creators — Page "+page : "Discover creators",
   description:"Browse active public creators sharing videos and images on Goon Gram.",
-  alternates:{canonical:"https://goongram.com/creators"+(page>1?"?page="+page:"")},
+  alternates:{canonical:"https://www.goongram.com/creators"+(page>1?"?page="+page:"")},
   robots:{index:true,follow:true},
  };
 }
@@ -25,13 +27,14 @@ export default async function CreatorsDirectory({searchParams}:Props){
  const {data, error}=await db.from("public_seo_profiles")
   .select("id,username,avatar_url,bio,follower_count,created_at")
   .order("created_at",{ascending:false})
-  .range((page-1)*limit,page*limit-1);
+  .range((page-1)*limit,page*limit);
  if(error)throw new Error("Creator directory unavailable");
  // Eligibility (real biography or public posts) is already enforced by the view.
- const profiles=data??[];
+ const profiles=(data??[]).slice(0,limit);
+ if(page>1&&!profiles.length)notFound();
  const visible=profiles.filter(p=>Boolean(p.username));
  return <div className="min-h-screen bg-[#0b0d10] text-white">
-  <DesktopShell/><MobileChrome/>
+  <Interactive><DesktopShell/><MobileChrome/></Interactive>
   <main className="mx-auto max-w-[1140px] px-4 pb-28 pt-[86px] sm:px-8 lg:pl-[100px] lg:pt-14">
    <header className="mb-9">
     <h1 className="text-2xl font-semibold tracking-tight">Discover creators</h1>
@@ -49,9 +52,9 @@ export default async function CreatorsDirectory({searchParams}:Props){
    <nav aria-label="Creator directory pages" className="mt-10 flex items-center justify-between border-t border-white/10 pt-5 text-sm">
     {page>1?<a href={page===2?"/creators":`/creators?page=${page-1}`}
       className="text-white/80 hover:underline">Previous</a>:<span/>}
-    {profiles.length===limit&&<a href={`/creators?page=${page+1}`} className="text-white/80 hover:underline">Next page</a>}
+    {(data?.length??0)>limit&&<a href={`/creators?page=${page+1}`} className="text-white/80 hover:underline">Next page</a>}
    </nav>
-  <div className="mt-8 min-w-0 border-t border-white/10 pt-5"><StaticPageAdPair/></div>
+  <div className="mt-8 min-w-0 border-t border-white/10 pt-5"><Interactive><StaticPageAdPair/></Interactive></div>
       </main>
  </div>;
 }

@@ -1,3 +1,5 @@
+import {after} from "next/server";
+import {dispatchDiscovery} from "@/lib/seo/indexNow";
 import { SITE } from "@/lib/seo/public";
 import { sitemapCounts, SITEMAP_KINDS, CHUNK_SIZE, xmlResponse, xmlError, escapeXml } from "@/lib/seo/sitemaps";
 export const runtime="nodejs";
@@ -5,6 +7,9 @@ export const dynamic="force-dynamic";
 export async function GET(){
  try{
   const counts=await sitemapCounts();
+  if(process.env.VERCEL_ENV==="production")after(async()=>{
+   try{await dispatchDiscovery();}catch{console.warn("[seo] Discovery deferred");}
+  });
   const urls=[SITE+"/sitemap/static.xml"];
   for(const kind of SITEMAP_KINDS)
     for(let i=0;i<Math.ceil(counts[kind]/CHUNK_SIZE);i++)

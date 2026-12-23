@@ -354,7 +354,7 @@ export default function WatchVideoCard({
         const id = await getUserIdFromCookies();
 
         if (!cancelled) {
-          setCurrentId(id);
+          setCurrentId(id??"");
         }
       } catch (error) {
         console.error("getUserIdFromCookies error", error);
@@ -397,13 +397,14 @@ export default function WatchVideoCard({
   useEffect(() => {
     let cancelled = false;
 
-    if (!video.ownerId) return;
+    const ownerId=video.ownerId;
+    if (!ownerId) return;
 
     (async () => {
       try {
         setFollowLoading(true);
 
-        const following = await checkIsFollowing(video.ownerId);
+        const following = await checkIsFollowing(ownerId);
 
         if (!cancelled) {
           setIsFollowing(following);
@@ -1148,6 +1149,7 @@ export default function WatchVideoCard({
         <video
           ref={videoRef}
           src={video.src}
+          poster={video.poster}
           preload={inPreroll ? "metadata" : "auto"}
           muted={isMuted}
           onLoadedMetadata={handleLoadedMetadata}

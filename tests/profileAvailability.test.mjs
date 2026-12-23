@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 test("profile existence does not depend on SEO eligibility",()=>{
  const source=readFileSync("lib/seo/public.ts","utf8");
- const lookup=source.slice(source.indexOf("export async function getPublicProfile("),source.indexOf("export async function getPublicCreatorMedia("));
+ const lookup=source.slice(source.indexOf("async function getPublicProfile("),source.indexOf("async function getPublicCreatorMedia("));
  assert.match(lookup,/from\("profiles"\)/);
  assert.doesNotMatch(lookup,/from\("public_seo_profiles"\)/);
  const page=readFileSync("app/[username]/page.tsx","utf8");

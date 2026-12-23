@@ -4,7 +4,7 @@ import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { createVideoThumbnail } from "@/lib/server/videoThumbnail";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
-export const maxDuration=60;
+export const maxDuration=120;
 const options={headers:{"Cache-Control":"no-store"}};
 const idValid=(n:number)=>Number.isSafeInteger(n)&&n>0;
 
@@ -33,15 +33,16 @@ export async function GET(request:Request){
  const db=getSupabaseAdmin();
  let query=db.from("public_seo_media").select("id").eq("media_type","video").or("thumbnail_path.is.null,thumbnail_path.eq.").order("id",{ascending:true});
  if(cursor!==null)query=query.gt("id",cursor);
- const result=await query.limit(cursor===null?20:2);
+ // A rotating window over the whole backlog gives new and old rows a turn,
+ // even if individual files are permanently unreadable.
+ const result=await query.limit(cursor===null?1000:2);
  if(result.error)return Response.json({error:"Lookup failed"},{status:503,...options});
- // Rotate through the bounded oldest group for the automatic daily retry so
- // a single broken source does not starve all other entries. Manual scans use a cursor.
  const candidates=result.data||[];
- const start=cursor===null&&candidates.length?Math.floor(Date.now()/86400000)%candidates.length:0;
- const selected=cursor===null?candidates.slice(start,start+2):candidates;
+ const start=cursor===null&&candidates.length?(Math.floor(Date.now()/86400000)*31)%candidates.length:0;
+ const selected=cursor===null?[...candidates.slice(start),...candidates.slice(0,start)].slice(0,32):candidates;
+ const deadline=Date.now()+85000;
  let created=0,skipped=0,failed=0;
  const failedIds:number[]=[];
- for(const row of selected){try{const outcome=await createVideoThumbnail(Number(row.id));if(outcome==="created")created++;else skipped++;}catch{failed++;failedIds.push(Number(row.id));console.warn("[thumbnail] Backfill failed",{id:row.id});}}
+ for(const row of selected){if(Date.now()>=deadline)break;try{const outcome=await createVideoThumbnail(Number(row.id));if(outcome==="created")created++;else skipped++;}catch{failed++;failedIds.push(Number(row.id));console.warn("[thumbnail] Backfill failed",{id:row.id});}}
  return Response.json({created,skipped,failed,failedIds,nextCursor:selected.length?Number(selected[selected.length-1].id):null},options);
 }

@@ -1,6 +1,6 @@
 // app/api/oembed/route.ts
 import { NextResponse } from "next/server";
-import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+import {getPublicMedia,mediaCopy,SITE,publicHttps,publicMediaUrl} from "@/lib/seo/public";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -59,45 +59,13 @@ export async function GET(req: Request) {
     const requestedW = maxwidth ? clamp(parseInt(maxwidth, 10) || 720, 200, 1920) : 720;
     const requestedH = maxheight ? clamp(parseInt(maxheight, 10) || 1280, 200, 1920) : 1280;
 
-    // IMPORTANT: make sure these env vars exist on Vercel (Production env)
-    
-
-    // Create client INSIDE handler (avoids import-time crashes)
-    const supabase = getSupabaseAdmin(); 
-    // TODO: adapt columns/table to your schema
-    const { data, error } = await supabase
-      .from("media")
-      .select("id,title,description")
-      .eq("id", mediaId)
-      .maybeSingle();
-
-    if (error) {
-  // Best logging (shows full shape in Vercel logs)
-  console.error("Supabase error:", error);
-  console.error("Supabase error JSON:", JSON.stringify(error, null, 2));
-
-  // Safe-ish structured response (useful while debugging)
-  const safe = {
-    message: error.message ?? String(error),
-    details: (error as any).details,
-    hint: (error as any).hint,
-    code: (error as any).code,
-  };
-
-  return NextResponse.json(
-    { error: "Database error", supabase: safe },
-    { status: 500 }
-  );
-}
-    if (!data) {
-      return NextResponse.json({ error: "Not found" }, { status: 404 });
-    }
-
-    const siteUrl = "https://goongram.com"; // keep consistent with your canonical domain
-    const width = 720;
-    const height = 1080;
-
-    // oEmbed video type requires html + width + height :contentReference[oaicite:4]{index=4}
+    const data = await getPublicMedia(mediaId,"video");
+    if (!data) return NextResponse.json({error:"Not found"},{status:404});
+    const siteUrl = SITE;
+    const thumbnail = publicHttps(publicMediaUrl(data.thumbnail_path));
+    const scale = Math.min(requestedW/720,requestedH/1080,1);
+    const width = Math.round(scale*720);
+    const height = Math.round(scale*1080);
     const embedSrc = `${siteUrl}/embed/${mediaId}`;
     const html = `<iframe src="${embedSrc}" width="${width}" height="${height}" frameborder="0" scrolling="no" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>`;
 
@@ -107,13 +75,13 @@ export async function GET(req: Request) {
         type: "video",
         provider_name: "Goon Gram",
         provider_url: siteUrl,
-        title: data.title ?? `goongram video #${mediaId}`,
-        author_name: "Goon Gram",
-        author_url: siteUrl,
+        title: mediaCopy(data).title,
+        author_name: data.owner?.username || "Goongram",
+        author_url: data.owner ? siteUrl+"/"+encodeURIComponent(data.owner.username) : siteUrl,
         width,
         height,
         html,
-        thumbnail_url: "https://dzgpkywovaezlaabuxhl.supabase.co/storage/v1/object/public/og-images/brand/logo7.png",
+        ...(thumbnail?{thumbnail_url:thumbnail}:{}),
       },
       {
         status: 200,

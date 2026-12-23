@@ -1,3 +1,5 @@
+import {Interactive} from "@/app/components/seo/PublicMode";
+import {BrowseLinks, PostLinks} from "@/app/components/seo/Discovery";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -49,6 +51,7 @@ export default async function ProfilePage({params}:Props){
  }
  if(profile.username!==username)permanentRedirect(encodeUsername(profile.username));
  const page=absolute(encodeUsername(profile.username));
+ const posts=await getPublicCreatorMedia(profile.id,12);
  const description=profile.bio?.trim();
  const image=publicHttps(profile.avatar_url);
  const schema={
@@ -62,8 +65,12 @@ export default async function ProfilePage({params}:Props){
  };
  return <>
    <script type="application/ld+json" dangerouslySetInnerHTML={{__html:safeJsonLd(schema)}}/>
+   <Interactive fallback={<main className="mx-auto max-w-5xl p-6 text-white">
+    <h1>@{profile.username}</h1>{description&&<p>{description}</p>}
+    <PostLinks posts={posts}/><BrowseLinks/>
+   </main>}>
    <Suspense fallback={<div className="mx-auto min-h-96 max-w-4xl animate-pulse rounded bg-white/[.02]"/>}>
     <ProfileMediaPage/>
-   </Suspense>
+   </Suspense></Interactive>
  </>;
 }

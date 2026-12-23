@@ -2,6 +2,8 @@ import "server-only";
 
 export const maxDuration = 120;
 
+import {after} from "next/server";
+import {createVideoThumbnail} from "@/lib/server/videoThumbnail";
 import { randomUUID } from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
 import { revalidatePath } from "next/cache";
@@ -91,11 +93,23 @@ async function publishBatch(posts:Draft[],ticket:string){
       carousel_items:single?null:group.map(({type,src,file})=>({type,src,...(file.caption.trim()?{caption:file.caption.trim()}:{})})),
     };
   });
-  const result=await db.from("media").insert(rows).select("id");
+  const result=await db.from("media").insert(rows).select("id,media_type,owner_id");
   if(result.error){
     console.error("[console] publish failed",result.error.code);
     return {error:"Could not publish. Retry this batch without selecting the files again."};
   }
+  const videos=result.data.filter(row=>row.media_type==="video");
+  if(videos.length)after(async()=>{
+    const deadline=Date.now()+80000;
+    const processNext=async()=>{
+      while(videos.length&&Date.now()<deadline){
+        const row=videos.shift()!;
+        try{await createVideoThumbnail(row.id,row.owner_id);}
+        catch{console.warn("[thumbnail] Admin upload deferred",{id:row.id});}
+      }
+    };
+    await Promise.all([processNext(),processNext()]);
+  });
   revalidatePath("/");
   return {count:result.data.length};
 }

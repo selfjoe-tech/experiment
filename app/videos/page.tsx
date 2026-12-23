@@ -6,7 +6,7 @@ export async function generateMetadata({searchParams}:{searchParams:Promise<{pag
  return {
   title: page>1 ? "Discover videos — Page "+page : "Discover videos",
   description:"Browse public creator videos on Goon Gram.",
-  alternates:{canonical:"https://goongram.com/videos"+(page>1?"?page="+page:"")},
+  alternates:{canonical:"https://www.goongram.com/videos"+(page>1?"?page="+page:"")},
   robots:{index:true,follow:true},
  };
 }

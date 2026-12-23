@@ -1,3 +1,4 @@
+import {Interactive} from "@/app/components/seo/PublicMode";
 import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
 import { relativePostTime } from "@/lib/postTime";
 import type { Metadata } from "next";
@@ -40,7 +41,7 @@ export default async function PublicImagePage({params}:Props){
   ...(creator?{creator:{"@type":"Person",name:creator,url:absolute(`/${encodeURIComponent(creator)}`)}}:{}),
  };
  return <div className="min-h-screen bg-[#0b0d10] text-white">
-  <DesktopShell/><MobileChrome/>
+  <Interactive><DesktopShell/><MobileChrome/></Interactive>
   <script type="application/ld+json" dangerouslySetInnerHTML={{__html:safeJsonLd(schema)}}/>
   <main className="mx-auto w-full max-w-[1150px] px-4 pb-28 pt-[85px] sm:px-7 lg:pl-[96px] lg:pt-12">
    <article className="mx-auto max-w-[760px]">
@@ -66,7 +67,7 @@ export default async function PublicImagePage({params}:Props){
      <a href="/explore/images" className="text-white/60 underline underline-offset-4">Explore images</a>
     </div>
    </article>
-  <div className="mt-8 min-w-0 border-t border-white/10 pt-5"><StaticPageAdPair/></div>
+  <div className="mt-8 min-w-0 border-t border-white/10 pt-5"><Interactive><StaticPageAdPair/></Interactive></div>
       </main>
  </div>;
 }
