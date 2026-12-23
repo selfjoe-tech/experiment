@@ -1,4 +1,4 @@
-export type ArchivePost = {id:string; caption:string; files:File[]};
+export type ArchivePost = {id:string; caption:string; files:File[]; repostUrl?:string};
 
 export function bookmarkLinks(input:string) {
   const ids = new Set<string>();
@@ -32,22 +32,30 @@ export async function readArchive(files:File[]) {
       const id=String(post?.id_str??post?.id??"");
       if (!post || posts.has(id) || !/^\d+$/.test(id)) continue;
       const caption=String(post.full_text??post.text??"");
-      const items=post.extended_entities?.media??post.entities?.media;
-      if (!Array.isArray(items)||!items.length) continue;
-      if (/^RT @/.test(caption)||post.retweeted_status || items.some(m=>m?.source_status_id_str && m.source_status_id_str!==id)) {
-        skipped++;
-        continue;
-      }
-      const pool=media.get(id)??[];
+      const original=post.retweeted_status;
+      const attached=original?.extended_entities?.media??post.extended_entities?.media??original?.entities?.media??post.entities?.media;
+      const items=Array.isArray(attached)?attached:[];
+      const source=items.find(m=>m?.source_status_id_str && m.source_status_id_str!==id);
+      const reference=Array.isArray(post.referenced_tweets)?post.referenced_tweets.find((r:{type:string})=>r?.type==="retweeted"):null;
+      const rawId=original?.id_str??original?.id??post.retweeted_status_id_str??reference?.id??source?.source_status_id_str;
+      const sourceId=typeof rawId==="string" && /^\d{1,20}$/.test(rawId)?rawId:id;
+      const repost=!!(original||reference||rawId||/^RT @/i.test(caption));
+      if (!items.length&&!repost) continue;
+      const pool=media.get(id)??media.get(sourceId)??[];
       const ordered:File[]=[];
       for(const item of items){
+        if(!item) break;
         const video=item?.type==="video"||item?.type==="animated_gif";
         const candidates=pool.filter(f=>!ordered.includes(f)&&f.type.startsWith(video?"video/":"image/"));
         const urls=video?(item.video_info?.variants??[]).map((v:{url:string})=>v.url):[item?.media_url_https,item?.media_url];
-        const match=candidates.find(f=>urls.some((u:unknown)=>typeof u==="string" && u.split("?")[0].endsWith("/"+f.name.slice(id.length+1))));
+        const match=candidates.find(f=>urls.some((u:unknown)=>typeof u==="string" && u.split("?")[0].endsWith("/"+f.name.slice(f.name.indexOf("-")+1))));
         const file=match??(candidates.length===1&&items.length===1?candidates[0]:undefined);
         if(!file)break;
         ordered.push(file);
+      }
+      if(repost){
+        posts.set(id,{id,caption,files:ordered.length===items.length?ordered:[],repostUrl:"https://x.com/i/status/"+sourceId});
+        continue;
       }
       if(ordered.length!==items.length){skipped++;continue;}
       posts.set(id,{id,files:ordered,caption:caption.replace(/\s*https:\/\/t\.co\/\w+\s*$/,link=>items.some(m=>m.url===link.trim())?"":link)});

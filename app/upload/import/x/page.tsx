@@ -39,7 +39,10 @@ async function duration(file:File){
 }
 
 export default function ImportPage(){
-  const [posts,setPosts]=useState<ArchivePost[]>([]);
+  const [all,setPosts]=useState<ArchivePost[]>([]);
+  const [reposts,setReposts]=useState(false);
+  const posts=all.filter(p=>!!p.repostUrl===reposts);
+  const repostCount=all.filter(p=>p.repostUrl).length;
   const [selected,setSelected]=useState<string[]>([]);
   const [done,setDone]=useState<string[]>([]);
   const [errors,setErrors]=useState<Record<string,string>>({});
@@ -61,12 +64,13 @@ export default function ImportPage(){
   },[busy]);
 
   async function scan(files:File[]){
-    setBusy(true);setPosts([]);setSelected([]);setErrors({});setConfirmed(false);setLimit(20);
+    setBusy(true);setReposts(false);setPosts([]);setSelected([]);setErrors({});setConfirmed(false);setLimit(20);
     setMessage("Reading your archive locally…");
     try{
       const result=await readArchive(files);
       setPosts(result.posts);
-      setMessage(result.posts.length+" media posts found. "+result.skipped+" reposts or incomplete posts skipped.");
+      setReposts(result.posts.every(p=>!!p.repostUrl));
+      setMessage(result.posts.length+" posts found. "+result.skipped+" incomplete originals skipped.");
     }catch(e){setMessage(e instanceof SyntaxError?"Could not read the X post index.":String(e));}
     finally{setBusy(false);}
   }
@@ -78,7 +82,8 @@ export default function ImportPage(){
     for(const post of posts.filter(p=>selected.includes(p.id))){
       if(stop.current)break;
       const files=post.files;
-      const form={description:post.caption,audience:audience as AudienceType,tags:labels};
+      if(!files.length) continue;
+      const form={description:post.repostUrl?post.caption+"\n\nSource: "+post.repostUrl:post.caption,audience:audience as AudienceType,tags:labels};
       const opts={onUploadProgress:(percent:number)=>setMessage("Post "+post.id+" · "+percent+"% uploaded. Keep this page open.")};
       try{
         const error=validateSelection(files);
@@ -122,6 +127,9 @@ export default function ImportPage(){
       <div className="max-h-60 overflow-auto">{links.map(link=><a className="block py-2 text-blue-300" key={link} href={link} target="_blank" rel="noreferrer">{link}</a>)}</div>
     </details>
     <p role="status" className="text-blue-200">{message}</p>
+    {repostCount>0&&<div className="space-y-3"><div className="flex gap-3">
+      {[false,true].map(tab=><button key={String(tab)} disabled={busy} aria-pressed={reposts===tab} className={reposts===tab?action:field+" !w-auto"} onClick={()=>{if(tab!==reposts){setSelected([]);setLimit(20);setConfirmed(false);setReposts(tab);}}}>{tab?"Reposts ("+repostCount+")":"Originals ("+(all.length-repostCount)+")"}</button>)}
+    </div>{reposts&&<p className="text-sm text-white/70">Only publish reposts you have permission to share. The source link will be included. Items without complete archive media are private links only.</p>}</div>}
     {busy&&posts.length>0&&<button className={action} onClick={()=>{stop.current=true;setMessage("Stopping after this post…");}}>Stop after current post</button>}
     {posts.length>0&&<fieldset disabled={busy} className="min-w-0 space-y-4">
       <legend className="mb-3 font-semibold">Review posts · {selected.length} of 20 selected</legend>
@@ -135,8 +143,9 @@ export default function ImportPage(){
           const checked=selected.includes(p.id);
           const saved=done.includes(p.id);
           return <article key={p.id} className="space-y-3 rounded-xl border border-white/15 p-3">
-            <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={checked} disabled={saved||!!issue||(!checked&&selected.length>=20)} onChange={()=>{setConfirmed(false);setSelected(checked?selected.filter(id=>id!==p.id):[...selected,p.id]);}}/>
-              {saved?"Published":issue||p.id} · {p.files.length} files</label>
+            {p.repostUrl&&<a className="text-blue-300 text-sm" href={p.repostUrl} target="_blank" rel="noreferrer">View on X</a>}
+            {!p.files.length?<p className="text-sm text-white/60">Link only · Media missing from archive</p>:<label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={checked} disabled={saved||!!issue||(!checked&&selected.length>=20)} onChange={()=>{setConfirmed(false);setSelected(checked?selected.filter(id=>id!==p.id):[...selected,p.id]);}}/>
+              {saved?"Published":issue||p.id} · {p.files.length} files</label>}
             <div className="flex gap-2 overflow-x-auto">{p.files.map(file=><Preview key={file.name} file={file}/>)}</div>
             <p className="whitespace-pre-wrap break-words text-sm">{p.caption}</p>
             {errors[p.id]&&<p className="text-red-300">{errors[p.id]}</p>}
