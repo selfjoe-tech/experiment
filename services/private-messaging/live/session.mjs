@@ -6,10 +6,11 @@ import {trustStore} from "../trust-store.mjs";
 const SUPABASE_URL="https://tkplsmxyouexyirhkqlf.supabase.co";
 export const client=createBrowserClient(SUPABASE_URL,__DM_PUBLIC_KEY__,{cookieOptions:{path:"/",sameSite:"lax",secure:true,...(location.hostname==="messages.goongram.com"?{domain:"goongram.com"}:{})},auth:{detectSessionInUrl:false}});
 
-export async function messagingSession(account){
+export async function messagingSession(account,{existingOnly=false}={}){
  const trust=trustStore(account);
  let local=await loadLocalDevice(account);
  if(!local){
+   if(existingOnly)throw Error("This browser is not enrolled");
    try{local=await enrollLocalDevice(account);}
    catch(error){local=await loadLocalDevice(account);if(!local)throw error;}
  }
@@ -23,7 +24,7 @@ export async function messagingSession(account){
      return device.fingerprint;
    }
  });
- await api.register();
+ if(!existingOnly)await api.register();
  return {local,trust,api};
 }
 
