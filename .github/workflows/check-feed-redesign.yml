@@ -31,6 +31,8 @@ jobs:
       - name: Check new feed and shell TypeScript diagnostics
         run: |
           npx tsc --noEmit > ts-diagnostics.txt 2>&1 || true
+          if grep -E '^(app/upload/import/x/|lib/xArchive\.ts).*error TS' ts-diagnostics.txt; then exit 1; fi
+          node --experimental-strip-types --test tests/xArchive.test.mjs
           echo "Total existing TypeScript errors:"
           grep -c "error TS" ts-diagnostics.txt || true
           echo "New feature diagnostics:"
