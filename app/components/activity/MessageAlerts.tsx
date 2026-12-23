@@ -26,9 +26,8 @@ export function useMessageAlerts(){
    const seq=++serial,id=viewer;
    const {data,error}=await db.rpc("dm_unread_counts_v1");
    if(stopped||seq!==serial||viewer!==id||error||!data)return;
-   // Enrolled browsers can supply encrypted history even with an empty outbox.
-   // A history-only frame must never create a new device or send queued messages.
-   setBackground(data.background ? id : id + ".history");
+   // Isolated browsers can recover legacy messages. New chats need no delivery frame.
+   setBackground(id + ".history");
    const next=data as Counts;
    setCounts(old=>old.total===next.total&&old.latest===next.latest&&old.alerts===next.alerts?old:next);
    if(!next.alerts)setToast(false);

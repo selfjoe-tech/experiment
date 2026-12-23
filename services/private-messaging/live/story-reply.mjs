@@ -28,13 +28,15 @@ form.onsubmit=async event=>{
    await storyReference(id,user.id,owner);
    const {error}=await client.rpc("dm_ui_v1",{action:"account",args:{}});
    if(error)throw Error("Messaging unavailable");
-   const {api}=await messagingSession(user.id);
-   const room=await api.request(owner);
-   if(room.peer!==owner)throw Error("Messaging unavailable");
-   const sent=await api.send(room,{text,storyId:id});
-   input.value="";
-   input.blur();
-   status=sent.delivery_pending?"Reply queued":"Reply sent";
+   const {api,close}=await messagingSession(user.id);
+   try{
+     const room=await api.request(owner);
+     if(room.peer!==owner)throw Error("Messaging unavailable");
+     await api.send(room,{text,storyId:id});
+     input.value="";
+     input.blur();
+     status="Reply sent";
+   }finally{close();}
  }catch(error){
    status=({
      "Wait for the recipient to accept":"Wait for them to accept your message request.",

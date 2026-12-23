@@ -20,3 +20,18 @@ export function trustStore(account){
   }
  };
 }
+
+// Current account messages are authenticated against their server revision.
+// Detect inconsistent refreshes in this session even without IndexedDB.
+export function sessionRevisions(){
+ const versions=new Map();
+ return {async checkRevision(row){
+  const key=row.conversation_id+"/"+row.id;
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(row.envelope||"tombstone"));
+  const hash=btoa(String.fromCharCode(...new Uint8Array(digest)));
+  const old=versions.get(key);
+  if(old&&(old.version>row.version||(old.version===row.version&&old.hash!==hash)||(old.unsent&&!row.unsent_at)))
+   throw Error("Message rollback detected");
+  versions.set(key,{version:row.version,hash,unsent:!!row.unsent_at});
+ }};
+}

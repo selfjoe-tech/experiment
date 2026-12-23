@@ -16,8 +16,9 @@ export function startDelivery({api,store,sync,active,deliverPending=true}){
   next=Date.now()+2500;
   running=true;
   try{
-   const tasks=[()=>sync({force}),()=>api.redeliver(check,live)];
-   if(deliverPending)tasks.push(()=>api.deliverPending(check,live));
+   const tasks=[()=>sync({force})];
+   if(api)tasks.push(()=>api.redeliver(check,live));
+   if(api&&deliverPending)tasks.push(()=>api.deliverPending(check,live));
    await Promise.allSettled(tasks.map(async task=>task()));
   }finally{
    running=false;

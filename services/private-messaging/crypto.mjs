@@ -191,3 +191,30 @@ export async function copyHistory({local,target,row}){
   return new CompactSign(te.encode(encrypted)).setProtectedHeader({alg:SIGN,typ:"dm-history-v1"}).sign(local.signingKey);
 }
 
+
+// Account messages use a server-managed conversation key. Authenticate the
+// database identity and revision as well as the body, including photo keys.
+const ACCOUNT_PREFIX="GG2.";
+export const isAccountMessage=row=>row.envelope?.startsWith("R0cyL")===true;
+async function binding(row,original){
+  const fields=context({conversation:row.conversation_id,id:row.id,sender:row.sender,version:row.version});
+  return [...fields,original?await digest(enc(original)):null];
+}
+export async function encryptAccountMessage(key,row,body,original=null){
+  const data=enc({context:await binding(row,original),body:payload(body)});
+  const encrypted=await new CompactEncrypt(data)
+    .setProtectedHeader({alg:"dir",enc:ENC,typ:"goongram-dm-v2"}).encrypt(key);
+  fail(encrypted.length+ACCOUNT_PREFIX.length<=MAX_ENVELOPE,"Message too large");
+  return btoa(ACCOUNT_PREFIX+encrypted);
+}
+export async function decryptAccountMessage(key,row,envelope,original=null){
+  fail(typeof envelope==="string"&&envelope.length<=87384,"Invalid message");
+  const wire=atob(envelope);
+  fail(wire.startsWith(ACCOUNT_PREFIX),"Unexpected message");
+  const result=await compactDecrypt(wire.slice(ACCOUNT_PREFIX.length),key,
+    {keyManagementAlgorithms:["dir"],contentEncryptionAlgorithms:[ENC]});
+  const value=dec(result.plaintext);
+  fail(result.protectedHeader.typ==="goongram-dm-v2"&&
+    JSON.stringify(value.context)===JSON.stringify(await binding(row,original)),"Wrong message");
+  return payload(value.body);
+}

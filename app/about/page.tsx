@@ -21,7 +21,7 @@ export default function AboutPage(){
           <p className="text-lg leading-8">Goongram is a social platform for adults aged 18 and over. The community shares sexually explicit photos, videos and stories. Only enter if you meet the age requirement and can legally view this content where you live.</p>
         </div>
         <section><h2>What you can do</h2>
-          <p>Browse the feed, watch short clips or full videos, and discover creators. With an account you can publish your own work, follow people, save posts and exchange end-to-end encrypted messages and photos. You can also install Goongram as a web app.</p>
+          <p>Browse the feed, watch short clips or full videos, and discover creators. With an account you can publish your own work, follow people, save posts and exchange private messages and photos. You can also install Goongram as a web app.</p>
         </section>
         <section><h2>How sign-in works</h2>
           <p>Use email and a password, or choose Continue with Google where available. We support Gmail and Google Workspace accounts. Google confirms your identity and Goongram uses your verified email and a coded Google account identifier to find or create your account. Supabase manages the signed-in session. We don’t request Gmail, contacts or Drive access.</p>

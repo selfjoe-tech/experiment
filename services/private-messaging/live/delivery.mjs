@@ -1,8 +1,6 @@
 // Runs on the isolated Messages origin. No parent commands, message data or key export.
 import {client,messagingSession} from "./session.mjs";
-import {loadLocalDevice} from "../device-store.mjs";
-
-import {historySync} from "../history-sync.mjs";
+import {migrateHistory} from "../account-access.mjs";
 import {startDelivery,retryStartup} from "../delivery-runner.mjs";
 
 async function start(){
@@ -14,28 +12,16 @@ async function start(){
  if(authError||!user)throw Error("Session unavailable");
  if(user.is_anonymous||user.id!==expected)return;
  const account=user.id;
- if(!await loadLocalDevice(account)){
-   if(historyOnly)return;
-   // Only bootstrap an account's first device in the background.
-   const {data,error}=await client.rpc("dm_devices_v1",{action:"list",args:{account}});
-   if(error||!Array.isArray(data))throw Error("Device list unavailable");
-   if(data.some(r=>!r.revoked_at))return;
- }
- const {api,trust,local}=await messagingSession(account,{existingOnly:historyOnly});
+ const session=await messagingSession(account,{existingOnly:true});
+ if(!session)return;
+ const {api,close}=session;
  let stopped=false;
  const active=()=>!stopped;
- const rpc=async(name,args)=>{
-   const {data,error}=await client.rpc(name,args);
-   if(error)throw Error("Sync unavailable");
-   return data;
- };
- const directory=id=>rpc("dm_devices_v1",{action:"list",args:{account:id}});
- const sync=historySync({owner:account,source:local,store:trust,api,directory,rpc,active});
- const worker=startDelivery({api,store:trust,sync,active,deliverPending:!historyOnly});
+ const worker=startDelivery({sync:migrateHistory(api,active),active});
  let channel;
  client.auth.onAuthStateChange((_,session)=>{
    if(session?.user?.id!==account){
-     stopped=true;worker.stop();
+     stopped=true;worker.stop();close();
      if(channel)void client.removeChannel(channel);
    }
  });
