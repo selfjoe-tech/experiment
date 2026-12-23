@@ -84,28 +84,3 @@ export function historySync({owner,source,store,api,directory,rpc,active}){
   }finally{running=false;}
  };
 }
-
-// Run independently of rendering and foreground chat refreshes. Browsers may
-// suspend timers, so resume on reconnect, focus and back/forward restoration.
-export function startDelivery({api,store,sync,active,deliverPending=true}){
- let stopped=false,soonest=0;
- const live=()=>!stopped&&active();
- const check=row=>store.checkRevision(row);
- const tick=()=>{
-  if(!live()||Date.now()<soonest)return;
-  soonest=Date.now()+5000;
-  void sync().catch(()=>{});
-  void api.redeliver(check,live).catch(()=>{});
-  if(deliverPending)void api.deliverPending(check,live).catch(()=>{});
- };
- const events=["online","pageshow","focus"];
- const timer=setInterval(tick,20000);
- for(const event of events)window.addEventListener(event,tick);
- document.addEventListener("visibilitychange",tick);
- tick();
- return ()=>{
-  stopped=true;clearInterval(timer);
-  for(const event of events)window.removeEventListener(event,tick);
-  document.removeEventListener("visibilitychange",tick);
- };
-}
