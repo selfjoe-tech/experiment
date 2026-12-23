@@ -12,6 +12,21 @@ permissions:
   contents: read
 
 jobs:
+  check-x-import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/import-deps" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1 esbuild@0.25.12 react@19.2.3 react-dom@19.2.3
+          if ! command -v ffmpeg; then
+            sudo apt-get -qq update
+            sudo apt-get -qq install -y ffmpeg
+          fi
+          NODE_PATH="$RUNNER_TEMP/import-deps/node_modules" node tests/xImport.cjs
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -34,8 +49,8 @@ jobs:
       - name: Check new feed and shell TypeScript diagnostics
         run: |
           npx tsc --noEmit > ts-diagnostics.txt 2>&1 || true
-          if grep -E '^(app/upload/import/x/|lib/xArchive\.ts).*error TS' ts-diagnostics.txt; then exit 1; fi
-          node --experimental-strip-types --test tests/xArchive.test.mjs
+          if grep -E '^(app/upload/import/x/|lib/xImport\.ts).*error TS' ts-diagnostics.txt; then exit 1; fi
+          node --experimental-strip-types --test tests/xImport.test.mjs
           echo "Total existing TypeScript errors:"
           grep -c "error TS" ts-diagnostics.txt || true
           echo "New feature diagnostics:"

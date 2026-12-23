@@ -124,11 +124,14 @@ async function insertMediaRow(params: {
 export async function uploadTrimmedVideo(
   clip: ClipSelection,
   form: VideoUploadFormValues,
-  opts?: ProgressOptions & { durationSeconds?: number }
+  opts?: ProgressOptions & { durationSeconds?: number; expectedOwnerId?: string }
 ): Promise<InsertedMediaRow> {
   opts?.onUploadProgress?.(0);
 
   const ownerId = await requireCurrentUserId();
+  if (opts?.expectedOwnerId && ownerId !== opts.expectedOwnerId) {
+    throw new Error("Your account changed. Reload before importing more videos.");
+  }
   const storagePath = await uploadToStorage(clip.file, opts);
   const durationSeconds =
     typeof opts?.durationSeconds === "number"
