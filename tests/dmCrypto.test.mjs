@@ -317,3 +317,43 @@ test("incoming history can be redelivered asynchronously by the original signer 
  message.unsent_at=new Date().toISOString();
  assert.equal((await receiver.fetch(chat))[0].body,null);
 });
+
+test("private device wakeups coalesce during sync, retry offline startup and stop on account change",async t=>{
+ const {startDelivery,retryStartup}=await import("../services/private-messaging/delivery-runner.mjs");
+ const previousWindow=globalThis.window,previousDocument=globalThis.document;
+ globalThis.window=new EventTarget();
+ globalThis.document=new EventTarget();
+ const finish=()=>new Promise(resolve=>setImmediate(resolve));
+ let time=0,attempts=0,active=true;
+ t.mock.method(Date,"now",()=>time);
+ let worker,cancel;
+ try{
+  cancel=retryStartup(async()=>{if(++attempts===1)throw Error("offline");});
+  await finish();
+  window.dispatchEvent(new Event("online"));
+  await finish();
+  window.dispatchEvent(new Event("online"));
+  assert.equal(attempts,2);
+  const passes=[];
+  let release,redeliveries=0,outbox=0;
+  const held=new Promise(resolve=>{release=resolve;});
+  worker=startDelivery({active:()=>active,store:{},deliverPending:false,
+   sync:async({force})=>{passes.push(force);if(!force)await held;},
+   api:{redeliver:async()=>{redeliveries++;},deliverPending:async()=>{outbox++;}}});
+  worker.wake();worker.wake();worker.wake();
+  assert.deepEqual(passes,[false]);
+  time+=3000;release();await finish();
+  assert.deepEqual(passes,[false,true]);
+  assert.equal(redeliveries,2);
+  assert.equal(outbox,0);
+  active=false;time+=3000;worker.wake();
+  window.dispatchEvent(new Event("focus"));
+  assert.equal(redeliveries,2);
+  worker.stop();active=true;worker.wake();
+  assert.equal(redeliveries,2);
+ }finally{
+  cancel?.();worker?.stop();
+  if(previousWindow===undefined)delete globalThis.window;else globalThis.window=previousWindow;
+  if(previousDocument===undefined)delete globalThis.document;else globalThis.document=previousDocument;
+ }
+});
