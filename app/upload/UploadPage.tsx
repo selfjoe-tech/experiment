@@ -402,6 +402,7 @@ export default function UploadPage() {
         </p>
 
         <Card className="bg-[#101010] border-white/15 rounded-3xl px-4 sm:px-6 py-6 space-y-4">
+          <a href="/upload/import/x" className="block rounded-xl border border-white/15 px-4 py-3 text-center text-sm font-semibold hover:bg-white/10">Import from X archive</a>
           <MediaDropzone
             kind="media"
             disabled={isPreparing || processing}
