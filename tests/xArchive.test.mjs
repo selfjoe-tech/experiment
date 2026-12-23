@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {bookmarkLinks,readArchive} from "../lib/xArchive.ts";
+import {importBookmarkFiles,bookmarkLinks,readArchive} from "../lib/xArchive.ts";
 
 const file=(name,type)=>({name,type,webkitRelativePath:"archive/data/tweets_media/"+name});
 const index=rows=>({webkitRelativePath:"archive/data/tweets.js",text:async()=>"window.YTD.tweets.part0 = "+JSON.stringify(rows)+";"});
@@ -29,4 +29,9 @@ test("reposts match archived media by source ID, preserve order and never publis
   assert.deepEqual(result.posts[0].files,[b,a]);
   assert.deepEqual(result.posts[1].files,[]);
   assert.deepEqual((await readArchive([a,index([entry])])).posts[0].files,[]);
+});
+
+test("merge bookmarks from saved HTML, JSON and CSV without executing scripts",async()=>{
+ const files=['<html><a href="/me/status/123">post</a><script>throw Error()</script>', '{"bookmark":{"tweetId":"123"}}','tweet_id,title\n234,hello','[{"postId":"9999999999999999999"}]'];
+ assert.deepEqual(await importBookmarkFiles(files.map(raw=>({text:async()=>raw}))),['https://x.com/i/status/123','https://x.com/i/status/234','https://x.com/i/status/9999999999999999999']);
 });

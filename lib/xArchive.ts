@@ -63,3 +63,30 @@ export async function readArchive(files:File[]) {
   }
   return {posts:[...posts.values()],skipped};
 }
+
+// Parse saved pages as text only. Never mount HTML or execute exported JS.
+export function exportedBookmarks(raw:string){
+  const found=new Set<string>();
+  const add=(id:string)=>{if(/^\d{1,20}$/.test(id))found.add("https://x.com/i/status/"+id);};
+  if(/^\s*(?:<!doctype|<html|<a\s)/i.test(raw)){
+    for(const match of raw.matchAll(/<a\b[^>]*?\bhref=["'](?:https:\/\/(?:(?:www|mobile)\.)?(?:x|twitter)\.com)?\/(?:\w+|i\/web)\/status\/(\d{1,20})\b/gi))add(match[1]);
+  }else{
+    for(const url of bookmarkLinks(raw.replace(/\\\//g,"/")))found.add(url);
+    for(const match of raw.matchAll(/"(?:tweetId|tweet_id|postId|post_id)"\s*:\s*"?(\d{1,20})\b/g)){
+      add(match[1]);
+    }
+    const lines=raw.split(/\r?\n/);
+    const col=lines[0].split(",").findIndex(s=>/^"?(tweet|post)[ _-]?id"?$/i.test(s.trim()));
+    if(col>=0)for(const line of lines.slice(1))add((line.split(",")[col]??"").trim().replace(/^"|"$/g,""));
+  }
+  return [...found];
+}
+
+export async function importBookmarkFiles(files:File[]){
+  const links=new Set<string>();
+  for(const file of files){
+    if(file.size>32*1024*1024)throw Error("Choose bookmark files under 32 MB each.");
+    for(const link of exportedBookmarks(await file.text()))links.add(link);
+  }
+  return [...links];
+}
