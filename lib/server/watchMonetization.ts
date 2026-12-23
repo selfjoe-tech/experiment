@@ -2,7 +2,7 @@ import { createHmac, randomUUID } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 
-export const PAYABLE_AD_ZONES = [1130835, 1130836, 1130843, 1130846] as const;
+export { PAYABLE_AD_ZONES } from "../client/watchAdZones";
 const VISITOR_COOKIE = "gg_watch_visitor_v1";
 const ONE_YEAR = 365 * 24 * 60 * 60;
 

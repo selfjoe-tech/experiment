@@ -2,6 +2,9 @@ name: Home, Watch and Reels VAST
 on:
   pull_request:
     paths:
+      - "app/components/ads/ExoDisplayAd.tsx"
+      - "app/components/ads/displayPlan.ts"
+      - "app/components/ads/StaticPageAdPair.tsx"
       - "app/components/ads/watch*.ts"
       - "app/components/ads/WatchClientHints.tsx"
       - "app/components/ads/WatchRecommendationWidget.tsx"

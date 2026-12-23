@@ -1,17 +1,17 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {createReelAdPlan, REEL_INTERVAL} from "../app/components/ads/reelAdPlan.ts";
+import {createReelAdPlan, reelBreakDue} from "../app/components/ads/reelAdPlan.ts";
 import {createFeedAdSchedule} from "../app/components/ads/feedAdSchedule.ts";
 
-test("formats alternate every eight distinct videos, with at least 20 organic videos for vertical", () => {
+test("formats alternate between five-video cards, with at least 20 organic videos for vertical", () => {
   const plan = createReelAdPlan();
-  assert.equal(REEL_INTERVAL,8);
+  assert.equal(reelBreakDue(5),false);
   assert.equal(plan.select(7,20,true), "none");
-  assert.equal(plan.select(8,19,true), "preroll");
-  assert.equal(plan.select(8,20,true), "vertical");
-  assert.equal(plan.select(16,20,true), "preroll");
-  assert.equal(plan.select(24,24,false), "none");
-  const schedule = createFeedAdSchedule(REEL_INTERVAL);
+  assert.equal(plan.select(3,19,true), "preroll");
+  assert.equal(plan.select(3,20,true), "vertical");
+  assert.equal(plan.select(8,20,true), "preroll");
+  assert.equal(plan.select(13,24,false), "none");
+  const schedule = createFeedAdSchedule(reelBreakDue);
   const breaks = [];
   const offer = (_,n) => {
     const kind = plan.select(n,36,true);
@@ -21,12 +21,12 @@ test("formats alternate every eight distinct videos, with at least 20 organic vi
   for (let i = 1; i <= 36; i++) {
     const key = String(i);
     const slot = schedule.reserve(key,offer);
-    assert.equal(!!slot, i===16 || i===32);
+    assert.equal(!!slot, i===8 || i===18 || i===28);
     assert.equal(schedule.reserve(key,offer),slot);
     if (slot) schedule.complete(key);
     assert.equal(schedule.reserve(key,offer),null);
   }
-  assert.deepEqual(breaks,[[8,"vertical"],[16,"preroll"],[24,"vertical"],[32,"preroll"]]);
+  assert.deepEqual(breaks,[[3,"vertical"],[8,"preroll"],[13,"vertical"],[18,"preroll"],[23,"vertical"],[28,"preroll"],[33,"vertical"]]);
 });
 
 test("pause requests cool down and a recent pause suppresses the next break", () => {
@@ -34,9 +34,9 @@ test("pause requests cool down and a recent pause suppresses the next break", ()
   const plan = createReelAdPlan(() => now);
   assert.equal(plan.tryPause(),true);
   assert.equal(plan.tryPause(),false);
-  assert.equal(plan.select(8,21,true),"none");
+  assert.equal(plan.select(3,21,true),"none");
   now = 30000;
-  assert.equal(plan.select(16,21,true),"preroll");
+  assert.equal(plan.select(8,21,true),"preroll");
   now = 299999;
   assert.equal(plan.tryPause(),false);
   now++;

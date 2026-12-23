@@ -57,7 +57,6 @@ export async function generateMetadata(): Promise<Metadata> {
     verification: {
       google: process.env.GOOGLE_SITE_VERIFICATION || undefined,
       other: {
-        "juicyads-site-verification": "50181bcfdf34b852dbb8a24813c6930a",
         ...(process.env.BING_SITE_VERIFICATION
           ? { "msvalidate.01": process.env.BING_SITE_VERIFICATION }
           : {}),
@@ -118,7 +117,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: chunkRecovery }} />
         <WatchClientHints />
         <link rel="icon" href="/favicon.png" />
-        <meta name="juicyads-site-verification" content="d154c93bad30202f17ebc96da399812a"></meta>
         <meta name="google-site-verification" content="dp1vZyGCsv8Y2cnMBWxwkWzR5WplxcyIFFEhl7MV9TU" />
         <meta name="6a97888e-site-verification" content="d6aae1e37a4f23bf284a711f2b913891" />
       </head>

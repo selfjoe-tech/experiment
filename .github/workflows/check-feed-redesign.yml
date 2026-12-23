@@ -22,10 +22,9 @@ jobs:
       CI: "true"
     steps:
       - uses: actions/checkout@v4
-      - name: Inventory ad placements and global loading UI
+      - name: Check for retired advertising code
         run: |
-          git grep -ilE 'juicy|jads[.]co|11308[0-9]{2}|1107996|feedAdZones|WatchMonetizedAds|InlineContentAd|SitewideAd|WatchBottomAds|BottomAdBanner|StaticPageAdPair|AdBlockGate|ad-provider[.]js|magsrv|GlobalLoad|LoadingSpinner|PageLoader' -- app lib public tests scripts services '*.ts' '*.tsx' || true
-          git ls-files app | grep -iE 'loading|spinner|loader|advert' || true
+          if git grep -ilE 'adsbyjuicy|jads[.]co|juicyads|11308(35|36|41|42|43|46)|1107996|1139649' -- app lib public; then exit 1; fi
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -44,7 +43,7 @@ jobs:
           echo "SEO route and utility diagnostics:"
           grep -E '^(lib/seo/|app/components/seo/PublicMediaDirectory|app/videos/|app/images/|app/indexnow/|app/api/seo/|app/sitemap|app/image/|app/creators/|app/watch/\[id\]/page\.tsx|app/\[username\]/page\.tsx|app/robots\.tsx|app/components/age/AdultAgeGate\.tsx|app/explore/\[tab\]/layout\.tsx|app/explore/\[tab\]/\[tag\]/page\.tsx)' ts-diagnostics.txt && exit 1 || true
           echo "Ad player diagnostics:"
-          if grep -E '^app/components/(ads/(useFeedPreroll|feedAdSchedule|useReelAds|reelAdPlan|VerticalReelAd|WatchRecommendationWidget|watchVast|watchAdSlot)\.tsx?|feed/VideoFeed\.tsx).*error TS' ts-diagnostics.txt; then
+          if grep -E '^app/components/(ads/(ExoDisplayAd|displayPlan|AdBlockGate|useHomeVideoAds|useFeedPreroll|feedAdSchedule|useReelAds|reelAdPlan|VerticalReelAd|WatchRecommendationWidget|watchVast|watchAdSlot)\.tsx?|ui/LoadingSpinner\.tsx|explore/ExploreGrid\.tsx|profile/UserGrid\.tsx|feed/VideoFeed\.tsx).*error TS' ts-diagnostics.txt; then
             exit 1
           fi
           echo "Reels initialization-order diagnostics:"

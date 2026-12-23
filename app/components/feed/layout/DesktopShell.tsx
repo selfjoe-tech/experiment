@@ -8,4 +8,3 @@ export default function DesktopShell({ navHidden: _navHidden = false }: { navHid
 
 // No advertising may be mounted from route-specific shells.
 export function DesktopAdsColumn() { return null; }
-export function JuicyAd() { return null; }

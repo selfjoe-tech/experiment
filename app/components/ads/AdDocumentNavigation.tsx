@@ -3,16 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 
-/**
- * JuicyAds uses a page-level script and adzone IDs. Its documented v3 snippets
- * do not expose a supported reset API for Next.js client navigation.
- *
- * Navigating to ad-bearing pages with a fresh browser document preserves the
- * original vendor script and avoids stale ad-zone state without monkeypatching
- * adsbyjuicy or injecting duplicate copies of jads.js.
- *
- * This intentionally trades SPA navigation for reliable ad initialization.
- */
+// Keep interstitial navigation restricted to content pages.
 function pageContainsPublisherAds(pathname: string): boolean {
   const withoutAds = /^\/(?:api|_next|admin|auth|app|embed|earn|edit-profile|verify|upload|watermark|watermark-lab|preferences)(?:\/|$)/;
   return !withoutAds.test(pathname);

@@ -2,13 +2,13 @@
 
 import {createContext, useContext, useEffect, useRef, useState, type RefObject} from "react";
 import {createFeedAdSchedule} from "./feedAdSchedule";
-import {createReelAdPlan, REEL_INTERVAL} from "./reelAdPlan";
+import {createReelAdPlan, reelBreakDue} from "./reelAdPlan";
 import {useFeedPreroll} from "./useFeedPreroll";
 import {mountWatchAd} from "./watchAdSlot";
 
 // No provider outside /reels, including other surfaces that use VideoCard.
 export function createReelAdSchedule() {
-  return {...createFeedAdSchedule(REEL_INTERVAL), ...createReelAdPlan()};
+  return {...createFeedAdSchedule(reelBreakDue), ...createReelAdPlan()};
 }
 export const ReelAdContext = createContext<ReturnType<typeof createReelAdSchedule> | null>(null);
 export const ReelBreakContext = createContext<((key: string, position: number) => boolean) | undefined>(undefined);

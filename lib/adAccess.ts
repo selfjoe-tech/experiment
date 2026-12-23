@@ -1,4 +1,4 @@
-export const AD_SCRIPT_URL = "https://poweredby.jads.co/js/jads.js";
+export const AD_SCRIPT_URL = "https://a.magsrv.com/ad-provider.js";
 export type AccessDecision = "allowed" | "blocked" | "unsupported" | "unavailable";
 export function decideAdAccess(input: {
   brave: boolean; cosmetic: boolean; firstPartyBlocked: boolean;

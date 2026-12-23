@@ -20,5 +20,4 @@ export default function WatchMobileChrome({ bottomNavHidden = false }: Props) {
 }
 
 // Legacy compatibility; removed old watch mobile ad zone.
-export function WatchMobileJuicyAd() { return null; }
 export function WatchMobileAdsColumn() { return null; }

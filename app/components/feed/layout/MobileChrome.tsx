@@ -20,9 +20,6 @@ export default function MobileChrome({ bottomNavHidden = false }: Props) {
 }
 
 // Legacy compatibility. Sponsored inventory is now managed by the shared menu.
-export function JuicyAd308x1044_1108082() {
-  return null;
-}
 
 export function MobiledAdsColumn() {
   return null;

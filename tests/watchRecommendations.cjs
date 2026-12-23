@@ -47,10 +47,8 @@ const esbuild = require("esbuild");
       await page.setContent('<div style="height:2200px"></div><div id="root" data-age-confirmed="false"></div>');
       await page.addScriptTag({content:outputFiles[0].text});
       const slot = page.locator('ins[data-zoneid="6147054"]');
-      await slot.waitFor({state:"attached"});
-      assert.deepEqual(await slot.evaluate(el=>({...el.dataset})),{
-        zoneid:"6147054",keywords:"keywords",sub:"123450000",blockAdTypes:"0",exAv:"name",
-      });
+      await page.locator('[data-display-zone="6147054"]').waitFor({state:"attached"});
+      assert.equal(await slot.count(),0);
       const confirm = allowed=>page.evaluate(allowed=>document.querySelector("#root").dataset.ageConfirmed=String(allowed),allowed);
       const scroll = async y=>{
         await page.evaluate(y=>window.scrollTo(0,y),y);
@@ -66,6 +64,9 @@ const esbuild = require("esbuild");
       const dismiss = page.getByRole("button",{name:"Close sponsored recommendations"});
       await dismiss.waitFor();
       assert.equal(await slot.count(),1);
+      assert.deepEqual(await slot.evaluate(el=>({...el.dataset})),{
+        zoneid:"6147054",keywords:"keywords",sub:"123450000",blockAdTypes:"0",exAv:"name",
+      });
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
       await page.evaluate(()=>window.render(1));
       await scroll(0);

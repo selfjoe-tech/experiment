@@ -1,5 +1,7 @@
 "use client";
 
+import LoadingSpinner from "../ui/LoadingSpinner";
+
 import PolicyLinks from "@/app/components/PolicyLinks";
 import Image from "next/image";
 import { useEffect, useState, type ReactNode } from "react";
@@ -77,9 +79,7 @@ export default function AdultAgeGate({ children }: { children: ReactNode }) {
       {state !== "allowed" && (
         <div className="fixed inset-0 z-[300] flex items-center justify-center overflow-y-auto bg-[#08080b] px-4 py-5 text-white sm:px-6 sm:py-8">
           {state === "checking" ? (
-            <div className="fixed inset-0 grid place-items-center bg-[#08080b]" aria-label="Checking age confirmation">
-              <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/15 border-t-[#ec4899]" />
-            </div>
+            <LoadingSpinner />
           ) : (
             <>
               <div

@@ -23,7 +23,8 @@ import {
 } from "../feed/FullscreenImageOverlay";
 import { ExploreGridSkeleton } from "../skeletons/ExploreGridSkeleton";
 import GridVideoPreview from "@/app/components/media/GridVideoPreview";
-import InlineContentAd from "@/app/components/ads/InlineContentAd";
+import ExoDisplayAd from "../ads/ExoDisplayAd";
+import {withFeedCards, zones} from "../ads/displayPlan";
 import { Eye, Play, UsersRound, Hash, BadgeCheck, Image as ImageIcon } from "lucide-react";
 
 
@@ -229,6 +230,17 @@ export default function ExploreGrid({ onVideoClick, tab, sortBy, fetcher }: Prop
     [items]
   );
 
+  // Keep sponsored cells out of the media array used by fullscreen playback.
+  const videoTiles = useMemo(() => {
+    type Tile = {type: "card"; id: string} | {type: "organic"; index: number; media: typeof mediaItems[number]};
+    const tiles: Tile[] = [];
+    for (const {item, index, showCard} of withFeedCards(mediaItems, () => true)) {
+      tiles.push({type: "organic", index, media: item});
+      if (showCard) tiles.push({type: "card", id: "card-" + item.id});
+    }
+    return tiles;
+  }, [mediaItems]);
+
   const imageItemsOnly = useMemo(
     () => items.filter((x): x is Extract<ExploreItem, { type: "image" }> => x.type === "image"),
     [items]
@@ -263,7 +275,7 @@ export default function ExploreGrid({ onVideoClick, tab, sortBy, fetcher }: Prop
       {/* One real vendor DOM node, never rendered by a virtual row or media map. */}
       <div className="absolute left-0 top-0 z-[1] aspect-square overflow-hidden rounded-[2px]"
         style={{ width: `calc((100% - ${gap * (cols - 1)}px) / ${cols})` }}>
-        <InlineContentAd variant="tile"/>
+        <ExoDisplayAd zone={zones.explore} tile />
       </div>
       {loadingInitial ? placeholder : empty ?
         <div className="grid grid-cols-3 gap-[3px] lg:grid-cols-4">
@@ -319,13 +331,17 @@ export default function ExploreGrid({ onVideoClick, tab, sortBy, fetcher }: Prop
         /> :
       tab === "gifs" ?
         <VirtualizedSquareGrid
-          items={[adTile, ...mediaItems]}
+          items={[adTile, ...videoTiles]}
           cols={cols} gapPx={gap} gridClassName="w-full"
-          getKey={m=>m.type === "ad" ? "ad-placeholder" : `media-${m.id}`}
-          renderItem={(m,index)=>m.type === "ad" ? reservedAdCell :
+          getKey={cell=>cell.type === "organic" ? `media-${cell.media.id}` : cell.id}
+          renderItem={cell => {
+            if (cell.type === "ad") return reservedAdCell;
+            if (cell.type === "card") return <ExoDisplayAd zone={zones.card} tile />;
+            const {media: m, index} = cell;
+            return (
             <button type="button" className={tile}
               aria-label={`Play video, ${m.views ?? 0} views`}
-              onClick={()=>onVideoClick(m as Video,index - 1,mediaItems)}>
+              onClick={()=>onVideoClick(m as Video,index,mediaItems)}>
               <GridVideoPreview src={m.src} cacheKey={`media-${m.id}`} className="h-full w-full"
                 hoverPlay mobileLimit={6} mobileMode="still"/>
               <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/65 to-transparent"/>
@@ -335,7 +351,9 @@ export default function ExploreGrid({ onVideoClick, tab, sortBy, fetcher }: Prop
               <div className="pointer-events-none absolute inset-0 hidden items-center justify-center gap-1.5 bg-black/30 text-sm font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 sm:flex">
                 <Play size={18} fill="currentColor"/> Watch
               </div>
-            </button>}
+            </button>
+            );
+          }}
         /> :
         <VirtualizedSquareGrid
           items={[adTile, ...imageItemsOnly]}
