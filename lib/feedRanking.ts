@@ -39,13 +39,13 @@ export function rankFeed<T extends RankingRow>(
     const relevance = (row.tags ?? []).some(tag => tags.has(tag)) ? 0.8 : 0;
     const follow = creators.has(creator(row)) ? 0.65 : 0;
     const score = 0.8 * Math.log1p(likes) + 0.18 * Math.log1p(views)
-      + 3 * Math.sqrt(rate) + 1.6 * Math.exp(-age / 14) + relevance + follow;
+      + 3 * Math.sqrt(rate) + 4 * Math.exp(-age / 3) + relevance + follow;
     return { row, age, views, score };
   });
   const slots: ("ranked" | "fresh" | "discover")[] = [];
   const size = Math.min(Math.max(0, Math.floor(limit)), pool.length);
-  const fresh = Math.round(size * 0.3);
-  const discover = Math.round(size * 0.2);
+  const fresh = Math.ceil(size * 0.7);
+  const discover = Math.floor(size * 0.15);
   for (let i = 0; i < size; i++) {
     slots.push(i < fresh ? "fresh" : i < fresh + discover ? "discover" : "ranked");
   }
@@ -56,16 +56,24 @@ export function rankFeed<T extends RankingRow>(
   const selected: T[] = [];
   const ownerCounts = new Map<string, number>();
   for (const slot of slots) {
-    let eligible = slot === "fresh" ? pool.filter(p => p.age <= 7) : pool;
-    if (!eligible.length) eligible = pool;
+    let eligible = pool;
+    if (slot === "fresh") {
+      const newest = pool.filter(p => p.age <= 2);
+      const week = pool.filter(p => p.age <= 7);
+      eligible = newest.length ? newest : week.length ? week : pool;
+    }
     const last = selected.length ? creator(selected[selected.length - 1]) : "";
     const diverse = eligible.filter(p => !last || creator(p.row) !== last);
     if (diverse.length) eligible = diverse;
+    else if (last) {
+      const alternate = pool.filter(p => creator(p.row) !== last);
+      if (alternate.length) eligible = alternate;
+    }
     const weights = eligible.map(p => {
       const diversity = 1 / (1 + (ownerCounts.get(creator(p.row)) ?? 0));
       const weight = slot === "discover" ? 1 + 2 / Math.sqrt(1 + p.views)
-        : slot === "fresh" ? (1 + 2 * Math.exp(-p.age / 3)) * (1 + 0.1 * p.score)
-        : Math.pow(1 + p.score, 2);
+        : slot === "fresh" ? (1 + 5 * Math.exp(-p.age / 0.6)) * (1 + 0.1 * p.score)
+        : Math.pow(1 + p.score, 2) * (1 + 2 * Math.exp(-p.age / 7));
       return weight * diversity;
     });
     let threshold = random() * weights.reduce((a, b) => a + b, 0);

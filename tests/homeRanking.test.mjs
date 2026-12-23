@@ -39,3 +39,12 @@ test("refresh changes the leading creator even with more posts by the same accou
  const rows=[{...row(1,1,"a"),owner_id:"first"},{...row(2,0.01,"a"),owner_id:"first"},{...row(3,1,"a"),owner_id:"second"}];
  assert.equal(rankHome(rows,2,undefined,now,()=>0,{recentIds:[1]})[0].owner_id,"second");
 });
+
+test("Home and Watch favor the last 48 hours even against popular posts from this week",()=>{
+ const rows=Array.from({length:20},(_,i)=>row(i+1,i<10?5:0.5,"same",i<10?100000:0));
+ for(const n of [1,6,10]){
+   const batch=rankHome(rows,n,undefined,now,()=>0.5);
+   assert.ok(batch[0].id>10);
+   assert.ok(batch.filter(r=>r.id>10).length>=Math.ceil(n*0.8));
+ }
+});

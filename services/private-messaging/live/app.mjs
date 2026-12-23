@@ -1,12 +1,12 @@
 import {client,messagingSession,storyReference} from "./session.mjs";
-import {historySync} from "../history-sync.mjs";
+import {historySync,startDelivery} from "../history-sync.mjs";
 const root=document.getElementById("root"), E=(tag,cls="",txt)=>{const n=document.createElement(tag);n.className=cls;if(txt)n.textContent=txt;return n;};
 const B=(parent,txt,fn,cls="secondary")=>{const b=E("button",cls,txt);b.type="button";b.onclick=()=>run(fn);parent.append(b);return b;};
 const input=(parent,label,type="text")=>{const l=E("label","field",label),i=E("input");i.type=type;i.autocomplete="off";l.append(i);parent.append(l);return i;};
 let unread={total:0,rooms:{}},seenSeq=null;
 const badge=n=>n>20?"20+":String(n);
 const unreadIn=c=>unread.rooms[c.id]?.count||0;
-let retryHistory=null,channel=null,refreshQueued=false,notifications=false;let account=null,local=null,api=null,trust=null,rooms=[],names=new Map(),room=null,rows=[],timer=null,generation=0,busy=false,refreshing=false,reply=null,edit=null,attachment=[],lastTyping=0,peerState={},requestTab=false,loadedBefore=null,photoUrls=[],status=null,listNode=null,thread=null,head=null,timeline=null,composer=null,draft=null,context=null,search=null;
+let stopDelivery=null,channel=null,refreshQueued=false,notifications=false;let account=null,local=null,api=null,trust=null,rooms=[],names=new Map(),room=null,rows=[],timer=null,generation=0,busy=false,refreshing=false,reply=null,edit=null,attachment=[],lastTyping=0,peerState={},requestTab=false,loadedBefore=null,photoUrls=[],status=null,listNode=null,thread=null,head=null,timeline=null,composer=null,draft=null,context=null,search=null;
 const rpc=async(name,args)=>{const r=await client.rpc(name,args);if(r.error)throw Error("Request rejected or unavailable");return r.data;};
 const ui=(action,args={})=>rpc("dm_ui_v1",{action,args});
 const directory=id=>rpc("dm_devices_v1",{action:"list",args:{account:id}});
@@ -17,7 +17,7 @@ async function run(fn){if(busy)return;busy=true;try{await fn();}catch(error){
  }finally{busy=false;if(refreshQueued&&!refreshing&&!document.hidden){refreshQueued=false;void refresh();}}}
 let references=new AbortController();
 function clean(){references.abort();references=new AbortController();photoUrls.forEach(URL.revokeObjectURL);photoUrls=[];}
-function clearSession(){generation++;retryHistory=null;clearInterval(timer);if(channel){void client.removeChannel(channel);channel=null;}unread={total:0,rooms:{}};seenSeq=null;notifications=false;refreshQueued=false;clean();account=null;local=null;api=null;trust=null;room=null;rows=[];rooms=[];names.clear();previews.clear();avatars.clear();prefs.clear();reply=edit=null;attachment=[];document.title="Goongram Messages";}
+function clearSession(){generation++;stopDelivery?.();stopDelivery=null;clearInterval(timer);if(channel){void client.removeChannel(channel);channel=null;}unread={total:0,rooms:{}};seenSeq=null;notifications=false;refreshQueued=false;clean();account=null;local=null;api=null;trust=null;room=null;rows=[];rooms=[];names.clear();previews.clear();avatars.clear();prefs.clear();reply=edit=null;attachment=[];document.title="Goongram Messages";}
 function panel(title,description){root.className="";root.replaceChildren();const p=E("section","login-panel");p.append(E("h1","",title),E("p","sub",description));status=E("p","status");p.append(status);root.append(p);return p;}
 function mainLink(path="/"){return "https://goongram.com"+path;}
 function unavailable(title,description,signIn=false){clearSession();const p=panel(title,description);const a=E("a","primary",signIn?"Log in on Goongram":"Back to Goongram");a.href=mainLink(signIn?"/auth/login":"/");p.append(a);}
@@ -32,7 +32,10 @@ async function boot(){
   await start();
  }catch{const errorPanel=panel("Messages","Could not open chats. Try refreshing the page.");B(errorPanel,"Try again",()=>location.reload(),"primary");}
 }
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&api)void refresh();});
+const resumeInbox=()=>{if(!document.hidden&&api)void refresh();};
+document.addEventListener("visibilitychange",resumeInbox);
+window.addEventListener("online",resumeInbox);
+window.addEventListener("pageshow",resumeInbox);
 async function hiddenAlert(){
  if(!notifications||seenSeq===null||!api)return;
  const token=generation;
@@ -46,28 +49,11 @@ async function hiddenAlert(){
 }
 async function start(){clearInterval(timer);notifications="Notification" in window&&Notification.permission==="granted";layout();await refresh();
  const session=generation;
- const sync=historySync({owner:account,source:local,store:trust,api,directory,rpc,active:()=>session===generation&&!document.hidden});
- retryHistory=async()=>{
-   if(session!==generation)return;
-   const id=room?.id;
-   msg("Checking for encrypted copies…");
-   try{await sync({force:true});}
-   catch{if(session===generation)msg("Sync interrupted. Trying again automatically.");}
-   if(session!==generation||room?.id!==id)return;
-   await refresh();
-   if(session!==generation||room?.id!==id)return;
-   msg(rows.some(r=>r.needsHistory)?"Open Goongram in a browser that can read these messages and keep both online.":"History refreshed.");
- };
- let nextDelivery=0;
- const syncWhenReady=()=>{
-   if(busy||refreshing||session!==generation)return;
-   void sync().catch(()=>{});
-   if(Date.now()<nextDelivery)return;
-   nextDelivery=Date.now()+15000;
-   const store=trust;
-   void api.deliverPending(row=>store.checkRevision(row),()=>session===generation&&!document.hidden).catch(()=>{});
- };
- syncWhenReady();const target=new URL(location.href).searchParams.get("to");if(target){history.replaceState(null,"",location.pathname);await lookup(target); }timer=setInterval(()=>{if(!document.hidden&&!busy){syncWhenReady();void refresh();}},6000);try{await client.realtime.setAuth();channel=client.channel("dm-account:"+account,{config:{private:true}}).on("broadcast",{event:"refresh"},()=>{if(document.hidden){void hiddenAlert();return;}if(refreshing||busy)refreshQueued=true;else void refresh();}).subscribe();}catch{}}
+ const active=()=>session===generation;
+ const sync=historySync({owner:account,source:local,store:trust,api,directory,rpc,active});
+ stopDelivery?.();
+ stopDelivery=startDelivery({api,store:trust,sync,active});
+ const target=new URL(location.href).searchParams.get("to");if(target){history.replaceState(null,"",location.pathname);await lookup(target); }timer=setInterval(()=>{if(!document.hidden&&!busy){void refresh();}},6000);try{await client.realtime.setAuth();channel=client.channel("dm-account:"+account,{config:{private:true}}).on("broadcast",{event:"refresh"},()=>{if(document.hidden){void hiddenAlert();return;}if(refreshing||busy)refreshQueued=true;else void refresh();}).subscribe();}catch{}}
 let prefs=new Map(),avatars=new Map(),previews=new Map(),filter="all",filterControl=null;
 const pref=(id)=>prefs.get(id)||{};
 const preferences=(action,args={})=>rpc("dm_conversation_preferences_v1",{action,args});
@@ -167,13 +153,7 @@ function renderThread(){clean();head.replaceChildren();timeline.replaceChildren(
  composer.hidden=!(room.status==="accepted"||initial);timeline.append(E("div","notice",initial?"Send one message to start the conversation.":pending?"Message request":"Messages and photos are end-to-end encrypted."));
  if(pending){const n=E("div","request-banner");n.append(E("p","",room.requester===account?"Waiting for the recipient to accept your message.":"Accept to continue this conversation."));if(room.requester!==account){B(n,"Accept",async()=>{await api.accept(room);await refresh();},"primary");B(n,"Decline",async()=>{await api.decline(room);await refresh();});}timeline.append(n);}
  if(rows.length>=100&&rows.length<300)B(timeline,"Load older messages",async()=>{const oldest=rows.at(-1);const older=await api.fetch(room,oldest.seq);for(const r of older)if(!r.locked)try{await trust.checkRevision(r);}catch{r.locked=true;r.body=null;}rows.push(...older.filter(r=>!rows.some(x=>x.id===r.id)));renderThread();});
- for(const row of [...rows].reverse()){const line=E("div","message"+(row.sender===account?" mine":"")),b=E("div","bubble");line.id="message-"+row.id;if(row.unsent_at)b.textContent="Message unsent";else if(row.delivery_pending&&row.sender!==account)b.textContent="Waiting for encrypted delivery…";else if(row.locked||!row.body)b.textContent=row.needsHistory?"Encrypted copy needed from another browser.":"Couldn’t verify this message.";else{if(row.body.storyId)attachStory(b,row);if(row.body.replyTo){const original=rows.find(r=>r.id===row.body.replyTo);b.append(E("div","quote",original?.body?.text||"Original message unavailable"));}if(row.body.forwarded)b.append(E("div","meta","Forwarded"));mentions(b,row.body.text);for(const p of row.body.photos)B(b,"Open encrypted photo",async()=>{const bytes=await api.photo(room,row,p);const url=URL.createObjectURL(new Blob([bytes],{type:p.mime}));photoUrls.push(url);const im=E("img");im.src=url;im.alt="Photo";b.append(im);});if(row.delivery_pending)b.append(E("div","meta","Queued for encrypted delivery"));if(row.edited_at)b.append(E("div","meta","Edited"));}line.append(b);B(line,"⋯",()=>options(row),"more");timeline.append(line);}
- if(rows.some(row=>row.needsHistory)){
-   const banner=E("div","request-banner");
-   banner.append(E("p","","To sync earlier messages, open Goongram in another browser that can read them. Keep both browsers online."));
-   B(banner,"Retry sync",async()=>{await retryHistory?.();});
-   timeline.append(banner);
- }
+ for(const row of [...rows].reverse()){const line=E("div","message"+(row.sender===account?" mine":"")),b=E("div","bubble");line.id="message-"+row.id;if(row.unsent_at)b.textContent="Message unsent";else if(row.delivery_pending&&row.sender!==account)b.textContent="Message not yet available.";else if(row.locked||!row.body)b.textContent=row.needsHistory?"Message not yet available.":"Couldn’t verify this message.";else{if(row.body.storyId)attachStory(b,row);if(row.body.replyTo){const original=rows.find(r=>r.id===row.body.replyTo);b.append(E("div","quote",original?.body?.text||"Original message unavailable"));}if(row.body.forwarded)b.append(E("div","meta","Forwarded"));mentions(b,row.body.text);for(const p of row.body.photos)B(b,"Open encrypted photo",async()=>{const bytes=await api.photo(room,row,p);const url=URL.createObjectURL(new Blob([bytes],{type:p.mime}));photoUrls.push(url);const im=E("img");im.src=url;im.alt="Photo";b.append(im);});if(row.delivery_pending)b.append(E("div","meta","Queued for encrypted delivery"));if(row.edited_at)b.append(E("div","meta","Edited"));}line.append(b);B(line,"⋯",()=>options(row),"more");timeline.append(line);}
  const recent=rows[0];if(recent?.sender===account&&!recent.delivery_pending&&Number(peerState.peer_read_seq)>=Number(recent.seq))timeline.append(E("div","day","Seen"));timeline.scrollTop=timeline.scrollHeight;}
 function dialog(title){const d=E("dialog");d.className="dialog-body";const top=E("div","dialog-head");top.append(E("h2","",title));const close=()=>{d.close();d.remove();};const closeButton=icon(top,"Close","close",close);closeButton.onclick=close;d.append(top);let outsidePointer=null,backdropReady=false;const outside=e=>{const r=d.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;};d.addEventListener("pointerdown",e=>{backdropReady=false;outsidePointer=e.isPrimary&&e.button===0&&outside(e)?e.pointerId:null;});d.addEventListener("pointerup",e=>{backdropReady=outsidePointer===e.pointerId&&outside(e);outsidePointer=null;});d.addEventListener("pointercancel",()=>{outsidePointer=null;backdropReady=false;});d.addEventListener("click",e=>{if(backdropReady&&outside(e)){e.stopPropagation();close();}backdropReady=false;});d.addEventListener("close",()=>d.remove(),{once:true});root.append(d);d.showModal();return {d,close};}
 function confirmDialog(message){
