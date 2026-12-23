@@ -3,8 +3,8 @@ import {encryptOutbox,encryptMessage,decryptMessage,verifyDevice} from "./crypto
 import {uploadEncryptedPhoto,downloadEncryptedPhoto} from "./photo-storage.mjs";
 const uuid=x=>typeof x==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x);
 const check=(x,m)=>{if(!x)throw new Error(m);};
-export function createInboxClient({client,account,local,getPinnedFingerprint,rememberFirstSeenDevice}){
- check(uuid(account)&&local.publicDevice.account===account&&typeof getPinnedFingerprint==="function","Device unavailable");
+export function createInboxClient({client,account,local,accountAccess,getPinnedFingerprint,rememberFirstSeenDevice}){
+ check(uuid(account)&&(accountAccess||(local?.publicDevice.account===account&&typeof getPinnedFingerprint==="function")),"Device unavailable");
  const rpc=async(name,args)=>{const r=await client.rpc(name,args);if(r.error)throw new Error("Messaging operation rejected");return r.data;};
  const action=(name,args={})=>rpc("dm_transport_v1",{action:name,args});
  const directory=(id)=>rpc("dm_devices_v1",{action:"list",args:{account:id}});
@@ -25,21 +25,23 @@ export function createInboxClient({client,account,local,getPinnedFingerprint,rem
  }
  async function seal(room,id,version,body){
   check((room.status==="accepted"||room.status==="pending")&&uuid(room.id)&&uuid(room.peer),"Conversation unavailable");
+  if(accountAccess)return accountAccess.seal(room,id,version,body);
   return encryptMessage({local,recipient:room.peer,pins:await pins(room.peer),metadata:{conversation:room.id,id,sender:account,version},body});
  }
  async function send(room,{text="",storyId=null,replyTo=null,forwarded=false,photos=[]}){
   check(room.status==='accepted'||(room.status==='pending'&&Number(room.last_seq||0)===0&&!photos.length),'Wait for the recipient to accept');
   const id=crypto.randomUUID();
-  // Verify devices before uploading any attachment.
-  const recipients=await pins(room.peer);
-  const pending=!recipients.some(p=>p.device.account===room.peer);
+  const recipients=accountAccess?null:await pins(room.peer);
+  const pending=!!recipients&&!recipients.some(p=>p.device.account===room.peer);
+  if(accountAccess&&photos.length)await accountAccess.preload([room.id]);
   const descriptors=[];
   for(const photo of photos){
    descriptors.push(await uploadEncryptedPhoto(client,{conversationId:room.id,senderId:account,messageId:id,bytes:photo.bytes,mime:photo.mime}));
   }
   const encrypt=pending?encryptOutbox:encryptMessage;
-  const envelope=await encrypt({local,recipient:room.peer,pins:recipients,
-   metadata:{conversation:room.id,id,sender:account,version:1},body:{text,storyId,replyTo,forwarded,photos:descriptors}});
+  const body={text,storyId,replyTo,forwarded,photos:descriptors};
+  const envelope=accountAccess?await seal(room,id,1,body):await encrypt({local,recipient:room.peer,pins:recipients,
+   metadata:{conversation:room.id,id,sender:account,version:1},body});
   return action("send",{conversation_id:room.id,id,envelope,delivery_pending:pending});
  }
  function signer(row){
@@ -102,7 +104,8 @@ export function createInboxClient({client,account,local,getPinnedFingerprint,rem
  // This path only runs after the original signature was checked and no sibling
  // copy exists. The original envelope stays on the row for revision checks.
  const recovery=(action,args={})=>rpc("dm_redelivery_v1",{action,args:{...args,device:local.publicDevice.device}});
- async function readBatch(room,batch){
+ const readBatch=(room,batch)=>accountAccess?accountAccess.read(room,batch,readLegacy):readLegacy(room,batch);
+ async function readLegacy(room,batch){
   const lookups=new Map(),requests=[];
   const rows=await Promise.all(batch.map(async row=>{
    try{return await open(room,row,lookups,batch);}
@@ -172,7 +175,11 @@ export function createInboxClient({client,account,local,getPinnedFingerprint,rem
    const [row]=await readBatch(room,[room.preview_message]);
    if(row.locked)throw Error("Unavailable preview");
    return row;
- },inbox:()=>action("inbox"),request:peer=>action("request",{peer}),accept:room=>action("accept",{conversation_id:room.id}),decline:room=>action("decline",{conversation_id:room.id}),block:peer=>action("block",{peer}),fetch:async(room,before_seq)=>readBatch(room,await action("fetch",{conversation_id:room.id,...(before_seq?{before_seq}:{})})),send,
+ },inbox:async()=>{
+   const rooms=await action("inbox");
+   if(accountAccess)await accountAccess.preload(rooms.slice(0,20).filter(r=>r.preview_message&&["accepted","pending"].includes(r.status)).map(r=>r.id)).catch(()=>{});
+   return rooms;
+ },request:peer=>action("request",{peer}),accept:room=>action("accept",{conversation_id:room.id}),decline:room=>action("decline",{conversation_id:room.id}),block:peer=>action("block",{peer}),fetch:async(room,before_seq)=>readBatch(room,await action("fetch",{conversation_id:room.id,...(before_seq?{before_seq}:{})})),send,
  edit:async(room,row,text)=>{check(row.sender===account&&row.body&&!row.unsent_at,"Message unavailable");const envelope=await seal(room,row.id,row.version+1,{...row.body,text});return action("edit",{conversation_id:room.id,id:row.id,version:row.version,envelope});},
  unsend:(room,row)=>action("unsend",{conversation_id:room.id,id:row.id}),hide:(room,row)=>action("hide",{conversation_id:room.id,id:row.id}),read:(room,row)=>action("read",{conversation_id:room.id,seq:row.seq}),
  // Re-encrypt text when forwarding. Photo forwarding requires new reservations and fresh photo keys.

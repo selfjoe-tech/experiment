@@ -357,3 +357,121 @@ test("private device wakeups coalesce during sync, retry offline startup and sto
   if(previousDocument===undefined)delete globalThis.document;else globalThis.document=previousDocument;
  }
 });
+
+import {accountAccess,migrateHistory} from "../services/private-messaging/account-access.mjs";
+import {createInboxClient as accountInbox} from "../services/private-messaging/inbox-client.mjs";
+import {encryptOutbox} from "../services/private-messaging/crypto.mjs";
+import {sessionRevisions} from "../services/private-messaging/trust-store.mjs";
+
+function accountFixture(){
+ const account=metadata.sender;
+ const key=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
+ const room={id:metadata.conversation,status:"pending",peer:recipient,last_seq:0};
+ const rows=[],copies={},files=new Map();
+ let offline=false;
+ function session(owner,local=null){
+  let live=true;
+  const client={
+   storage:{from:()=>({upload:async(path,blob)=>{files.set(path,blob);return {};},download:async path=>({data:files.get(path)})})},
+   async rpc(name,{viewer,rooms,ids,copies:batch,action,args}){
+    if(name==="dm_account_keys_v2"){
+     assert.equal(viewer,owner);
+     if(offline)return {error:true};
+     return {data:rooms.includes(room.id)&&[account,recipient].includes(owner)?{[room.id]:key}:{}};
+    }
+    if(name==="dm_account_history_v2"){
+     assert.equal(viewer,owner);
+     if(ids)return {data:copies};
+     for(const item of batch){
+      const row=rows.find(r=>r.id===item.id);
+      if(item.pending)Object.assign(row,{version:row.version+1,envelope:item.packet,delivery_pending:false});
+      else copies[item.id]=item.packet;
+     }
+     return {data:batch.length};
+    }
+    if(name==="dm_reserve_photo_v1")return {data:{path:room.id+"/"+owner+"/"+args.id+".enc"}};
+    if(name==="dm_devices_v1"&&local&&action==="list")
+      return {data:pins.filter(p=>p.device.account===args.account).map(p=>({device:p.device}))};
+    assert.equal(name,"dm_transport_v1");
+    if(action==="send"){
+     const row={...args,sender:owner,seq:rows.length+1,version:1};
+     rows.unshift(row);return {data:row};
+    }
+    if(action==="edit"){
+     const row=rows.find(r=>r.id===args.id);
+     Object.assign(row,{version:row.version+1,envelope:args.envelope});
+     return {data:row};
+    }
+    if(action==="inbox")return {data:[{...room,preview_message:rows[0]}]};
+    if(action==="fetch")return {data:structuredClone(rows)};
+    throw Error("Unexpected RPC "+name+" "+action);
+   }
+  };
+  const access=accountAccess({client,account:owner,active:()=>live,legacy:local?sessionRevisions():null});
+  return {api:accountInbox({client,account:owner,accountAccess:access,local,
+   getPinnedFingerprint:async(owner,id)=>pins.find(p=>p.device.account===owner&&p.device.device===id)?.expectedFingerprint}),
+   logout(){live=false;access.clear();}};
+ }
+ return {session,room,rows,copies,offline:value=>{offline=value;}};
+}
+
+test("account access works on first contact and fresh browsers without enrollment or an online sender",async()=>{
+ const {session,room,rows,offline}=accountFixture();
+ const sender=session(metadata.sender);
+ const storyId=crypto.randomUUID();
+ const row=await sender.api.send(room,{text,storyId});
+ assert.equal(row.delivery_pending,false);
+ assert.ok(!atob(row.envelope).includes(text));
+ sender.logout();
+ await assert.rejects(sender.api.send(room,{text}));
+ const incoming={...room,peer:metadata.sender,last_seq:1};
+ const phone=session(recipient).api;
+ offline(true);
+ assert.ok((await phone.fetch(incoming))[0].locked);
+ offline(false);
+ assert.equal((await phone.fetch(incoming))[0].body.storyId,storyId);
+ assert.equal((await session(recipient).api.preview({...incoming,preview_message:row})).body.text,text);
+ assert.equal((await session(metadata.sender).api.fetch(room))[0].body.text,text);
+ assert.ok((await session(outsider.publicDevice.account).api.fetch(incoming))[0].locked);
+ room.status=incoming.status="accepted";
+ const fresh=session(metadata.sender).api;
+ const [original]=await fresh.fetch(room);
+ await fresh.edit(room,original,"edited");
+ assert.equal((await phone.fetch(incoming))[0].body.text,"edited");
+ const bytes=new Uint8Array([255,216,255,42]);
+ await fresh.send(room,{replyTo:row.id,photos:[{bytes,mime:"image/jpeg"}]});
+ const [photo]=await phone.fetch(incoming);
+ assert.equal(photo.body.replyTo,row.id);
+ assert.deepEqual(await phone.photo(incoming,photo,photo.body.photos[0]),bytes);
+ rows[0].version++;
+ assert.ok((await phone.fetch(incoming))[0].locked);
+ rows[0].version--;
+ rows[0].envelope=rows[1].envelope;
+ assert.ok((await phone.fetch(incoming))[0].locked);
+});
+
+test("a legacy browser migrates verified history and an undelivered first message for fresh sessions",async()=>{
+ const {room,session,rows,copies}=accountFixture();
+ room.status="accepted";
+ const old={conversation_id:room.id,id:metadata.id,sender:metadata.sender,version:1,seq:1,
+  envelope:await seal({text}),delivery_pending:false};
+ const id=crypto.randomUUID();
+ const queued={...old,id,seq:2,delivery_pending:true,envelope:await encryptOutbox({
+  local:alice,pins:[pin(alice)],recipient,metadata:{...metadata,id},body:{text:"queued"}})};
+ rows.push(queued,old);
+ const incoming={...room,peer:metadata.sender};
+ const phone=session(recipient).api;
+ assert.ok((await phone.fetch(incoming)).every(r=>r.locked));
+ const oldBrowser=session(metadata.sender,alice);
+ await migrateHistory(oldBrowser.api,()=>true)();
+ oldBrowser.logout();
+ assert.ok(copies[old.id]);
+ assert.ok(!atob(copies[old.id]).includes(text));
+ assert.equal(queued.delivery_pending,false);
+ assert.equal(queued.version,2);
+ assert.deepEqual((await phone.fetch(incoming)).map(r=>r.body.text),["queued",text]);
+ old.envelope=await seal({text:"changed"});
+ assert.ok((await phone.fetch(incoming))[1].locked);
+ old.unsent_at=new Date().toISOString();
+ assert.equal((await phone.fetch(incoming))[1].body,null);
+});
