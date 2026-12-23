@@ -115,3 +115,14 @@ export async function fetchClip(clip: Clip, signal: AbortSignal) {
   }
   throw new TooLarge();
 }
+
+export function videoTags(shared: string, individual = "") {
+  const values = (shared + "," + individual).split(/[,\s]+/)
+    .map(value => value.replace(/^#+/, "").toLowerCase())
+    .filter(Boolean);
+  return [...new Set(values)];
+}
+
+export function validTags(labels: string[]) {
+  return labels.length >= 3 && labels.length <= 10;
+}

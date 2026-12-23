@@ -65,3 +65,20 @@ test("five-video cards ignore photos, preserve media indices and continue across
   const home = createFeedAdSchedule(homeBreakDue);
   assert.deepEqual(Array.from({length:11}, (_,i)=>i+1).filter(n => home.take(String(n))), [2,4,5,7,9,10]);
 });
+
+import {exploreCells,homeDisplaySlot} from "../app/components/ads/displayPlan.ts";
+test("Home mixes photos and carousels without overlapping the fifth slot",()=>{
+  assert.deepEqual(["video","image","video","carousel","image","image","carousel","video","image","video"]
+    .map((type,i)=>homeDisplaySlot(type,i+1)),
+    [null,"inline",null,"inline","inline",null,"inline",null,"inline","between"]);
+});
+test("all Explore tabs place one card per five items, never shifting media indices",()=>{
+  const items=Array.from({length:12},(_,i)=>({id:String(i)}));
+  for(const tab of ["gifs","images","creators","niches"]){
+    const cells=exploreCells(items,tab,new Set());
+    assert.deepEqual(cells.flatMap((cell,i)=>cell.type==="card"?[i]:[]),[5,11]);
+    const next=exploreCells(items,tab,new Set([cells[5].id]));
+    assert.deepEqual(next.filter(cell=>cell.type==="card"),[cells[11]]);
+    assert.deepEqual(next.filter(cell=>cell.type==="organic").map(cell=>items[cell.index]),items);
+  }
+});
