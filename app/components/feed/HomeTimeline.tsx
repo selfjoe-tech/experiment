@@ -17,7 +17,7 @@ import { getUserIdFromCookies } from "@/lib/actions/auth";
 import { useAutoHideHeader } from "@/app/hooks/useAutoHideHeader";
 import HomeDiscovery, { HomeSocials } from "./HomeDiscovery";
 import ExoDisplayAd from "../ads/ExoDisplayAd";
-import {withFeedCards, zones} from "../ads/displayPlan";
+import {homeDisplaySlot, zones} from "../ads/displayPlan";
 import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
 import PwaInstallBanner from "@/app/components/pwa/PwaInstallBanner";
 
@@ -183,13 +183,16 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
             </div> : null}
             <div hidden={mode === "following" && !viewerId && viewerLoaded}>
               <HomeAdContext.Provider value={adSession}>
-                {withFeedCards(posts, post => post.type === "video" ||
-                  !!post.carouselItems?.some(item => item.type === "video")).map(({item: post, index, showCard}) => (
-                  <Fragment key={post.id}>
-                    <PostCard post={post} viewerId={viewerId} prioritizeImage={index === 0}/>
-                    {showCard && <ExoDisplayAd zone={zones.card} />}
-                  </Fragment>
-                ))}
+                {posts.map((post, index) => {
+                  const slot = homeDisplaySlot(post.type, index + 1);
+                  return (
+                    <Fragment key={post.id}>
+                      <PostCard post={post} viewerId={viewerId} prioritizeImage={index === 0}
+                        showSponsoredCard={slot === "inline"}/>
+                      {slot === "between" && <ExoDisplayAd zone={zones.card} />}
+                    </Fragment>
+                  );
+                })}
               </HomeAdContext.Provider>
               <div ref={sentinel} className="h-4" aria-hidden="true"/>
               {loading && (posts.length === 0 ? <><PostSkeleton/><PostSkeleton/></> : <div className="flex justify-center py-8"><Loader2 className="animate-spin text-white/55" size={23}/></div>)}

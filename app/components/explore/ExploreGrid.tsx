@@ -23,7 +23,7 @@ import {
 import { ExploreGridSkeleton } from "../skeletons/ExploreGridSkeleton";
 import GridVideoPreview from "@/app/components/media/GridVideoPreview";
 import ExoDisplayAd from "../ads/ExoDisplayAd";
-import {withFeedCards, zones} from "../ads/displayPlan";
+import {exploreCells, zones} from "../ads/displayPlan";
 import { Eye, Play, UsersRound, Hash, BadgeCheck, Image as ImageIcon } from "lucide-react";
 
 
@@ -194,16 +194,6 @@ export default function ExploreGrid({ onVideoClick, tab, sortBy, fetcher }: Prop
   // Keep sponsored cells out of the media array used by fullscreen playback.
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
   const hideAd = (id: string) => setDismissed(previous => new Set(previous).add(id));
-  const videoTiles = useMemo(() => {
-    type Tile = {type: "card"; id: string} | {type: "organic"; index: number; media: typeof mediaItems[number]};
-    const tiles: Tile[] = [];
-    for (const {item, index, showCard} of withFeedCards(mediaItems, () => true)) {
-      tiles.push({type: "organic", index, media: item});
-      const id = "card-" + item.id;
-      if (showCard && !dismissed.has(id)) tiles.push({type: "card", id});
-    }
-    return tiles;
-  }, [mediaItems, dismissed]);
 
   const imageItemsOnly = useMemo(
     () => items.filter((x): x is Extract<ExploreItem, { type: "image" }> => x.type === "image"),
@@ -225,9 +215,14 @@ export default function ExploreGrid({ onVideoClick, tab, sortBy, fetcher }: Prop
   const empty = !loading && items.length === 0 && !hasMore;
   const gap = 3;
   // Placeholder only; the real ad element remains outside the virtualizer.
-  const adTile = { id: "__stable_content_ad", type: "ad" as const };
+  const adTile = { id: "__stable_content_ad-" + tab, type: "ad" as const };
   const showExplore = !dismissed.has(adTile.id);
   const leading = showExplore ? [adTile] : [];
+  const sponsoredTile = (id: string) => (
+    <div key={id} className="aspect-square min-w-0 overflow-hidden">
+      <ExoDisplayAd zone={zones.card} tile onDismiss={() => hideAd(id)} />
+    </div>
+  );
   const reservedAdCell = showExplore && <div aria-hidden="true" className="aspect-square h-full w-full bg-[#18191e]"/>;
   const tile = "group relative block aspect-square h-full w-full overflow-hidden rounded-[2px] bg-[#18191e] text-left outline-none transition focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-white";
 
@@ -238,10 +233,10 @@ export default function ExploreGrid({ onVideoClick, tab, sortBy, fetcher }: Prop
 
   return <div className="w-full">
     <div className="relative isolate w-full">
-      {/* One real vendor DOM node, never rendered by a virtual row or media map. */}
+      {/* The leading tile stays mounted while the grid scrolls. */}
       {showExplore && <div className="absolute left-0 top-0 z-[1] aspect-square overflow-hidden rounded-[2px]"
         style={{ width: `calc((100% - ${gap * (cols - 1)}px) / ${cols})` }}>
-        <ExoDisplayAd zone={zones.explore} tile onDismiss={() => hideAd(adTile.id)} />
+        <ExoDisplayAd key={adTile.id} zone={zones.explore} tile onDismiss={() => hideAd(adTile.id)} />
       </div>}
       {loadingInitial ? placeholder : empty ?
         <div className="grid grid-cols-3 gap-[3px] lg:grid-cols-4">
@@ -257,8 +252,10 @@ export default function ExploreGrid({ onVideoClick, tab, sortBy, fetcher }: Prop
       tab === "creators" ?
         <div className="grid grid-cols-3 gap-[3px] lg:grid-cols-4">
           {reservedAdCell}
-          {creatorItems.map(c =>
-            <a key={c.id} href={`/${encodeURIComponent(c.name)}`} className={tile}
+          {exploreCells(creatorItems, tab, dismissed).map(cell => {
+            if (cell.type === "card") return sponsoredTile(cell.id);
+            const c = cell.media;
+            return <a key={cell.id} href={`/${encodeURIComponent(c.name)}`} className={tile}
               aria-label={`View @${c.name}'s profile`}>
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-[#22232c] via-[#15161b] to-[#29232b] px-2">
                 <div className="h-[43%] max-h-24 aspect-square overflow-hidden rounded-full border-2 border-white/30 p-[2px]">
@@ -273,15 +270,19 @@ export default function ExploreGrid({ onVideoClick, tab, sortBy, fetcher }: Prop
                 </span>
               </div>
               <div className="pointer-events-none absolute inset-0 bg-white/0 transition-colors group-hover:bg-white/[.045]"/>
-            </a>)}
+            </a>;
+          })}
         </div> :
       tab === "niches" ?
         <VirtualizedSquareGrid
-          items={[...leading, ...nicheItems]}
+          items={[...leading, ...exploreCells(nicheItems, tab, dismissed)]}
           cols={cols} gapPx={gap} gridClassName="w-full"
-          getKey={n=>n.type === "ad" ? "ad-placeholder" : `niche-${n.slug}`}
-          renderItem={n=>n.type === "ad" ? reservedAdCell :
-            <a href={`/explore/niches/${encodeURIComponent(n.slug)}`} className={tile}
+          getKey={cell => cell.id}
+          renderItem={cell => {
+            if (cell.type === "ad") return reservedAdCell;
+            if (cell.type === "card") return sponsoredTile(cell.id);
+            const n = cell.media;
+            return <a href={`/explore/niches/${encodeURIComponent(n.slug)}`} className={tile}
               aria-label={`Explore ${n.name}`}>
               {n.src ?
                 <GridVideoPreview src={n.src} cacheKey={`niche-${n.slug}`} className="h-full w-full"/> :
@@ -293,16 +294,17 @@ export default function ExploreGrid({ onVideoClick, tab, sortBy, fetcher }: Prop
                 <p className="truncate text-[13px] font-bold text-white sm:text-base">#{n.name}</p>
                 <p className="mt-0.5 text-[10px] text-white/65 sm:text-xs">{n.count ?? 0} posts</p>
               </div>
-            </a>}
+            </a>;
+          }}
         /> :
       tab === "gifs" ?
         <VirtualizedSquareGrid
-          items={[...leading, ...videoTiles]}
+          items={[...leading, ...exploreCells(mediaItems, tab, dismissed)]}
           cols={cols} gapPx={gap} gridClassName="w-full"
-          getKey={cell=>cell.type === "organic" ? `media-${cell.media.id}` : cell.id}
+          getKey={cell => cell.id}
           renderItem={cell => {
             if (cell.type === "ad") return reservedAdCell;
-            if (cell.type === "card") return <ExoDisplayAd zone={zones.card} tile onDismiss={() => hideAd(cell.id)} />;
+            if (cell.type === "card") return sponsoredTile(cell.id);
             const {media: m, index} = cell;
             return (
             <button type="button" className={tile}
@@ -322,19 +324,23 @@ export default function ExploreGrid({ onVideoClick, tab, sortBy, fetcher }: Prop
           }}
         /> :
         <VirtualizedSquareGrid
-          items={[...leading, ...imageItemsOnly]}
+          items={[...leading, ...exploreCells(imageItemsOnly, tab, dismissed)]}
           cols={cols} gapPx={gap} gridClassName="w-full"
-          getKey={m=>m.type === "ad" ? "ad-placeholder" : `img-${m.id}`}
-          renderItem={(m,index)=>m.type === "ad" ? reservedAdCell :
-            <button type="button" className={tile} aria-label={`View photo, ${m.views ?? 0} views`}
-              onClick={()=>{setOverlayIndex(index - leading.length);setImageOverlayOpen(true);}}>
+          getKey={cell => cell.id}
+          renderItem={cell => {
+            if (cell.type === "ad") return reservedAdCell;
+            if (cell.type === "card") return sponsoredTile(cell.id);
+            const {media: m, index} = cell;
+            return <button type="button" className={tile} aria-label={`View photo, ${m.views ?? 0} views`}
+              onClick={()=>{setOverlayIndex(index);setImageOverlayOpen(true);}}>
               <LazyImage src={m.src} alt={m.alt ?? ""} className="h-full w-full object-cover"/>
               <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/65 to-transparent"/>
               <div className="pointer-events-none absolute bottom-2 left-2 flex items-center gap-1 text-[11px] font-semibold text-white drop-shadow">
                 <Eye size={13}/> {(m.views ?? 0).toLocaleString()}
               </div>
               <div className="pointer-events-none absolute right-2 top-2 text-white/85 drop-shadow"><ImageIcon size={17}/></div>
-            </button>}
+            </button>;
+          }}
         />}
     </div>
     {!loadingInitial && !empty && <BottomSentinel ref={sentinelRef} loading={loading} hasMore={hasMore}/>}

@@ -190,3 +190,71 @@ test("first contact queues privately, then delivers the same request and story a
  assert.equal(message.delivery_pending,false);
 });
 
+
+test("history sync retries a partial pass, skips inaccessible targets and restores the actual inbox",async()=>{
+ const {historySync}=await import("../services/private-messaging/history-sync.mjs");
+ const {createInboxClient}=await import("../services/private-messaging/inbox-client.mjs");
+ const phone=await createDevice(recipient);
+ const old=await createDevice(recipient);
+ const entries=[alice,bob,old,phone].map(local=>({device:local.publicDevice}));
+ const chat={id:metadata.conversation,status:"accepted",peer:metadata.sender,last_seq:1};
+ const message={id:metadata.id,conversation_id:chat.id,seq:1,sender:metadata.sender,version:1,envelope:await seal({text})};
+ const copies=[];
+ let online=false,attempts=0;
+ const directory=async owner=>entries.filter(entry=>entry.device.account===owner);
+ const rpc=async(name,args)=>{
+   if(name!=="dm_history_sync_v1")throw Error("Wrong endpoint");
+   if(args.target_id===old.publicDevice.device)throw Error("Target unavailable");
+   if(args.target_id!==phone.publicDevice.device)throw Error("Unknown target");
+   if(args.ids)return copies.filter(copy=>args.ids.includes(copy.id));
+   for(const copy of args.copies)copies.push({id:copy.message_id,packet:copy.packet,source:copy.source});
+   return args.copies.length;
+ };
+ const client={async rpc(name,args){
+   if(name==="dm_history_sync_v1")return {data:await rpc(name,args)};
+   if(args.action==="list")return {data:await directory(args.args.account)};
+   if(args.action==="fetch")return {data:[message]};
+   if(args.action==="inbox")return {data:[chat]};
+   throw Error("Unexpected operation");
+ }};
+ const inbox=local=>createInboxClient({client,account:recipient,local,
+   getPinnedFingerprint:async(owner,id)=>entries.find(e=>e.device.account===owner&&e.device.device===id)?.device.fingerprint});
+ const api=inbox(bob),receiver=inbox(phone);
+ assert.equal((await receiver.fetch(chat))[0].needsHistory,true);
+ const sync=historySync({owner:recipient,source:bob,active:()=>online,directory,rpc,api,
+   store:{pin:async()=>{},checkRevision:async()=>{if(++attempts===1)throw Error("Temporary storage error");}}});
+ await sync();
+ assert.equal(attempts,0);
+ online=true;
+ await sync();
+ assert.equal(copies.length,0);
+ await sync({force:true});
+ assert.equal(copies.length,1);
+ assert.ok(!JSON.stringify(copies).includes(text));
+ assert.equal((await receiver.fetch(chat))[0].body.text,text);
+ await sync({force:true});
+ assert.equal(copies.length,1);
+});
+
+test("newly readable history propagates without enrolling another device",async t=>{
+ const {historySync}=await import("../services/private-messaging/history-sync.mjs");
+ const phone=await createDevice(recipient);
+ const envelope=await seal({text});
+ const row={id:metadata.id,envelope,version:1,seq:1,body:await open(envelope)};
+ let ready=false,saved=0,now=1000;
+ t.mock.method(Date,"now",()=>now);
+ const sync=historySync({owner:recipient,source:bob,active:()=>true,
+   directory:async()=>[bob,phone].map(d=>({device:d.publicDevice})),
+   api:{inbox:async()=>[{id:metadata.conversation,status:"accepted",last_seq:1}],
+     fetch:async()=>ready?[row]:[{...row,locked:true,body:null}]},
+   store:{pin:async()=>{},checkRevision:async()=>{}},
+   rpc:async(_,args)=>{if(args.ids)return [];saved+=args.copies.length;return args.copies.length;}});
+ await sync();
+ assert.equal(saved,0);
+ now+=31000;ready=true;
+ await sync();
+ assert.equal(saved,1);
+ now+=31000;
+ await sync();
+ assert.equal(saved,1);
+});

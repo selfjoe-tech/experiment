@@ -2,7 +2,7 @@
 
 import {useEffect, useRef, useState} from "react";
 import {ArrowLeft, Check, ExternalLink, Film, Loader2} from "lucide-react";
-import {BATCH_LIMIT, fetchClip, inspectPost, parsePostLinks, type Clip} from "@/lib/xImport";
+import {BATCH_LIMIT, fetchClip, inspectPost, parsePostLinks, validTags, videoTags, type Clip} from "@/lib/xImport";
 import {uploadTrimmedVideo, type AudienceType} from "@/lib/client/mediaUploads";
 import {validateSelection} from "@/lib/carousels";
 
@@ -11,7 +11,7 @@ const action = "inline-flex min-h-11 items-center justify-center gap-2 rounded-x
 const panel = "space-y-4 rounded-2xl border border-white/10 bg-white/[.035] p-4 sm:p-6";
 const audiences: AudienceType[] = ["straight","gay","trans","bisexual","lesbian","animated"];
 const explain = (error: unknown) => error instanceof Error ? error.message : "Could not import this video.";
-type Row = {clip: Clip; selected: boolean; caption: string; error?: string; published?: number};
+type Row = {clip: Clip; selected: boolean; caption: string; tags: string; includeShared: boolean; error?: string; published?: number};
 type Problem = {url: string; error: string};
 
 async function duration(file:File){
@@ -49,11 +49,14 @@ export default function LinkImporter({viewerId}: {viewerId:string}) {
   const stop = useRef(false);
   const busy = phase !== null;
   const {urls, invalid, duplicates} = parsePostLinks(input);
-  const labels = [...new Set(tags.split(/[,\s]+/).map(t => t.replace(/^#/, "").toLowerCase()).filter(Boolean))];
-  const selected = rows.filter(row => row.selected && !row.published);
+  const reviewed = rows.map((row, index) => ({
+    ...row, index, labels:videoTags(row.includeShared ? tags : "", row.tags),
+  }));
+  const selected = reviewed.filter(row => row.selected && !row.published);
+  const invalidRow = selected.find(row => !validTags(row.labels));
   const canCheck = urls.length > 0 && urls.length <= BATCH_LIMIT && !invalid.length;
   const canPublish = selected.length > 0 && selected.length <= BATCH_LIMIT && confirmed &&
-    audience && labels.length >= 3 && labels.length <= 10;
+    audience && !invalidRow;
 
   useEffect(() => () => task.current?.abort(), []);
   useEffect(() => {
@@ -92,7 +95,7 @@ export default function LinkImporter({viewerId}: {viewerId:string}) {
       let picked = 0;
       setRows([...found.values()].map(clip => {
         const saved = published.current.get(clip.itemId);
-        return {clip, published:saved, selected:!saved && picked++ < BATCH_LIMIT, caption:""};
+        return {clip, published:saved, selected:!saved && picked++ < BATCH_LIMIT, caption:"", tags:"", includeShared:true};
       }));
       setProblems(issues);
       setMessage(`${found.size} video${found.size === 1 ? "" : "s"} found.` +
@@ -112,7 +115,7 @@ export default function LinkImporter({viewerId}: {viewerId:string}) {
     let saved = 0, failed = 0;
     try {
       // Hold only one file at a time. Resolve its short-lived URL immediately before use.
-      for (const [index, {clip, caption}] of selected.entries()) {
+      for (const [index, {clip, caption, labels}] of selected.entries()) {
         if (stop.current || controller.signal.aborted) break;
         const id = clip.itemId;
         const prefix = `Video ${index + 1} of ${selected.length} · `;
@@ -126,7 +129,7 @@ export default function LinkImporter({viewerId}: {viewerId:string}) {
           const end = await duration(file);
           if (controller.signal.aborted) break;
           const result = await uploadTrimmedVideo({file, start:0, end, muted:false}, {
-            audience, tags:labels, description:[caption.trim(), "Source: " + clip.url].filter(Boolean).join("\n\n"),
+            audience, tags:labels, description:caption.trim(),
           }, {
             durationSeconds:end, expectedOwnerId:viewerId,
             onUploadProgress:percent => setMessage(prefix + (percent >= 99 ? "Saving…" : "Uploading " + percent + "%")),
@@ -212,7 +215,7 @@ export default function LinkImporter({viewerId}: {viewerId:string}) {
           }}>{selected.length ? "Clear selection" : "Select up to 20"}</button>
         </div>
         <div className="divide-y divide-white/10">
-          {rows.map(({clip, selected:checked, error, published:postId, caption}, index) => (
+          {reviewed.map(({clip, selected:checked, error, published:postId, caption, tags:individual, includeShared, labels, index}) => (
             <article key={clip.itemId} className="flex items-start gap-3 py-4">
               <div className="relative grid aspect-[4/5] w-[22%] max-w-24 shrink-0 place-items-center overflow-hidden rounded-xl bg-white/10">
                 {clip.thumbnail ? <img alt="" loading="lazy" referrerPolicy="no-referrer" src={clip.thumbnail}
@@ -239,6 +242,25 @@ export default function LinkImporter({viewerId}: {viewerId:string}) {
                 {checked && <input aria-label={"Caption for video " + (index + 1)} placeholder="Add a caption (optional)"
                   className={field} maxLength={1000} value={caption}
                   onChange={event => update(clip.itemId, {caption:event.target.value})}/>}
+                {checked && <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <label className="flex items-center gap-2 text-white/75">
+                      <input type="checkbox" className="size-4 accent-blue-500" checked={includeShared}
+                        aria-label={"Use shared tags for video " + (index + 1)}
+                        onChange={event => update(clip.itemId, {includeShared:event.target.checked})}/>
+                      Use shared tags
+                    </label>
+                    <span className={validTags(labels) ? "text-white/60" : "text-amber-300"}>
+                      {labels.length} / 10 tags
+                    </span>
+                  </div>
+                  <input aria-label={"Tags for video " + (index + 1)} className={field}
+                    placeholder={includeShared ? "Add tags for this video" : "Enter 3–10 tags"}
+                    value={individual} onChange={event => update(clip.itemId, {tags:event.target.value})}/>
+                  {labels.length > 0 && <p className="break-words text-xs leading-5 text-blue-200">
+                    {labels.map(tag => "#" + tag).join(" ")}
+                  </p>}
+                </div>}
                 {error && <p className="break-words text-sm text-red-300">{error}</p>}
               </div>
             </article>
@@ -247,7 +269,7 @@ export default function LinkImporter({viewerId}: {viewerId:string}) {
         <section className={panel}>
           <h2 className="font-semibold">Publishing settings</h2>
           <p className="text-sm leading-relaxed text-white/65">
-            Each video becomes a separate public post with its source link. Goongram picks the highest available resolution up to 100 MB.
+            Each video becomes a separate public post. Only your caption appears in the description. Goongram picks the highest available resolution up to 100 MB.
           </p>
           <label className="block space-y-2 text-sm">
             <span>Audience</span>
@@ -257,9 +279,15 @@ export default function LinkImporter({viewerId}: {viewerId:string}) {
             </select>
           </label>
           <label className="block space-y-2 text-sm">
-            <span>Shared tags · {labels.length} / 10</span>
-            <input className={field} value={tags} placeholder="3–10 tags, separated by commas" onChange={e => setTags(e.target.value)}/>
+            <span>Shared tags (optional)</span>
+            <input className={field} value={tags} placeholder="Separate tags with commas" onChange={e => setTags(e.target.value)}/>
           </label>
+          <p className="text-xs leading-5 text-white/70">
+            Each video needs 3–10 unique tags. Add more under a video or uncheck “Use shared tags” to give it its own set.
+          </p>
+          {invalidRow && <p role="status" className="text-sm text-amber-300">
+            Video {invalidRow.index + 1} has {invalidRow.labels.length} tags. Choose 3–10 to publish.
+          </p>}
           <label className="flex items-start gap-3 text-sm leading-5">
             <input className="mt-1 size-4 shrink-0 accent-blue-500" type="checkbox" checked={confirmed}
               onChange={e => setConfirmed(e.target.checked)}/>

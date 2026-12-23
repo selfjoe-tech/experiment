@@ -72,3 +72,12 @@ test("selects the next lower resolution if the highest exceeds 100 MB",async t=>
   await fetchClip({...clip,qualityOptions:[{quality:"best"},{quality:1080},{quality:720}]},signal);
   assert.deepEqual(requested,[1080,720]);
 });
+
+import {videoTags,validTags} from "../lib/xImport.ts";
+test("per-video tags merge, normalize and validate independently",()=>{
+  assert.deepEqual(videoTags("#One, TWO, three","two,#Four"),["one","two","three","four"]);
+  assert.equal(validTags(videoTags("a b","a")),false);
+  assert.equal(validTags(videoTags("","a b c")),true);
+  assert.equal(validTags(videoTags("1 2 3 4 5","6 7 8 9 10")),true);
+  assert.equal(validTags(videoTags("1 2 3 4 5","6 7 8 9 10 11")),false);
+});
