@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import NextTopLoader from "nextjs-toploader";
 import WatchClientHints from "@/app/components/ads/WatchClientHints";
+import { installBootstrap } from "@/lib/installOffer";
 import { chunkRecovery } from "@/lib/chunkRecovery";
 import SiteFrame from "@/app/components/SiteFrame";
 
@@ -115,6 +116,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" className="dark">
       <head>
         <script dangerouslySetInnerHTML={{ __html: chunkRecovery }} />
+        <script dangerouslySetInnerHTML={{ __html: installBootstrap }} />
+        <link rel="manifest" href="/manifest.webmanifest" />
         <WatchClientHints />
         <link rel="icon" href="/favicon.png" />
         <meta name="google-site-verification" content="dp1vZyGCsv8Y2cnMBWxwkWzR5WplxcyIFFEhl7MV9TU" />
