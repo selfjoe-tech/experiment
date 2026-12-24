@@ -1,5 +1,6 @@
 {
   "crons": [
+    {"path":"/api/rewards","schedule":"5 0 * * *"},
     {
       "path": "/api/seo/dispatch",
       "schedule": "0 4 * * *"

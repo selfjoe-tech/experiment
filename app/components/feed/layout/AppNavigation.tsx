@@ -4,7 +4,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  Compass, Heart, Home, LogIn, Menu, PlusSquare, Search, MessageCircle,
+  Gift, TrendingUp, Compass, Heart, Home, LogIn, Menu, PlusSquare, Search, MessageCircle,
   Clapperboard, CircleDollarSign, Bookmark, X, ChevronRight, Download, FileDown, Megaphone, type LucideIcon,
 } from "lucide-react";
 import { getUserProfileFromCookies } from "@/lib/actions/auth";
@@ -41,6 +41,8 @@ const NAV: Array<{ label: string; href: string; icon: LucideIcon }> = [
   {label:"Messages",href:"https://messages.goongram.com/",icon:MessageCircle},
   { label: "Downloader", href: "/download", icon: FileDown },
   { label: "Earn", href: "/monetization", icon: CircleDollarSign },
+  {label:"Rewards",href:"/rewards",icon:Gift},
+  {label:"Trending",href:"/trending",icon:TrendingUp},
   { label: "History", href: "/history", icon: Bookmark },
   { label: "Create", href: UPLOAD_URL, icon: PlusSquare },
   { label: "Download App", href: "/app", icon: Download },
@@ -240,6 +242,8 @@ export function MobileNavigation({ hidden = false }: { hidden?: boolean }) {
             
             <MobileMenuGroup title="" pathname={pathname} onNavigate={() => setMenuOpen(false)}
               items={[
+                {href:"/rewards",icon:Gift,label:"Rewards",detail:"GoonCoins, gifts and leaderboard"},
+                {href:"/trending",icon:TrendingUp,label:"Trending"},
                 { href: "/monetization", icon: CircleDollarSign, label: "Earn" },
                 ...(!installed ? [{ href: "/app", icon: Download, label: "Download App", detail: "Install Goongram on your phone" }] : []),
                 { href: "/download", icon: Download, label: "Video downloader" },

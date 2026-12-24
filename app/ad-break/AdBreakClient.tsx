@@ -1,4 +1,5 @@
 "use client";
+import {useAdFree} from "../components/RewardSession";
 
 import { useEffect, useState } from "react";
 import ExoDisplayAd from "../components/ads/ExoDisplayAd";
@@ -8,9 +9,11 @@ const WAIT_SECONDS = 5;
 const WAIT_MS = WAIT_SECONDS * 1000;
 
 export default function AdBreakClient({ destination }: { destination: string }) {
+  const adFree=useAdFree();
   const [secondsLeft, setSecondsLeft] = useState(WAIT_SECONDS);
 
   useEffect(() => {
+    if(adFree){window.location.replace(destination);return}
     const startedAt = Date.now();
     const interval = window.setInterval(() => {
       const remaining = Math.max(0, Math.ceil((WAIT_MS - (Date.now() - startedAt)) / 1000));
@@ -24,8 +27,9 @@ export default function AdBreakClient({ destination }: { destination: string }) 
       window.clearInterval(interval);
       window.clearTimeout(redirect);
     };
-  }, [destination]);
+  }, [destination,adFree]);
 
+  if(adFree)return null;
   return (
     <div className="min-h-[100dvh] bg-[#0b0d10] pb-14 text-white">
       <main className="mx-auto w-full max-w-[1220px] px-4 pb-16 pt-16 sm:px-6 lg:px-10 lg:pt-20">

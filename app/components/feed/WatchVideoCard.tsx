@@ -1,4 +1,5 @@
 "use client";
+import {useAdFree} from "../RewardSession";
 import {StoryAvatar} from "@/app/components/stories/StoryProvider";
 
 import {mountWatchAd} from "@/app/components/ads/watchAdSlot";
@@ -160,7 +161,7 @@ export default function WatchVideoCard({
   const cardRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const adSlot = useRef<HTMLDivElement | null>(null);
-  const allowWatchAds = watchAds && !isSponsored;
+  const allowWatchAds = !useAdFree() && watchAds && !isSponsored;
   const [placement, setPlacement] = useState<Placement | null>(
     allowWatchAds ? "preroll" : null
   );

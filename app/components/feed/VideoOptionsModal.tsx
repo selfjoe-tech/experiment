@@ -1,4 +1,5 @@
 "use client";
+import {useShare} from "@/app/components/Rewards";
 
 import React, { useEffect, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
@@ -104,6 +105,8 @@ export default function VideoOptionsModal({
   const [dlLoading, setDlLoading] = useState(false);
   const [dlError, setDlError] = useState<string | null>(null);
 
+  const share=useShare();
+  const [tracked,setTracked]=useState<boolean>();
   // share UX
   const [showEmbedCode, setShowEmbedCode] = useState(false);
 
@@ -132,7 +135,7 @@ export default function VideoOptionsModal({
   if (!open) return null;
 
   const idStr = String(mediaId);
-  const shareUrl = origin !== "" ? `${origin}${sharePath || `/watch/${idStr}`}` : (sharePath || `/watch/${idStr}`);
+  const shareUrl = share(origin !== "" ? `${origin}${sharePath || `/watch/${idStr}`}` : (sharePath || `/watch/${idStr}`),tracked);
   const embedUrl = origin !== "" ? `${origin}/embed/${idStr}` : `/embed/${idStr}`;
 
   const iframeSnippet = `<iframe src="${embedUrl}" width="360" height="640" style="border:0;overflow:hidden" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"></iframe>`;
@@ -324,6 +327,7 @@ export default function VideoOptionsModal({
           {/* ===================== SHARE ===================== */}
           {mode === "share" && (
             <div className="px-5 pb-5 space-y-4">
+              {share(shareUrl,true).includes("ref=")&&<label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={shareUrl.includes("ref=")} onChange={e=>setTracked(e.target.checked)}/> Include my referral code</label>}
               {/* Copy Link */}
               <button
                 type="button"

@@ -1,4 +1,6 @@
 "use client";
+import {ReferralConsent} from "@/app/components/Rewards";
+import {useAdFree} from "./RewardSession";
 
 import { useParams, usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -15,9 +17,10 @@ import StoryProvider from "@/app/components/stories/StoryProvider";
 const publicInfo = new Set(["/about", "/terms", "/privacy", "/cookies", "/copyright"]);
 
 export default function SiteFrame({children,verifiedCrawler}:{children:ReactNode;verifiedCrawler:boolean}) {
+  const adFree=useAdFree();
   const path = usePathname();
   const params = useParams();
-  const discoverable = /^\/(?:watch\/\d+|image\/\d+|creators|videos|images|reels|download|monetization|explore\/(?:videos|images|creators|niches)(?:\/[\w-]+)?)?$/.test(path)
+  const discoverable = /^\/(?:watch\/\d+|image\/\d+|trending(?:\/(?:daily|weekly|monthly))?|creators|videos|images|reels|download|monetization|explore\/(?:videos|images|creators|niches)(?:\/[\w-]+)?)?$/.test(path)
     || (typeof params?.username==="string" && path==="/"+params.username);
   const preview=discoverable?<PublicMode.Provider value={true}>{children}</PublicMode.Provider>:null;
   if(verifiedCrawler && preview)return preview;
@@ -31,7 +34,8 @@ export default function SiteFrame({children,verifiedCrawler}:{children:ReactNode
         <PwaProvider>
         <AdultAgeGate>
           <AdBlockGate preview={preview}>
-            <AdDocumentNavigation />
+            {!adFree&&<AdDocumentNavigation />}
+            <ReferralConsent/>
             <ActivityProvider><StoryProvider>{children}</StoryProvider></ActivityProvider>
           </AdBlockGate>
         </AdultAgeGate>

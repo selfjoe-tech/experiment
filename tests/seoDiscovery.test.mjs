@@ -7,12 +7,15 @@ import {googleCrawler} from "../lib/seo/crawler.ts";
 test("watch pages, cards and video sitemap use the same creator metadata",()=>{
  const item={username:"creator",id:42,tags:["One","Two","Three"],duration_seconds:90,created_at:"2026-12-20"};
  const result=mediaCopy(item);
- assert.match(result.title,/One · Two · Three · @creator · 1:30 · #42/);
+ assert.equal(result.title,"One, Two, Three video by @creator · 1:30 · 2026-12-20");
  assert.match(result.description,/creator.*2026-12-20/);
  assert.equal(mediaCopy({...item,title:"Video 42"}).title,result.title);
  assert.equal(mediaCopy({...item,title:"A specific title"}).title,"A specific title");
  assert.equal(mediaCopy({...item,description:"A caption"}).title,"A caption");
- assert.notEqual(mediaCopy({...item,id:43}).title,result.title);
+ assert.notEqual(mediaCopy({...item,duration_seconds:101}).title,result.title);
+ assert.equal(mediaCopy({...item,title:"https://example.org/import"}).title,result.title);
+ assert.equal(mediaCopy({...item,title:"City lights https://example.org/import"}).title,"City lights");
+ assert.doesNotMatch(mediaCopy({...item,description:"New upload https://t.co/import"}).description,/https?:/);
  for(const file of ["app/watch/[id]/page.tsx","app/components/seo/PublicMediaDirectory.tsx","lib/seo/sitemaps.ts","app/api/oembed/route.ts"])
   assert.match(readFileSync(file,"utf8"),/mediaCopy\(/);
 });

@@ -1,4 +1,5 @@
 "use client";
+import {useAdFree} from "../components/RewardSession";
 
 import { useEffect, useState } from "react";
 import { ArrowRight, LockKeyhole } from "lucide-react";
@@ -11,6 +12,7 @@ import type { FeedTab } from "@/app/components/feed/types";
 import { getIsLoggedInFromCookies } from "@/lib/actions/auth";
 
 export default function ReelsPage() {
+  const adFree=useAdFree();
   const [adSchedule] = useState(createReelAdSchedule);
   const [activeTab, setActiveTab] = useState<FeedTab>("forYou");
   const [isMobileSearching, setIsMobileSearching] = useState(false);
@@ -84,7 +86,7 @@ export default function ReelsPage() {
       {showFollowingGate && <FollowingLoginGate onBrowseForYou={() => selectTab("forYou")}/>}
       {authLoaded ? (
         <div hidden={showFollowingGate} className="h-full min-h-0">
-          <ReelAdContext.Provider value={adSchedule}>
+          <ReelAdContext.Provider value={adFree?null:adSchedule}>
           <VideoFeed
             withAds
             suspended={showFollowingGate}

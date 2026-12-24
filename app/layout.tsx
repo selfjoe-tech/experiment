@@ -5,6 +5,8 @@ import NextTopLoader from "nextjs-toploader";
 import WatchClientHints from "@/app/components/ads/WatchClientHints";
 import { installBootstrap } from "@/lib/installOffer";
 import { chunkRecovery } from "@/lib/chunkRecovery";
+import {sessionRewards} from "@/lib/server/rewards";
+import {RewardsProvider} from "@/app/components/Rewards";
 import SiteFrame from "@/app/components/SiteFrame";
 
 const geistSans = Geist({
@@ -112,6 +114,8 @@ import {headers} from "next/headers";
 import {googleCrawler} from "@/lib/seo/crawler";
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const rewards=await sessionRewards().catch(()=>({}));
+  if(!(Date.parse(rewards.until)>Date.now()))delete rewards.until;
   return (
     <html lang="en" className="dark">
       <head>
@@ -136,7 +140,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         />
 
         <SiteJsonLd />
-        <SiteFrame verifiedCrawler={process.env.VERCEL==="1" && await googleCrawler(await headers())}>{children}</SiteFrame>
+        <RewardsProvider session={rewards}><SiteFrame verifiedCrawler={process.env.VERCEL==="1" && await googleCrawler(await headers())}>{children}</SiteFrame></RewardsProvider>
       </body>
     </html>
   );

@@ -1,5 +1,6 @@
 // app/profile/[username]/page.tsx
 "use client";
+import {useStyle,useShare,Effect} from "@/app/components/Rewards";
 import {StoryAvatar} from "@/app/components/stories/StoryProvider";
 
 import React, { useState, useEffect, useRef } from "react";
@@ -289,15 +290,17 @@ function isSafeExternalUrl(url: string) {
     } finally { setFollowBusy(false); }
   };
 
+  const style=useStyle(username);
+  const share=useShare();
   const shareProfile = async () => {
-    const url = window.location.href;
+    const url = share(window.location.href);
     if (navigator.share) await navigator.share({url}).catch(() => {});
     else await navigator.clipboard.writeText(url).catch(() => {});
   };
 
   return (
     <div className="mx-auto w-full max-w-[1020px] px-3 pb-24 sm:px-6">
-      {/* ===== Header ===== */}
+      <Effect sku={style.Effect}/>
       <div className="border-b border-white/10 pb-8 pt-7 sm:pt-10">
         <div className="flex items-start justify-between gap-4">
           {/* Left: avatar + name + stats + button */}
@@ -306,7 +309,7 @@ function isSafeExternalUrl(url: string) {
               <StoryAvatar username={username} src={avatar} ownerId={profileId} size={144} className="!h-24 !w-24 sm:!h-36 sm:!w-36" profilePage/>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <div className="truncate text-xl font-semibold tracking-tight sm:text-2xl">
+                  <div data-plate={style.Nameplate} className="truncate text-xl font-semibold tracking-tight sm:text-2xl">
                   {username}
                 </div>
                 {verified && <VerifiedBadgeIcon />}
@@ -330,6 +333,7 @@ function isSafeExternalUrl(url: string) {
                   className={`inline-flex h-9 items-center gap-2 rounded-lg px-5 text-sm font-semibold transition-colors ${following ? "bg-white/10 text-white hover:bg-white/15" : "bg-[#4266d8] text-white hover:bg-[#3555bd]"}`}>
                   <UserPlus size={16}/>{followBusy ? "Saving..." : following ? "Following" : "Follow"}
                 </button>}
+                {viewerId && profileId && viewerId!==profileId && <a href={"/store?to="+encodeURIComponent(username)} className="inline-flex h-9 items-center rounded-lg bg-indigo-500/20 px-4 text-sm font-semibold">Send gift</a>}
                 {dmTarget===username && viewerId && profileId && viewerId!==profileId && <a href={`https://messages.goongram.com/?to=${encodeURIComponent(username)}`} rel="noreferrer" className="inline-flex h-9 items-center rounded-lg bg-white/10 px-5 text-sm font-semibold hover:bg-white/15">Message</a>}
                 {viewerId === profileId && <a href="/edit-profile" className="inline-flex h-9 items-center rounded-lg bg-white/10 px-5 text-sm font-semibold hover:bg-white/15">Edit profile</a>}
                 <button type="button" onClick={() => void shareProfile()} aria-label="Share profile"

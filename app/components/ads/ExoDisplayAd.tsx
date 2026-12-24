@@ -1,4 +1,5 @@
 "use client";
+import {useAdFree} from "../RewardSession";
 
 import { useEffect, useRef, useState } from "react";
 import AdDismissButton from "./AdDismissButton";
@@ -31,6 +32,10 @@ type Props = {
 };
 
 export default function ExoDisplayAd({zone, tile = false, onDismiss}: Props) {
+  if(useAdFree())return null;
+  return <Placement zone={zone} tile={tile} onDismiss={onDismiss}/>;
+}
+function Placement({zone,tile,onDismiss}:Props){
   const dismiss = useRef(onDismiss);
   useEffect(() => { dismiss.current = onDismiss; }, [onDismiss]);
   const close = () => {

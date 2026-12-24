@@ -1,3 +1,5 @@
+import {Topics} from "@/app/components/seo/Connections";
+import {PostLinks} from "@/app/components/seo/Discovery";
 import {Interactive} from "@/app/components/seo/PublicMode";
 import {cache} from "react";
 import type { Metadata } from "next";
@@ -7,7 +9,7 @@ import { createClient } from "@/lib/supabase/server";
 import { absolute, mediaCopy, publicMediaUrl, publicHttps, safeJsonLd } from "@/lib/seo/public";
 
 type Props={params:Promise<{tab:string;tag:string}>};
-type TagPost={id:number;media_type:string;title:string|null;description:string|null;storage_path:string|null;thumbnail_path:string|null};
+type TagPost={username:string|null;tags:string[]|null;view_count:number|null;created_at:string;id:number;media_type:string;title:string|null;description:string|null;storage_path:string|null;thumbnail_path:string|null};
 const eligibleTabs=["niches","gifs","videos","images"];
 const getTopic=cache(async function getTopic(tab:string,slug:string){
  if(!eligibleTabs.includes(tab)||!slug||slug.length>100||!/^[\w-]+$/.test(slug))return null;
@@ -15,7 +17,7 @@ const getTopic=cache(async function getTopic(tab:string,slug:string){
  const {data:tag,error}=await db.from("public_seo_tags").select("slug,label").eq("slug",slug).maybeSingle();
  if(error)throw Error("Topic lookup temporarily unavailable");
  if(!tag)return null;
- let q=db.from("public_seo_media").select("id,media_type,title,description,storage_path,thumbnail_path,username,tags,duration_seconds")
+ let q=db.from("public_seo_media").select("id,media_type,title,description,storage_path,thumbnail_path,username,tags,duration_seconds,view_count,created_at")
   .overlaps("tags",[tag.slug,tag.label].filter(Boolean)).order("created_at",{ascending:false}).limit(16);
  if(tab==="gifs"||tab==="videos")q=q.eq("media_type","video");
  else if(tab==="images")q=q.eq("media_type","image");
@@ -30,7 +32,7 @@ export async function generateMetadata({params}:Props):Promise<Metadata>{
  if(!topic)return {title:"Topic unavailable",robots:{index:false,follow:false}};
  const canonical=absolute(`/explore/${tab}/${tag}`);
  const title=`${topic.tag.label} ${tab==="images"?"images":"videos"}`;
- const description=`Explore public ${topic.tag.label} ${tab==="images"?"images":"videos"} from Goon Gram creators.`;
+ const description=`Explore ${topic.tag.label} posts on Goongram. Discover recent uploads, popular videos and creators in this niche.`;
  // Index only real, populated topics; do not turn arbitrary searches into doorway pages.
  const index=topic.posts.length>=1;
  return {title,description,alternates:{canonical},robots:{index,follow:true},
@@ -52,7 +54,9 @@ export default async function ExploreNicheTagPage({params}:Props){
   <Interactive><ExploreNicheTagClient/></Interactive>
   {topic.posts.length>0&&<section className="mx-auto max-w-[1000px] px-4 pb-28 pt-8 text-white lg:pl-[100px]">
    <h1 className="mb-4 text-lg font-semibold">{topic.tag.label} posts</h1>
-   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+   <Topics tags={topic.posts.flatMap(p=>p.tags||[])} skip={tag}/>
+   <h2 className="mt-5 font-semibold">Latest uploads</h2>
+   <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
     {topic.posts.map(p=>{
      const href=p.media_type==="video"?`/watch/${p.id}`:`/image/${p.id}`;
      const img=publicHttps(publicMediaUrl(p.media_type==="video"?p.thumbnail_path:p.storage_path));
@@ -64,6 +68,10 @@ export default async function ExploreNicheTagPage({params}:Props){
      </a>;
     })}
    </div>
+   <h2 className="mt-6 font-semibold">Popular recent posts</h2>
+   <PostLinks posts={[...topic.posts].sort((a,b)=>Number(b.view_count)-Number(a.view_count)).slice(0,4)}/>
+   <h2 className="font-semibold">Creators in this niche</h2>
+   <div className="mt-3 flex flex-wrap gap-3 text-blue-300">{[...new Set([...topic.posts].sort((a,b)=>Number(b.view_count)-Number(a.view_count)).map(p=>p.username))].slice(0,8).map(u=>u&&<a key={u} href={"/"+encodeURIComponent(u)}>@{u}</a>)}</div>
   </section>}
  </>;
 }

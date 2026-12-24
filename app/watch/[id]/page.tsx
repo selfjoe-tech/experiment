@@ -1,3 +1,4 @@
+import {Connections} from "@/app/components/seo/Connections";
 import {Interactive} from "@/app/components/seo/PublicMode";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -69,5 +70,6 @@ export default async function WatchPage({params,searchParams}:Props){
     <WatchRecommendationWidget key={id} />
    </div>
   </Interactive>
+  <Connections video={video}/>
  </div>;
 }

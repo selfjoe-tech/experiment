@@ -1,5 +1,6 @@
 // app/components/explore/ExploreGrid.tsx
 "use client";
+import {useAdFree} from "../RewardSession";
 
 import React, {
   forwardRef,
@@ -216,9 +217,10 @@ export default function ExploreGrid({ onVideoClick, tab, sortBy, fetcher }: Prop
   const gap = 3;
   // Placeholder only; the real ad element remains outside the virtualizer.
   const adTile = { id: "__stable_content_ad-" + tab, type: "ad" as const };
-  const showExplore = !dismissed.has(adTile.id);
+  const adFree=useAdFree();
+  const showExplore = !adFree && !dismissed.has(adTile.id);
   const leading = showExplore ? [adTile] : [];
-  const sponsoredTile = (id: string) => (
+  const sponsoredTile = (id: string) => adFree?null:(
     <div key={id} className="aspect-square min-w-0 overflow-hidden">
       <ExoDisplayAd zone={zones.card} tile onDismiss={() => hideAd(id)} />
     </div>
