@@ -10,7 +10,7 @@ type PwaState = {
   device: Device;
   installed: boolean;
   canPrompt: boolean;
-  install: () => Promise<InstallResult | "unavailable">;
+  install: (signal: AbortSignal) => Promise<InstallResult | "unavailable">;
 };
 const PwaContext = createContext<PwaState>({
   ready: false, device: "desktop", installed: false, canPrompt: false,
@@ -56,8 +56,8 @@ export default function PwaProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const install = async (): Promise<InstallResult | "unavailable"> => {
-    const result = await requestInstallation();
+  const install = async (signal: AbortSignal): Promise<InstallResult | "unavailable"> => {
+    const result = await requestInstallation(signal);
     if (result === "accepted") setInstalled(true);
     setCanPrompt(canInstall());
     return result;

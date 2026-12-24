@@ -39,7 +39,33 @@ export function canInstall() {
   return Boolean(window.__goongramInstallOffer || webInstall());
 }
 
-export async function requestInstallation(): Promise<Choice | "unavailable"> {
+// A first tap can itself make the site eligible. Only use an offer arriving
+// during this tap's transient activation, while the page is still visible.
+function waitForOffer(signal: AbortSignal) {
+  return new Promise<boolean>(resolve => {
+    const finish = (allowed: boolean) => {
+      clearTimeout(timer);
+      window.removeEventListener("goongram:installchange", onChange);
+      window.removeEventListener("pagehide", cancel);
+      signal.removeEventListener("abort", cancel);
+      resolve(allowed);
+    };
+    const cancel = () => finish(false);
+    const onChange = () => {
+      if (canInstall()) finish(navigator.userActivation.isActive && !document.hidden);
+    };
+    const timer = setTimeout(cancel, 2500);
+    window.addEventListener("goongram:installchange", onChange);
+    window.addEventListener("pagehide", cancel);
+    signal.addEventListener("abort", cancel);
+  });
+}
+
+export async function requestInstallation(signal?: AbortSignal): Promise<Choice | "unavailable"> {
+  if (signal?.aborted) return "unavailable";
+  if (signal && !canInstall() && navigator.userActivation?.isActive && "onbeforeinstallprompt" in window) {
+    if (!await waitForOffer(signal) || signal.aborted) return "unavailable";
+  }
   const install = webInstall();
   const offer = window.__goongramInstallOffer;
   // Consume the offer before awaiting. A later offer is a separate gesture.
