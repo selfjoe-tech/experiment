@@ -1,5 +1,5 @@
 "use client";
-import {useAdFree} from "@/app/components/Rewards";
+import {useAdFree} from "../RewardSession";
 import {StoryAvatar} from "@/app/components/stories/StoryProvider";
 
 import {mountWatchAd} from "@/app/components/ads/watchAdSlot";

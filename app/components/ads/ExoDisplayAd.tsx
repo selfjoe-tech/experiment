@@ -1,5 +1,5 @@
 "use client";
-import {useAdFree} from "@/app/components/Rewards";
+import {useAdFree} from "../RewardSession";
 
 import { useEffect, useRef, useState } from "react";
 import AdDismissButton from "./AdDismissButton";

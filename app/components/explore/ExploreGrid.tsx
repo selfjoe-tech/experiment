@@ -1,6 +1,6 @@
 // app/components/explore/ExploreGrid.tsx
 "use client";
-import {useAdFree} from "@/app/components/Rewards";
+import {useAdFree} from "../RewardSession";
 
 import React, {
   forwardRef,

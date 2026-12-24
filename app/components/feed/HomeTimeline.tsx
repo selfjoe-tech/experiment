@@ -1,5 +1,5 @@
 "use client";
-import {useAdFree} from "@/app/components/Rewards";
+import {useAdFree} from "../RewardSession";
 import {StoryTray} from "@/app/components/stories/StoryProvider";
 
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";

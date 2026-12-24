@@ -1,5 +1,6 @@
 "use client";
-import {createContext,useContext,useState,useEffect,type ReactNode} from "react";
+import {Context,type Session} from "./RewardSession";
+import {useContext,useState,useEffect,type ReactNode} from "react";
 import {Heart, Star, Sparkles, Flower2, Gem, Crown, Zap, Flame, Snowflake, Eclipse, Orbit, Award, Droplets, HeartHandshake} from "lucide-react";
 import {usePathname} from "next/navigation";
 export async function reward(op:string,args:Record<string,unknown>={}){
@@ -8,9 +9,6 @@ export async function reward(op:string,args:Record<string,unknown>={}){
  if(!res.ok)throw new Error(data.error||"Please try again.");
  return data;
 }
-type Session={code?:string;sharing?:boolean;until?:string;unopened?:number};
-const Context=createContext<Session>({});
-export function useAdFree(){return !!useContext(Context).until}
 export function useShare(){
  const {code,sharing}=useContext(Context);
  return (href:string,track=sharing)=>{

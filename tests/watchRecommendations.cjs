@@ -8,12 +8,14 @@ const esbuild = require("esbuild");
     define:{"process.env.NODE_ENV":'"production"'},
     stdin:{resolveDir:process.cwd(), loader:"jsx", contents:`
       import {createRoot} from "react-dom/client";
+      import {Context} from "./app/components/RewardSession";
       import Widget from "./app/components/ads/WatchRecommendationWidget";
       import AdBreak from "./app/ad-break/AdBreakClient";
       import Spinner from "./app/components/ui/LoadingSpinner";
       const root = createRoot(document.querySelector("#root"));
       window.render = id => root.render(id ? <Widget key={id}/> : null);
       window.checkPlacements = () => root.render(<><Spinner/><AdBreak destination="/" /></>);
+      window.pass=()=>root.render(<Context.Provider value={{until:"active"}}><Widget/><span id="pass"/></Context.Provider>);
       window.render(1);
     `},
     plugins:[{name:"icons",setup(build){
@@ -64,6 +66,12 @@ const esbuild = require("esbuild");
       await confirm(true);
       await page.waitForTimeout(150);
       assert.equal(loads,0);
+      await page.evaluate(()=>window.pass());
+      await page.locator("#pass").waitFor({state:"attached"});
+      await scroll(9999);
+      assert.equal(await page.locator("[data-display-zone]").count(),0);
+      assert.equal(loads,0);
+      await page.evaluate(()=>window.render(1));
       await scroll(9999);
       const dismiss = page.getByRole("button",{name:"Close sponsored recommendations"});
       await dismiss.waitFor();

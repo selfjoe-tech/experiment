@@ -1,5 +1,6 @@
 "use client";
-import {ReferralConsent,useAdFree} from "@/app/components/Rewards";
+import {ReferralConsent} from "@/app/components/Rewards";
+import {useAdFree} from "./RewardSession";
 
 import { useParams, usePathname } from "next/navigation";
 import type { ReactNode } from "react";

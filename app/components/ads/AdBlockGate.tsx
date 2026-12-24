@@ -1,5 +1,5 @@
 "use client";
-import {useAdFree} from "@/app/components/Rewards";
+import {useAdFree} from "../RewardSession";
 
 import LoadingSpinner from "../ui/LoadingSpinner";
 

@@ -1,5 +1,5 @@
 "use client";
-import {useAdFree} from "@/app/components/Rewards";
+import {useAdFree} from "../components/RewardSession";
 
 import { useEffect, useState } from "react";
 import { ArrowRight, LockKeyhole } from "lucide-react";

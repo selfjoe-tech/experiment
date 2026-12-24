@@ -25,11 +25,12 @@ export function mediaCopy(item: Item) {
  const seconds=Math.round(Number(item.duration_seconds));
  const duration=seconds>0&&Number.isFinite(seconds)?Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0"):"";
  const date=item.created_at?.slice(0,10);
+ const published=item.created_at?.slice(0,16).replace("T"," ");
  const copy=caption(item.description);
  const heading=caption(item.title);
  const topic=tags.length?shorten(tags.join(", "),48):"";
  const base=topic?topic[0].toUpperCase()+topic.slice(1)+" "+type:type==="video"?"Video":"Photo";
- const title=heading||copy?shorten(heading||copy,96):shorten(base+" "+by,73)+" · "+([duration,date].filter(Boolean).join(" · ")||"Post "+item.id);
+ const title=heading||copy?shorten(heading||copy,96):shorten(base+" "+by,68)+" · "+([duration,published].filter(Boolean).join(" · ")||"Post "+item.id);
  const summary=(type==="video"?"Watch this "+(duration?duration+" ":""):"View this ")+type+" "+by+(date?" from "+date:"")+".";
  const description=shorten([copy||heading,summary,topic?"Explore more posts tagged "+topic+".":""].filter(Boolean).join(" "),240);
  return {title,description};
