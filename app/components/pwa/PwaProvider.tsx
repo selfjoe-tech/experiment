@@ -1,13 +1,10 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { canInstall, requestInstallation } from "@/lib/pwaInstall";
 
 type Device = "ios" | "android" | "desktop";
 type InstallResult = "accepted" | "dismissed";
-interface InstallPromptEvent extends Event {
-  prompt(): Promise<unknown>;
-  userChoice: Promise<{ outcome: InstallResult }>;
-}
 type PwaState = {
   ready: boolean;
   device: Device;
@@ -21,62 +18,52 @@ const PwaContext = createContext<PwaState>({
 });
 export function usePwa() { return useContext(PwaContext); }
 
+// The platform is stable for the lifetime of a document.
+const subscribeDevice = () => () => {};
+function currentDevice(): Device {
+  const ios = /iPad|iPhone|iPod/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  return ios ? "ios" : /Android/i.test(navigator.userAgent) ? "android" : "desktop";
+}
+
 export default function PwaProvider({ children }: { children: ReactNode }) {
-  const [ready, setReady] = useState(false);
-  const [device, setDevice] = useState<Device>("desktop");
+  const platform = useSyncExternalStore(subscribeDevice, currentDevice, () => null);
   const [installed, setInstalled] = useState(false);
-  const [promptEvent, setPromptEvent] = useState<InstallPromptEvent | null>(null);
+  const [canPrompt, setCanPrompt] = useState(false);
 
   useEffect(() => {
     const standalone = window.matchMedia("(display-mode: standalone)");
     const iosStandalone = () => (navigator as Navigator & { standalone?: boolean }).standalone === true;
     const syncDisplay = () => setInstalled(standalone.matches || iosStandalone());
-    const capturePrompt = (event: Event) => {
-      // Leave the browser's install UI available. /app can also prompt from a
-      // user gesture until this one-shot event has been consumed.
-      const offer = event as InstallPromptEvent;
-      setPromptEvent(offer);
-      const clear = () => setPromptEvent(current => current === offer ? null : current);
-      void offer.userChoice?.then(clear, clear);
-    };
+    const syncPrompt = () => setCanPrompt(canInstall());
     const onInstalled = () => {
       setInstalled(true);
-      setPromptEvent(null);
+      setCanPrompt(false);
     };
-    window.addEventListener("beforeinstallprompt", capturePrompt);
+    window.addEventListener("goongram:installchange", syncPrompt);
+    syncPrompt();
     window.addEventListener("appinstalled", onInstalled);
     standalone.addEventListener("change", syncDisplay);
     syncDisplay();
-    const ios = /iPad|iPhone|iPod/i.test(navigator.userAgent) ||
-      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    setDevice(ios ? "ios" : /Android/i.test(navigator.userAgent) ? "android" : "desktop");
-    setReady(true);
     if (window.isSecureContext && "serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" })
         .catch(() => { /* Manual installation remains available. */ });
     }
     return () => {
-      window.removeEventListener("beforeinstallprompt", capturePrompt);
+      window.removeEventListener("goongram:installchange", syncPrompt);
       window.removeEventListener("appinstalled", onInstalled);
       standalone.removeEventListener("change", syncDisplay);
     };
   }, []);
 
   const install = async (): Promise<InstallResult | "unavailable"> => {
-    if (!promptEvent) return "unavailable";
-    try {
-      await promptEvent.prompt();
-      const choice = await promptEvent.userChoice;
-      if (choice.outcome === "accepted") setInstalled(true);
-      return choice.outcome;
-    } catch {
-      return "unavailable";
-    } finally {
-      setPromptEvent(current => current === promptEvent ? null : current);
-    }
+    const result = await requestInstallation();
+    if (result === "accepted") setInstalled(true);
+    setCanPrompt(canInstall());
+    return result;
   };
 
-  return <PwaContext.Provider value={{ ready, device, installed, canPrompt: Boolean(promptEvent), install }}>
+  return <PwaContext.Provider value={{ ready: platform !== null, device: platform ?? "desktop", installed, canPrompt, install }}>
     {children}
   </PwaContext.Provider>;
 }
