@@ -1,4 +1,6 @@
 "use client";
+import RotateVideo from "./RotateVideo";
+import {videoPath} from "../../../lib/videoPath";
 import {AdFullscreenButton} from "../ads/VerticalReelAd";
 import {useReelAds} from "@/app/components/ads/useReelAds";
 import {StoryAvatar} from "@/app/components/stories/StoryProvider";
@@ -175,6 +177,8 @@ const mediaIdNum = !isSponsored
 
   const cardRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [turnedId,setTurnedId]=useState<number|null>(null);
+  const rotated=turnedId===mediaIdNum;
   const clickTimeoutRef = useRef<number | null>(null);
 
 
@@ -743,7 +747,7 @@ useEffect(() => {
 
       `}
     >
-      <div className={`relative h-full flex items-center ${fillContainer ? "w-full justify-center" : ""}`}>
+      <div className={`relative h-full flex items-center ${rotated?"gg-rotated-frame":""} ${fillContainer ? "w-full justify-center" : ""}`}>
         {/* Skeleton layer */}
         {showSkeleton && (
           <div className="absolute inset-0 bg-neutral-800 animate-pulse" />
@@ -788,7 +792,7 @@ useEffect(() => {
         <div className="space-y-1">
           <h3 className="text-xl font-semibold text-white">Watch the full video</h3>
         </div>
-        <a href={`/watch/${mediaIdNum}?s=30`} onClick={()=>noteInterest(currentId,mediaIdNum,"open")} className="inline-flex items-center gap-2 rounded-lg bg-white px-6 py-3 text-sm font-semibold text-black transition-colors hover:bg-white/90">
+        <a href={videoPath(mediaIdNum,video)+"?s=30"} onClick={()=>noteInterest(currentId,mediaIdNum,"open")} className="inline-flex items-center gap-2 rounded-lg bg-white px-6 py-3 text-sm font-semibold text-black transition-colors hover:bg-white/90">
           Watch full video <ArrowUpRight size={18}/>
         </a>
       </div>}
@@ -801,6 +805,7 @@ useEffect(() => {
       {reelAd.showSlot && showFullscreenButton && onRequestFullscreen &&
         <AdFullscreenButton fullscreen={!!fullscreen} toggle={onRequestFullscreen}/>}
       <div className="contents" inert={reelAd.showSlot}>
+      {!isSponsored && !previewEnded && !reelAd.showSlot && <RotateVideo rotated={rotated} toggle={()=>setTurnedId(rotated?null:mediaIdNum)}/>}
       {/* LIKE BURST OVERLAY */}
       {likeBurstVisible && (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
@@ -863,7 +868,7 @@ useEffect(() => {
           )}
           </div>
           {!isSponsored && Number.isSafeInteger(mediaIdNum) && mediaIdNum > 0 && (
-            <Link href={`/watch/${mediaIdNum}`} onClick={()=>noteInterest(currentId,mediaIdNum,"open")} aria-label="Watch full video" className="reels-watch-link inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-white/20 sm:text-xs">
+            <Link href={videoPath(mediaIdNum,video)} onClick={()=>noteInterest(currentId,mediaIdNum,"open")} aria-label="Watch full video" className="reels-watch-link inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-white/20 sm:text-xs">
               Watch full video <ArrowUpRight size={13} aria-hidden="true"/>
             </Link>
           )}
@@ -910,6 +915,7 @@ useEffect(() => {
         <div className="z-[200]">
 
           <VideoOptionsModal
+            sharePath={videoPath(mediaIdNum,video)}
           open={optionsOpen}
           onClose={() => setOptionsOpen(false)}
           mediaId={mediaIdNum || video.id}

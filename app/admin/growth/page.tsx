@@ -22,7 +22,7 @@ async function save(form:FormData){
  if(!data)throw Error("Video unavailable");
  const {error}=await db.from("media").update({title,description}).eq("id",id).eq("media_type","video").select("id").single();
  if(error)throw Error("Update failed");
- revalidatePath("/admin/growth");revalidatePath("/watch/"+id);
+ revalidatePath("/admin/growth");revalidatePath("/watch/[id]","page");
 }
 type Held={id:number;username:string;kind:string;delta:number;at_time:string};
 export default async function Growth({searchParams}:{searchParams:Promise<{page?:string}>}){

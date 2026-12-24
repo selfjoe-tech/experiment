@@ -1,4 +1,5 @@
 // app/api/oembed/route.ts
+import {watchKey} from "@/lib/videoPath";
 import { NextResponse } from "next/server";
 import {getPublicMedia,mediaCopy,SITE,publicHttps,publicMediaUrl} from "@/lib/seo/public";
 
@@ -23,9 +24,10 @@ function parseMediaIdFromResourceUrl(raw: string): number | null {
 
   const parts = u.pathname.split("/").filter(Boolean);
   // support /watch/:id (and optionally /embed/:id)
-  if (parts.length < 2) return null;
+  if (parts.length !== 2) return null;
   if (parts[0] !== "watch" && parts[0] !== "embed") return null;
 
+  if(parts[0]==="watch")return watchKey(parts[1]);
   const id = Number(parts[1]);
   return Number.isFinite(id) && id > 0 ? id : null;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import {watchKey} from "@/lib/videoPath";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { XIcon } from "@/app/components/ui/ContactUs";
 import {
@@ -45,7 +46,9 @@ function classifyUrl(input: string): Target | { kind: "social"; url: string } | 
   const normalized = url.toString();
 
   if (host === "goongram.com" || host === "www.goongram.com") {
-    const match = url.pathname.match(/^\/(?:watch|download)\/([1-9][0-9]*)(?:\/)?$/);
+    const key=watchKey(url.pathname.match(/^\/watch\/([^/]+)\/?$/)?.[1]||"");
+    if(key)return {kind:"goongram",id:key,url:normalized};
+    const match = url.pathname.match(/^\/download\/([1-9][0-9]*)(?:\/)?$/);
     if (match && Number.isSafeInteger(Number(match[1]))) {
       return { kind: "goongram", id: Number(match[1]), url: normalized };
     }

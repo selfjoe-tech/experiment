@@ -24,12 +24,21 @@ export async function dispatchDiscovery(){
  if(!rows.length)return 0;
  // Legacy queue rows and its DB constraint use the apex host. Always submit
  // the final www URL and ignore unrecognized origins and non-public paths.
+ const ids=rows.filter(r=>r.kind==="video").map(r=>Number(r.canonical_url.split("/").pop())).filter(Number.isSafeInteger);
+ const lookup=ids.length?await db.from("public_seo_media").select("id,public_video_id").in("id",ids):null;
+ if(lookup?.error)throw Error("Public video lookup unavailable");
+ const slugs=new Map((lookup?.data||[]).map(r=>[Number(r.id),r.public_video_id]));
  const urls=new Map<number,string>();
  for(const row of rows){
    const match=/^https:\/\/(?:www\.)?goongram\.com(\/[^?#]+)$/.exec(row.canonical_url);
    if(!match)continue;
    const path=match[1];
-   if((row.kind==="video"&&/^\/watch\/[1-9]\d*$/.test(path))||
+   if(row.kind==="video"&&/^\/watch\/[1-9]\d*$/.test(path)){
+     const slug=slugs.get(Number(path.slice(7)));
+     if(slug)urls.set(row.id,SITE+"/watch/"+slug);
+     continue;
+   }
+   if(
       (row.kind==="image"&&/^\/image\/[1-9]\d*$/.test(path))||
       (row.kind==="profile"&&/^\/[a-zA-Z0-9._]{1,40}$/.test(path)&&!["/.","/.."].includes(path)))
       urls.set(row.id,SITE+path);

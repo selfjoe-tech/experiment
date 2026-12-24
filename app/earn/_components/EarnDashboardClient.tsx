@@ -33,7 +33,7 @@ export default function EarnDashboardClient({ initial }: { initial: EarnDashboar
   const [notice, setNotice] = useState<{ error: boolean; text: string } | null>(null);
 
   const earningVideo = initial.videos.find(video => video.eligible);
-  const watchUrl = earningVideo ? `https://goongram.com/watch/${earningVideo.mediaId}` : null;
+  const watchUrl = earningVideo ? `https://www.goongram.com/watch/${earningVideo.publicId}` : null;
 
   function handleSave() {
     setNotice(null);
@@ -180,7 +180,7 @@ export default function EarnDashboardClient({ initial }: { initial: EarnDashboar
           <span className="text-right">Earned · USD</span><span className="text-right">Available · USD</span>
         </div>
         {initial.videos.length ? <div className="divide-y divide-white/[.075]">
-          {initial.videos.map(video => <a href={`/watch/${video.mediaId}`} key={video.mediaId}
+          {initial.videos.map(video => <a href={`/watch/${video.publicId}`} key={video.mediaId}
             className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 py-4 hover:bg-white/[.025] sm:grid-cols-[minmax(0,1fr)_125px_120px_105px]">
             <div className="flex min-w-0 items-center gap-3">
               <div className="grid h-[56px] w-[48px] shrink-0 place-items-center rounded-md border border-white/10 bg-white/[.06]">

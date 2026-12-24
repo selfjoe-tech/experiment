@@ -3,6 +3,7 @@ export const zones = {
   secondary: "6147672",
   explore: "6147674",
   card: "6147676",
+  watchLandscape: "6149582",
   recommendations: "6147054",
 } as const;
 

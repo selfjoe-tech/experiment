@@ -37,6 +37,7 @@ export function safeJsonLd(value: unknown): string {
   return JSON.stringify(value).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
 }
 export type PublicMedia = {
+  public_video_id?:string|null;
   id: number; media_type: string; title: string | null; description: string | null;
   storage_path: string | null; thumbnail_path: string | null;
   duration_seconds: number | null; width: number | null; height: number | null;
@@ -48,7 +49,7 @@ export const getPublicMedia = cache(async function getPublicMedia(id: number, ty
   if (!Number.isSafeInteger(id) || id < 1) return null;
   const db = await createClient();
   let query = db.from("public_seo_media")
-    .select("id,media_type,title,description,storage_path,thumbnail_path,duration_seconds,width,height,created_at,tags,view_count,username,avatar_url")
+    .select("id,public_video_id,media_type,title,description,storage_path,thumbnail_path,duration_seconds,width,height,created_at,tags,view_count,username,avatar_url")
     .eq("id", id);
   if (type) query = query.eq("media_type", type);
   const { data, error } = await query.maybeSingle();

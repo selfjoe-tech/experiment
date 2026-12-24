@@ -67,12 +67,12 @@ export async function sitemapChunk(kind:SitemapKind,page:number):Promise<string>
     })));
   }
   const {data,error}=await db.from("public_seo_media")
-    .select("id,title,description,created_at,storage_path,thumbnail_path,duration_seconds,username,tags")
+    .select("id,public_video_id,title,description,created_at,storage_path,thumbnail_path,duration_seconds,username,tags")
     .eq("media_type",kind==="videos"?"video":"image")
     .order("id").range(from,to);
   if(error)throw error;
   return urlset((data??[]).map(m=>{
-    const loc=SITE+(kind==="videos"?"/watch/":"/image/")+m.id;
+    const loc=SITE+(kind==="videos"?"/watch/"+m.public_video_id:"/image/"+m.id);
     const img=publicHttps(publicMediaUrl(kind==="videos"?m.thumbnail_path:m.storage_path));
     const content=publicHttps(publicMediaUrl(m.storage_path));
     return {loc,lastmod:m.created_at,image:img,

@@ -86,6 +86,8 @@ module.exports = async function homeVast(page, requests, scenario) {
     section .reels-card, section .relative {height:100%;width:100%;position:relative}
     section .absolute {position:absolute}
     section video {width:100%;height:100%}
+    section button.top-3.left-3 {top:12px; left:12px; z-index:30; width:44px; height:44px}
+    ${require("node:fs").readFileSync("app/globals.css","utf8").match(/\.gg-rotated-frame[^}]+}\s*\.gg-rotated-frame > video[^}]+}/)[0]}
   `});
   await page.addScriptTag({content:bundle.outputFiles[0].text});
   const preroll="https://s.magsrv.com/v1/vast.php?idz=6145498&ex-av=name";
@@ -189,6 +191,12 @@ module.exports = async function homeVast(page, requests, scenario) {
   assert.equal(await page.evaluate(()=>window.reelSchedule.has("1")),false);
   await page.evaluate(()=>document.querySelector("#root").dataset.ageConfirmed="true");
   await playing(1);
+  const first=page.locator(".reels-card").first();
+  const media=await first.locator("video").first().elementHandle();
+  await first.getByRole("button",{name:"Rotate video",exact:true}).click();
+  assert.equal(await media.evaluate(v=>v.parentElement.classList.contains("gg-rotated-frame")&&!v.paused&&getComputedStyle(v).objectFit==="contain"&&Math.abs(v.clientWidth-v.parentElement.clientHeight)<2),true);
+  await first.getByRole("button",{name:"Restore video orientation"}).click();
+  assert.equal(await media.evaluate(v=>v.isConnected&&!v.parentElement.classList.contains("gg-rotated-frame")),true);
   await creator(1,2);
   assert.equal(count(reelTag),0);
   await click("Enter fullscreen");

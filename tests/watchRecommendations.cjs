@@ -9,6 +9,7 @@ const esbuild = require("esbuild");
     stdin:{resolveDir:process.cwd(), loader:"jsx", contents:`
       import {createRoot} from "react-dom/client";
       import {Context} from "./app/components/RewardSession";
+      import ExoDisplayAd from "./app/components/ads/ExoDisplayAd";
       import Widget from "./app/components/ads/WatchRecommendationWidget";
       import AdBreak from "./app/ad-break/AdBreakClient";
       import Spinner from "./app/components/ui/LoadingSpinner";
@@ -16,6 +17,7 @@ const esbuild = require("esbuild");
       window.render = id => root.render(id ? <Widget key={id}/> : null);
       window.checkPlacements = () => root.render(<><Spinner/><AdBreak destination="/" /></>);
       window.pass=()=>root.render(<Context.Provider value={{until:"active"}}><Widget/><span id="pass"/></Context.Provider>);
+      window.landscape=()=>root.render(<ExoDisplayAd zone="6149582"/>);
       window.render(1);
     `},
     plugins:[{name:"icons",setup(build){
@@ -108,6 +110,13 @@ const esbuild = require("esbuild");
         ["6147674","eas6a97888e2"],["6147676","eas6a97888e2"],
         ["6147054","eas6a97888e20"],
       ]);
+      await page.evaluate(()=>window.landscape());
+      const landscape=page.locator('ins[data-zoneid="6149582"]');
+      await landscape.waitFor({state:"attached"});
+      assert.equal(await landscape.getAttribute("class"),"eas6a97888e2");
+      assert.deepEqual(await landscape.evaluate(el=>({...el.dataset})),{
+        zoneid:"6149582",keywords:"keywords",sub:"123450000",blockAdTypes:"0",exAv:"name",
+      });
       assert.equal(loads,1);
       assert.deepEqual(errors,[]);
       console.log("Ad break",width,"all display zones, shared loader and spinner passed");

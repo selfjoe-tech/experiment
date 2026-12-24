@@ -7,6 +7,7 @@ import { creatorRatePer1000 } from "@/lib/creator-monetization-rates";
 
 export type VideoEarning = {
   mediaId: number;
+  publicId:string;
   title: string;
   durationSeconds: number | null;
   eligible: boolean;
@@ -66,11 +67,14 @@ export async function getEarnDashboard(): Promise<EarnDashboardData> {
 
   const verified = Boolean(profileResult.data?.verified);
   const rate = creatorRatePer1000(verified);
+  const {data:videoIds}=await admin.from("media").select("id,public_video_id").eq("owner_id",user.id).eq("media_type","video");
+  const publicIds=new Map((videoIds||[]).map(v=>[Number(v.id),v.public_video_id]));
   const videos: VideoEarning[] = ((videosResult.data ?? []) as Array<{
     media_id: number; title: string; duration_seconds: number | null;
     qualified_views: number; earned_usd: number; unpaid_usd: number;
   }>).map(row => ({
     mediaId: Number(row.media_id),
+    publicId:publicIds.get(Number(row.media_id))||String(row.media_id),
     title: row.title || "Untitled video",
     durationSeconds: row.duration_seconds === null ? null : amount(row.duration_seconds),
     eligible: row.duration_seconds !== null && Number(row.duration_seconds) >= 30,

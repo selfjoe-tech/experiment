@@ -1,5 +1,6 @@
 "use client";
 
+import {videoPath} from "@/lib/videoPath";
 import React, { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import {
@@ -93,7 +94,7 @@ function MediaTile({ value, onSelect, onImage }: {
   </div>;
 
   return value.mediaType === "video"
-    ? <a href={`/watch/${value.id}`} onClick={onSelect}
+    ? <a href={videoPath(value.id,value)} onClick={onSelect}
         className="group min-w-0 rounded-lg transition hover:brightness-110">
         {picture}{info}
       </a>

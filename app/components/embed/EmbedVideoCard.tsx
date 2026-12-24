@@ -1,6 +1,7 @@
 // app/components/embed/EmbedVideoCard.tsx
 "use client";
 
+import {videoPath} from "@/lib/videoPath";
 import Image from "next/image";
 import React, { useEffect, useRef, useState } from "react";
 import { Eye, Play, Volume2, VolumeX, EllipsisIcon } from "lucide-react";
@@ -136,7 +137,7 @@ export default function EmbedVideoCard({
         flex items-center justify-center
         bg-neutral-900 shadow-5xl overflow-hidden
       "
-      onClick={() => router.push(`/watch/${encodeURIComponent(mediaIdNum)}`)}
+      onClick={() => router.push(videoPath(mediaIdNum,video))}
     >
       <div className="relative h-full flex items-center justify-center text-white">
         {showSkeleton && (

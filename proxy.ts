@@ -75,6 +75,22 @@ export async function proxy(request: NextRequest) {
     }
   );
 
+  // Send old human and crawler links straight to the public watch page before
+  // React streams a response. Cloning preserves timestamps and referral parameters.
+  const legacy=/^\/watch\/([1-9][0-9]*)\/?$/.exec(path);
+  if(legacy && Number.isSafeInteger(Number(legacy[1])) && ["GET","HEAD"].includes(request.method)){
+    const {data}=await supabase.from("public_seo_media").select("public_video_id")
+      .eq("media_type","video").eq("id",Number(legacy[1])).maybeSingle();
+    if(data?.public_video_id){
+      const to=request.nextUrl.clone();
+      to.pathname="/watch/"+data.public_video_id;
+      const result=NextResponse.redirect(to,308);
+      result.headers.set("Cache-Control","private, no-store");
+      for(const cookie of supabaseResponse.cookies.getAll())result.cookies.set(cookie);
+      return result;
+    }
+  }
+
   // Refresh expired Auth tokens before Server Components and Server Actions run.
   // getClaims() validates the JWT without an additional Auth user lookup.
   await supabase.auth.getClaims();

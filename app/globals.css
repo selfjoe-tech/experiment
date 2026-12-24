@@ -449,3 +449,22 @@ html[data-video-menu-guard] video::-webkit-media-controls-download-button {
 .gc-open{animation:gc-open .65s ease-out}
 @keyframes gc-open{0%{transform:scale(.72) rotate(-3deg);opacity:0}70%{transform:scale(1.02)}}
 @media(prefers-reduced-motion:reduce){[data-ring],[data-plate],.gc-fx i,.gc-open{animation:none}.gc-fx.absolute i{opacity:1;top:40%}}
+
+/* Swap the video box dimensions inside the same player. Controls stay upright. */
+.gg-rotated-frame {
+  width: 100%;
+  min-width: 0;
+  container-type: size;
+  overflow: hidden;
+}
+.gg-rotated-frame > video {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 100cqh;
+  height: 100cqw;
+  max-width: none;
+  max-height: none;
+  object-fit: contain;
+  transform: translate(-50%, -50%) rotate(90deg);
+}
