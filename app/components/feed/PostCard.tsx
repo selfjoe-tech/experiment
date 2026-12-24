@@ -1,4 +1,5 @@
 "use client";
+import {videoPath} from "../../../lib/videoPath";
 import ExoDisplayAd from "../ads/ExoDisplayAd";
 import {zones} from "../ads/displayPlan";
 import {useHomeVideoAds} from "@/app/components/ads/useHomeVideoAds";
@@ -350,7 +351,7 @@ function PostCard({ post, viewerId, prioritizeImage = false, showSponsoredCard =
       </>}
       {previewEnded && post.type === "video" && videoDuration > 30 && <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 bg-black/75 px-5 text-center backdrop-blur-sm">
         <h3 className="text-xl font-semibold text-white">Keep watching</h3>
-        <a href={`/watch/${post.id}?s=30`} onClick={()=>noteInterest(viewerId,post.id,"open")} className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-3 text-sm font-semibold text-black transition hover:bg-white/90">
+        <a href={videoPath(post.id,post)+"?s=30"} onClick={()=>noteInterest(viewerId,post.id,"open")} className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-3 text-sm font-semibold text-black transition hover:bg-white/90">
           Watch full video <ArrowUpRight size={18}/>
         </a>
       </div>}
@@ -375,7 +376,7 @@ function PostCard({ post, viewerId, prioritizeImage = false, showSponsoredCard =
       <button type="button" aria-label="Comments" onClick={() => setCommentsOpen(true)} className="transition-transform hover:scale-110 active:scale-90"><MessageCircle size={26} strokeWidth={1.9}/></button>
       <button type="button" aria-label="Share and post options" onClick={() => {setOptionsMode(detail?"share":"options");setOptionsOpen(true);}} className="transition-transform hover:scale-110 active:scale-90"><Send size={25} strokeWidth={1.9}/></button>
       {post.type === "video" && (
-        <a href={`/watch/${post.id}`} onClick={()=>noteInterest(viewerId,post.id,"open")} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 text-[12px] font-semibold text-white transition hover:bg-white/20" aria-label="Watch full video">
+        <a href={videoPath(post.id,post)} onClick={()=>noteInterest(viewerId,post.id,"open")} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 text-[12px] font-semibold text-white transition hover:bg-white/20" aria-label="Watch full video">
           Watch full video <ArrowUpRight size={15} aria-hidden="true"/>
         </a>
       )}
@@ -445,7 +446,7 @@ function PostCard({ post, viewerId, prioritizeImage = false, showSponsoredCard =
     </Dialog>
 
     {detail&&downloadIndex!==null&&<CarouselDownloadDialog items={post.carouselItems||[]} id={post.id} username={post.username} initialIndex={downloadIndex} open onClose={()=>setDownloadIndex(null)}/>}
-    {optionsOpen && <VideoOptionsModal open={optionsOpen} onClose={() => setOptionsOpen(false)} mediaId={post.id} videoUrl={post.src} initialMode={optionsMode} presentation={detail?"carousel":"default"} sharePath={post.type === "video" ? `/watch/${post.id}` : post.type==="carousel"?`/carousel/${post.id}`:`/image/${post.id}`} allowEmbed={post.type === "video"} allowDownload={post.type === "image"} extraActions={detail?<button type="button" onClick={()=>{setOptionsOpen(false);setDownloadIndex(carouselIndex);}} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-4 text-sm hover:bg-white/10"><Download size={23}/>Download carousel items</button>:undefined}/>}
+    {optionsOpen && <VideoOptionsModal open={optionsOpen} onClose={() => setOptionsOpen(false)} mediaId={post.id} videoUrl={post.src} initialMode={optionsMode} presentation={detail?"carousel":"default"} sharePath={post.type === "video" ? videoPath(post.id,post) : post.type==="carousel"?`/carousel/${post.id}`:`/image/${post.id}`} allowEmbed={post.type === "video"} allowDownload={post.type === "image"} extraActions={detail?<button type="button" onClick={()=>{setOptionsOpen(false);setDownloadIndex(carouselIndex);}} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-4 text-sm hover:bg-white/10"><Download size={23}/>Download carousel items</button>:undefined}/>}
   </article>;
 }
 

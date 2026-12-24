@@ -123,7 +123,7 @@ function Placement({zone,tile,onDismiss}:Props){
   const label = recommendation ? "Sponsored recommendations" : "Sponsored";
   return (
     <aside aria-label={label} data-display-zone={zone} data-display-filled={filled || undefined}
-      className={tile ? "relative flex h-full w-full items-center justify-center overflow-hidden bg-[#18191e]"
+      className={zone===zones.watchLandscape?"w-full min-w-0 overflow-x-auto text-white "+(filled?"my-3":""):tile ? "relative flex h-full w-full items-center justify-center overflow-hidden bg-[#18191e]"
         : "w-full min-w-0 overflow-hidden text-white" + (filled && !recommendation ? " my-2 rounded-xl border border-white/10 bg-[#111216] p-2" : "")}>
       {filled && (
         <div className={tile ? "absolute inset-x-1 top-1 z-10 flex items-start justify-between"

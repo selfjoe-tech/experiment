@@ -1,5 +1,6 @@
 "use client";
 
+import {videoPath} from "../../../../lib/videoPath";
 import {useEffect, useRef, useState} from "react";
 import {ArrowLeft, Check, ExternalLink, Film, Loader2} from "lucide-react";
 import {BATCH_LIMIT, fetchClip, inspectPost, parsePostLinks, validTags, videoTags, type Clip} from "@/lib/xImport";
@@ -224,7 +225,7 @@ export default function LinkImporter({viewerId}: {viewerId:string}) {
               </div>
               <div className="min-w-0 flex-1 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                  {postId ? <a className="flex items-center gap-1 text-green-300" href={"/watch/" + postId} target="_blank" rel="noreferrer">
+                  {postId ? <a className="flex items-center gap-1 text-green-300" href={videoPath(postId,{description:caption,tags:labels})} target="_blank" rel="noreferrer">
                     <Check size={16}/> Published
                   </a> : <label className="flex items-center gap-2 font-medium">
                     <input type="checkbox" className="size-4 accent-blue-500" checked={checked}

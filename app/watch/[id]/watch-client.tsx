@@ -1,4 +1,8 @@
 "use client";
+import {videoPath} from "@/lib/videoPath";
+import {exploreCells,zones} from "@/app/components/ads/displayPlan";
+import ExoDisplayAd from "@/app/components/ads/ExoDisplayAd";
+import {useAdFree} from "@/app/components/RewardSession";
 import {useShare} from "@/app/components/Rewards";
 
 import { useEffect, useState } from "react";
@@ -32,7 +36,7 @@ function SuggestionCard({ video }: { video: Video }) {
   const [duration, setDuration] = useState<number | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const href = `/watch/${video.mediaId}`;
+  const href = videoPath(video.mediaId,video);
 
   const share=useShare();
   const copyLink = async () => {
@@ -93,6 +97,9 @@ function SuggestionCard({ video }: { video: Video }) {
 }
 
 function WatchRecommendations({ mediaId }: { mediaId: number }) {
+  const adFree=useAdFree();
+  const [dismissed,setDismissed]=useState<Set<string>>(()=>new Set());
+  const dismiss=(key:string)=>setDismissed(previous=>new Set(previous).add(key));
   const [videos, setVideos] = useState<Video[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -141,7 +148,12 @@ function WatchRecommendations({ mediaId }: { mediaId: number }) {
       </div>)}
     </div>}
     {!loading && !error && videos.length === 0 && <p className="py-6 text-xs text-white/45">No more videos available.</p>}
-    <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">{videos.map(video => <SuggestionCard key={video.mediaId} video={video}/>)}</div>
+    <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+      {!adFree && videos.length>0 && !dismissed.has("first") && <ExoDisplayAd zone={zones.explore} onDismiss={()=>dismiss("first")}/>}
+      {exploreCells(videos,"watch",dismissed).map(cell=>cell.type==="organic"?
+        <SuggestionCard key={cell.id} video={cell.media}/>:
+        adFree?null:<ExoDisplayAd key={cell.id} zone={zones.card} onDismiss={()=>dismiss(cell.id)}/>)}
+    </div>
     {error && <p role="alert" className="mt-3 text-xs text-rose-400">{error}</p>}
     {!loading && canLoadMore && !loadedExtra && <button type="button" onClick={() => void loadMoreOnce()} disabled={loadingMore}
       className="mt-6 flex w-full items-center justify-center gap-2 rounded-lg border border-white/20 px-4 py-3 text-sm font-semibold transition hover:bg-white/10 disabled:opacity-50">
@@ -234,6 +246,7 @@ export default function WatchClient({ mediaId, name, poster, startAtSeconds = 0 
                   className="mx-auto aspect-[9/16] max-w-none border border-white/10 shadow-[0_20px_90px_rgba(0,0,0,.55)] lg:aspect-auto lg:h-[min(82dvh,900px)] lg:max-w-none"
                   startAtSeconds={startAtSeconds}
                   isMuted={muted} toggleMute={() => setMuted(value => !value)}/>}
+            {!loading && !error && video && <ExoDisplayAd key={"landscape-"+mediaId} zone={zones.watchLandscape}/>}
             <h1 className="mt-4 text-base font-semibold break-words">{name}</h1>
             {video?.createdAt && !loading && !error && <time dateTime={video.createdAt} className="mt-3 block text-xs text-white/60">Published {exactPostDate(video.createdAt)}</time>}
           </section>
@@ -242,7 +255,7 @@ export default function WatchClient({ mediaId, name, poster, startAtSeconds = 0 
             <StaticPageAdPair key={mediaId} />
           </div>
         </div>
-        {Number.isSafeInteger(mediaId) && mediaId > 0 && <WatchRecommendations mediaId={mediaId}/>}
+        {Number.isSafeInteger(mediaId) && mediaId > 0 && <WatchRecommendations key={mediaId} mediaId={mediaId}/>}
       </div>
     </main>
   </div>;

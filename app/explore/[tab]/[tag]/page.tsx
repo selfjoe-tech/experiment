@@ -1,3 +1,4 @@
+import {videoPath} from "@/lib/videoPath";
 import {Topics} from "@/app/components/seo/Connections";
 import {PostLinks} from "@/app/components/seo/Discovery";
 import {Interactive} from "@/app/components/seo/PublicMode";
@@ -46,7 +47,7 @@ export default async function ExploreNicheTagPage({params}:Props){
  const schema=topic.posts.length>=1?{
   "@context":"https://schema.org","@type":"CollectionPage",name:topic.tag.label,
   url:canonical,mainEntity:{"@type":"ItemList",itemListElement:topic.posts.map((p,i)=>({
-   "@type":"ListItem",position:i+1,url:absolute(p.media_type==="video"?`/watch/${p.id}`:`/image/${p.id}`),
+   "@type":"ListItem",position:i+1,url:absolute(p.media_type==="video"?videoPath(p.id,p):`/image/${p.id}`),
   }))},
  }:null;
  return <>
@@ -58,7 +59,7 @@ export default async function ExploreNicheTagPage({params}:Props){
    <h2 className="mt-5 font-semibold">Latest uploads</h2>
    <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
     {topic.posts.map(p=>{
-     const href=p.media_type==="video"?`/watch/${p.id}`:`/image/${p.id}`;
+     const href=p.media_type==="video"?videoPath(p.id,p):`/image/${p.id}`;
      const img=publicHttps(publicMediaUrl(p.media_type==="video"?p.thumbnail_path:p.storage_path));
      return <a key={p.id} href={href} className="min-w-0 rounded-lg border border-white/10 p-2 text-sm transition hover:border-white/30">
       {img?<img src={img} alt={mediaCopy(p).title}

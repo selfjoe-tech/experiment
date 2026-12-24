@@ -1,3 +1,4 @@
+import {videoPath} from "@/lib/videoPath";
 import {createClient} from "@/lib/supabase/server";
 import {mediaCopy} from "@/lib/seo/metadata";
 
@@ -11,7 +12,7 @@ export function BrowseLinks(){
 type Post=Parameters<typeof mediaCopy>[0];
 export function PostLinks({posts}:{posts:Post[]}){
  return <ul className="grid gap-3 py-4 sm:grid-cols-2">
-  {posts.map(post=><li key={post.id}><a className="hover:underline" href={post.media_type==="image"?"/image/"+post.id:"/watch/"+post.id}>{mediaCopy(post).title}</a></li>)}
+  {posts.map(post=><li key={post.id}><a className="hover:underline" href={post.media_type==="image"?"/image/"+post.id:videoPath(post.id,post)}>{mediaCopy(post).title}</a></li>)}
  </ul>;
 }
 

@@ -1,3 +1,4 @@
+import {videoPath} from "@/lib/videoPath";
 import {Interactive} from "@/app/components/seo/PublicMode";
 import {notFound} from "next/navigation";
 import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
@@ -41,7 +42,7 @@ export default async function PublicMediaDirectory({
     {rows.map(row=>{
       const title=mediaCopy(row).title;
       const image=publicHttps(publicMediaUrl(kind==="video"?row.thumbnail_path:row.storage_path));
-      const href=absolute(`${kind==="video"?"/watch":"/image"}/${row.id}`);
+      const href=absolute(kind==="video"?videoPath(row.id,row):"/image/"+row.id);
       const owner=row.username;
       return <article key={row.id} className="min-w-0 overflow-hidden rounded-lg border border-white/[.09] bg-white/[.025]">
        <a href={href} className="block">

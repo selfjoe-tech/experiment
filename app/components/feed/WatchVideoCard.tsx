@@ -1,4 +1,6 @@
 "use client";
+import RotateVideo from "./RotateVideo";
+import {videoPath} from "../../../lib/videoPath";
 import {useAdFree} from "../RewardSession";
 import {StoryAvatar} from "@/app/components/stories/StoryProvider";
 
@@ -160,6 +162,8 @@ export default function WatchVideoCard({
 
   const cardRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [turnedId,setTurnedId]=useState<number|null>(null);
+  const rotated=turnedId===mediaIdNum;
   const adSlot = useRef<HTMLDivElement | null>(null);
   const allowWatchAds = !useAdFree() && watchAds && !isSponsored;
   const [placement, setPlacement] = useState<Placement | null>(
@@ -1141,7 +1145,7 @@ export default function WatchVideoCard({
           VIDEO
           ====================================================== */}
 
-      <div className="relative h-full w-full flex items-center justify-center">
+      <div className={"relative h-full w-full flex items-center justify-center"+(rotated?" gg-rotated-frame":"")}>
         {/* Skeleton */}
         {showSkeleton && (
           <div className="absolute inset-0 z-[1] bg-neutral-800 animate-pulse" />
@@ -1198,6 +1202,7 @@ export default function WatchVideoCard({
       )}
 
       <div className="contents" inert={inPreroll}>
+      {!isSponsored && !placement && <RotateVideo rotated={rotated} toggle={()=>setTurnedId(rotated?null:mediaIdNum)}/>}
       {/* ======================================================
           HEART BURST
           ====================================================== */}
@@ -1696,6 +1701,7 @@ export default function WatchVideoCard({
       {!isSponsored && (
         <div className="z-[200]">
           <VideoOptionsModal
+            sharePath={videoPath(mediaIdNum,video)}
             key={showBelow ? directMode : "options"}
             initialMode={showBelow ? directMode : "options"}
             open={optionsOpen}

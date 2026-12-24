@@ -1,4 +1,5 @@
 "use client";
+import {videoPath} from "@/lib/videoPath";
 import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -230,7 +231,7 @@ export default function HistoryClient({ initialTab }: { initialTab: HistoryTab }
                   {items.map((post) => (
                     <article key={post.id} className="group relative aspect-[4/5] min-w-0 overflow-hidden rounded-xl border border-white/[.08] bg-[#17181e]">
                       <a
-                        href={post.type === "video" ? `/watch/${post.id}` : post.type==="carousel"?`/carousel/${post.id}`:`/image/${post.id}`}
+                        href={post.type === "video" ? videoPath(post.id,post) : post.type==="carousel"?`/carousel/${post.id}`:`/image/${post.id}`}
                         aria-label={`View ${post.type} by @${post.username}`}
                         className="absolute inset-0 block outline-none focus-visible:ring-2 focus-visible:ring-pink-400"
                       >

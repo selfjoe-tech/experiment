@@ -21,19 +21,18 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-async function getVideoExample(): Promise<number | null> {
+async function getVideoExample(): Promise<string | null> {
   try {
     const supabase = await createClient();
     const { data, error } = await supabase.from("media")
-      .select("id")
+      .select("public_video_id")
       .eq("media_type", "video")
       .gte("duration_seconds", 30)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
     if (error) return null;
-    const id = Number(data?.id);
-    return Number.isSafeInteger(id) && id > 0 ? id : null;
+    return data?.public_video_id??null;
   } catch {
     return null;
   }
@@ -64,7 +63,7 @@ const steps = [
 
 export default async function MonetizationInfoPage() {
   const exampleId = await getVideoExample();
-  const exampleUrl = exampleId ? `https://goongram.com/watch/${exampleId}` : null;
+  const exampleUrl = exampleId ? `https://www.goongram.com/watch/${exampleId}` : null;
 
   return <div className="min-h-screen bg-[#0b0d10] text-white">
     <Interactive><DesktopShell /></Interactive>

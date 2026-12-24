@@ -1,3 +1,4 @@
+import {videoPath} from "@/lib/videoPath";
 import {cache} from "react";
 import {createClient} from "@/lib/supabase/server";
 import {mediaCopy,publicMediaUrl} from "@/lib/seo/public";
@@ -21,7 +22,7 @@ export default async function Trends({range}:{range:Range}){
  {!rows.length&&<p>No new videos in this period. <a className="underline" href="/videos">See all videos</a></p>}
  <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">{rows.map((r,i)=>{
  const img=publicMediaUrl(r.thumbnail_path);
- return <article key={r.id}><a href={"/watch/"+r.id}>{img&&<img src={img} alt="" loading="lazy" className="mb-2 aspect-video w-full rounded-xl object-cover"/>}
+ return <article key={r.id}><a href={videoPath(r.id,r)}>{img&&<img src={img} alt="" loading="lazy" className="mb-2 aspect-video w-full rounded-xl object-cover"/>}
  <span className="line-clamp-2 text-sm font-semibold">{i+1}. {mediaCopy(r).title}</span></a>
  {r.username&&<a className="text-xs text-blue-200" href={"/"+encodeURIComponent(r.username)}>@{r.username}</a>}</article>
  })}</div></main>

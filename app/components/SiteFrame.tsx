@@ -20,7 +20,7 @@ export default function SiteFrame({children,verifiedCrawler}:{children:ReactNode
   const adFree=useAdFree();
   const path = usePathname();
   const params = useParams();
-  const discoverable = /^\/(?:watch\/\d+|image\/\d+|trending(?:\/(?:daily|weekly|monthly))?|creators|videos|images|reels|download|monetization|explore\/(?:videos|images|creators|niches)(?:\/[\w-]+)?)?$/.test(path)
+  const discoverable = /^\/(?:watch\/(?:[a-z0-9]+-)*\d+|image\/\d+|trending(?:\/(?:daily|weekly|monthly))?|creators|videos|images|reels|download|monetization|explore\/(?:videos|images|creators|niches)(?:\/[\w-]+)?)?$/.test(path)
     || (typeof params?.username==="string" && path==="/"+params.username);
   const preview=discoverable?<PublicMode.Provider value={true}>{children}</PublicMode.Provider>:null;
   if(verifiedCrawler && preview)return preview;

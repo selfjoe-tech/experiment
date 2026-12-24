@@ -56,7 +56,7 @@ export default function AdBreakClient({ destination }: { destination: string }) 
         </header>
 
         <section aria-label="Sponsored placements" className="grid min-w-0 items-start gap-3 sm:grid-cols-2">
-          {Object.values(zones).map(zone => (
+          {[zones.primary,zones.secondary,zones.explore,zones.card,zones.recommendations].map(zone => (
             <div key={zone} className={zone === zones.recommendations ? "min-w-0 sm:col-span-2" : "min-w-0"}>
               <ExoDisplayAd zone={zone} />
             </div>

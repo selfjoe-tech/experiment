@@ -13,6 +13,7 @@ export const dynamic = "force-dynamic";
 type PageProps = { params: Promise<{ id: string }> };
 
 type DownloadVideo = {
+  publicId:string;
   id: number;
   title: string;
   description: string;
@@ -39,7 +40,7 @@ function safeFilename(title: string, id: number, storagePath: string) {
 async function getVideo(id: number): Promise<DownloadVideo | null> {
   const client = await createClient();
   const { data, error } = await client.from("media")
-    .select("id,media_type,title,description,storage_path,duration_seconds,owner:profiles!media_owner_id_fkey(username,avatar_url)")
+    .select("id,public_video_id,media_type,title,description,storage_path,duration_seconds,owner:profiles!media_owner_id_fkey(username,avatar_url)")
     .eq("id", id).eq("media_type", "video").maybeSingle();
   if (error || !data?.storage_path) return null;
 
@@ -58,6 +59,7 @@ async function getVideo(id: number): Promise<DownloadVideo | null> {
 
   return {
     id,
+    publicId:data.public_video_id,
     title,
     description: data.description || "",
     username,
@@ -99,7 +101,7 @@ export default async function DownloadVideoPage({ params }: PageProps) {
       <main className="mx-auto min-h-screen w-full max-w-[1440px] px-4 pb-28 pt-[82px] sm:px-7 lg:pl-[104px] lg:pr-7 lg:pt-10">
         <div className="mx-auto max-w-[1110px]">
           <div className="mb-7 flex items-center justify-between gap-3 border-b border-white/10 pb-5">
-            <a href={`/watch/${video.id}`} className="inline-flex items-center gap-2 text-[13px] text-white/65 transition hover:text-white">
+            <a href={`/watch/${video.publicId}`} className="inline-flex items-center gap-2 text-[13px] text-white/65 transition hover:text-white">
               <ArrowLeft size={17} />
               Back to video
             </a>
@@ -132,7 +134,7 @@ export default async function DownloadVideoPage({ params }: PageProps) {
                 <span className="inline-flex items-center gap-1.5"><Film size={14}/> Video</span>
                 {formatDuration(video.durationSeconds) &&
                   <span className="inline-flex items-center gap-1.5"><Play size={13}/> {formatDuration(video.durationSeconds)}</span>}
-                <a href={`/watch/${video.id}`} className="ml-auto inline-flex items-center gap-1 font-medium text-white/65 hover:text-white">
+                <a href={`/watch/${video.publicId}`} className="ml-auto inline-flex items-center gap-1 font-medium text-white/65 hover:text-white">
                   Full video <ArrowUpRight size={14}/>
                 </a>
               </div>
