@@ -1,45 +1,65 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { ArrowLeft, CheckCircle2, Download, Share, SquarePlus, Smartphone } from "lucide-react";
 import { usePwa } from "@/app/components/pwa/PwaProvider";
 
 export default function InstallApp() {
   const { ready, device, installed, canPrompt, install } = usePwa();
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const [manual, setManual] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
+
   const requestInstall = async () => {
-    if (busy) return;
+    if (pending.current) return;
+    if (device === "ios" && !canPrompt) {
+      setManual(true);
+      return;
+    }
+    const controller = new AbortController();
+    pending.current = controller;
     setBusy(true);
+    setManual(false);
     try {
-      const outcome = await install();
-      if (outcome !== "accepted") setMessage("You can also install using the browser menu below.");
-    } finally { setBusy(false); }
+      const result = await install(controller.signal);
+      if (result === "unavailable" && !controller.signal.aborted) {
+        setManual(true);
+      }
+    } finally {
+      pending.current = null;
+      setBusy(false);
+    }
   };
 
-  return <main className="min-h-dvh bg-[#0b0d10] px-5 py-6 text-white sm:px-8">
+  return <main className="min-h-dvh bg-[#0b0d10] px-4 py-3 text-white sm:px-8 sm:py-6">
     <div className="mx-auto max-w-md pb-[env(safe-area-inset-bottom)]">
-      <a href="/" data-skip-ad-break="true" className="inline-flex items-center gap-2 rounded-lg px-2 py-3 text-sm text-white/65 hover:text-white"><ArrowLeft size={18}/> Back to Goongram</a>
-      <section className="mt-7 rounded-3xl border border-white/10 bg-[#13151a] p-6 text-center sm:p-8">
-        <Image unoptimized src="/favicon.png" width={96} height={96} alt="Goongram" priority className="mx-auto h-24 w-24 rounded-3xl object-contain"/>
-        <h1 className="mt-5 text-3xl font-semibold tracking-tight">Download Goongram</h1>
-        <p className="mt-3 text-sm leading-6 text-white/60">Add the official web app to your home screen. No app store or APK required.</p>
-        {!ready ? <p role="status" className="mt-6 text-sm text-white/60">Checking installation options…</p> : installed ? (
+      <Link prefetch={false} href="/" data-skip-ad-break="true" className="inline-flex items-center gap-2 rounded-lg px-2 py-3 text-sm text-white/65 hover:text-white"><ArrowLeft size={18}/> Back to Goongram</Link>
+      <section className="mt-3 rounded-3xl border border-white/10 bg-[#13151a] p-5 text-center sm:mt-7 sm:p-8">
+        <Image unoptimized src="/favicon.png" width={96} height={96} alt="Goongram" priority className="mx-auto h-16 w-16 rounded-2xl object-contain sm:h-24 sm:w-24 sm:rounded-3xl"/>
+        <h1 className="mt-4 text-2xl font-semibold tracking-tight sm:text-3xl">Download Goongram</h1>
+        <p className="mt-3 text-sm leading-6 text-white/60">Add Goongram to your home screen.</p>
+        {installed ? (
           <div className="mt-6 rounded-xl border border-white/10 bg-white/[.04] p-4">
             <CheckCircle2 className="mx-auto text-pink-400" size={28}/>
             <p className="mt-2 text-sm font-semibold">Goongram is installed</p>
-            <a href="/" data-skip-ad-break="true" className="mt-4 block rounded-xl bg-pink-500 px-4 py-3 text-sm font-semibold">Open Goongram</a>
+            <Link prefetch={false} href="/" data-skip-ad-break="true" className="mt-4 block rounded-xl bg-pink-500 px-4 py-3 text-sm font-semibold">Open Goongram</Link>
           </div>
         ) : <>
-          {canPrompt && <button type="button" onClick={requestInstall} disabled={busy} className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-pink-500 px-4 py-3 text-sm font-semibold hover:bg-pink-400 disabled:opacity-60"><Download size={20}/>{busy ? "Opening installer…" : "Install Goongram"}</button>}
-          {!canPrompt && device !== "ios" && !message && (
-            <div role="status" className="mt-6 rounded-xl border border-sky-400/30 bg-sky-400/10 px-4 py-3 text-sm leading-6">
-              <p className="font-semibold">No install button? Open this page in Google Chrome.</p>
-              <p className="text-white/75">Use a regular tab outside Incognito. Already in Chrome? Follow the steps below.</p>
-            </div>
-          )}
-          {message && <p role="status" className="mt-3 text-xs text-white/60">{message}</p>}
+          <button type="button" onClick={requestInstall} disabled={busy} aria-busy={busy}
+            aria-describedby="install-status" data-testid="install-goongram"
+            className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-pink-500 px-4 py-3 text-sm font-semibold hover:bg-pink-400 disabled:opacity-70">
+            <Download size={20} aria-hidden="true"/>
+            {busy ? (canPrompt ? "Opening installer…" : "Checking installation…") : "Install Goongram"}
+          </button>
+          <p id="install-status" role="status" className="mt-3 text-sm leading-5 text-white/75">
+            {ready && !busy && (canPrompt ? (manual ? "Installation is ready. Tap Install Goongram." : null)
+              : device === "ios" ? (manual ? "In Safari, tap Share, then Add to Home Screen." : "iPhone and iPad use Safari’s Share menu.")
+              : manual ? "Chrome hasn’t offered direct installation yet. You can install from its menu."
+              : "Open this page in a regular Chrome tab outside Incognito. You can also install from the Chrome menu.")}
+          </p>
           <div className="mt-6 rounded-xl border border-white/10 bg-white/[.025] p-4 text-left">
             <h2 className="flex items-center gap-2 font-semibold"><Smartphone size={19}/>{device === "ios" ? "Install on iPhone or iPad" : device === "android" ? "Install on Android" : "Install on your device"}</h2>
             {device === "ios" ? <ol className="mt-4 space-y-4 text-sm text-white/75">
@@ -58,7 +78,7 @@ export default function InstallApp() {
             <p className="mt-4 border-t border-white/10 pt-3 text-xs leading-5 text-white/50">If you opened this link inside another app, copy the link and paste it into {device === "ios" ? "Safari" : "Chrome"}.</p>
           </div>
         </>}
-        <p className="mt-5 text-xs text-white/45">An internet connection is required. Existing accounts work in the app; you may need to sign in again.</p>
+        <p className="mt-5 text-xs text-white/45">You’ll need an internet connection. You can use your existing account.</p>
       </section>
       <p className="mt-5 text-center text-xs text-white/45">For adults aged 18 and over.</p>
     </div>
