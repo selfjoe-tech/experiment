@@ -12,19 +12,25 @@ function shorten(value: string, length: number) {
   const chars = Array.from(value);
   return chars.length <= length ? value : chars.slice(0,length-1).join("").trimEnd()+"…";
 }
+export function caption(value?:string|null) {
+ const text=clean(value).replace(/(?:https?:\/\/|www\.)\S+|\b(?:x\.com|twitter\.com|t\.co|redgifs\.com)\/\S+/gi," ")
+  .replace(/\b(?:source|original|via)\s*:?\s*$/i,"").replace(/^[\s|:–-]+|[\s|:–-]+$/g,"").replace(/\s+/g," ");
+ return /^(?:video|image|photo|post|clip|untitled|imported video)(?:\s*#?\d+)?$/i.test(text)?"":text;
+}
 export function mediaCopy(item: Item) {
-  const type = item.media_type === "image" ? "photo" : "video";
-  const owner = clean(item.username || item.owner?.username);
-  const tags = [...new Set((item.tags ?? []).map(t=>clean(t).replace(/^#+/,"")).filter(Boolean))].slice(0,3);
-  const seconds = Math.round(Number(item.duration_seconds));
-  const length = seconds > 0 && Number.isFinite(seconds) ? Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0") : "";
-  const by = owner ? "by @"+owner : "on "+BRAND;
-  const explicit = [item.title,item.description].map(clean).find(t=>t && !/^(video|image|photo)\s*#?\d+$/i.test(t));
-  const topic = tags.length ? shorten(tags.join(" · "),55) : type==="video"?"Video":"Photo";
-  const title = explicit ? shorten(explicit,96) : [topic,owner&&"@"+owner,length,"#"+item.id].filter(Boolean).join(" · ");
-  const date = item.created_at?.slice(0,10);
-  const summary = [type==="video"?"Watch":"View",length, type, by].filter(Boolean).join(" ");
-  const description = shorten([clean(item.description)||clean(item.title),summary+(date?" published "+date:"")+".",
-    tags.length?"Topics include "+tags.join(", ")+".":""].filter(Boolean).join(" "),240);
-  return {title,description};
+ const type=item.media_type==="image"?"photo":"video";
+ const creator=clean(item.username||item.owner?.username);
+ const by=creator?"by @"+creator:"on Goongram";
+ const tags=[...new Set((item.tags||[]).map(t=>caption(t).replace(/^#+/,"").replace(/[_-]+/g," ")).filter(Boolean))].slice(0,3);
+ const seconds=Math.round(Number(item.duration_seconds));
+ const duration=seconds>0&&Number.isFinite(seconds)?Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0"):"";
+ const date=item.created_at?.slice(0,10);
+ const copy=caption(item.description);
+ const heading=caption(item.title);
+ const topic=tags.length?shorten(tags.join(", "),48):"";
+ const base=topic?topic[0].toUpperCase()+topic.slice(1)+" "+type:type==="video"?"Video":"Photo";
+ const title=heading||copy?shorten(heading||copy,96):shorten(base+" "+by,73)+" · "+([duration,date].filter(Boolean).join(" · ")||"Post "+item.id);
+ const summary=(type==="video"?"Watch this "+(duration?duration+" ":""):"View this ")+type+" "+by+(date?" from "+date:"")+".";
+ const description=shorten([copy||heading,summary,topic?"Explore more posts tagged "+topic+".":""].filter(Boolean).join(" "),240);
+ return {title,description};
 }

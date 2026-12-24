@@ -1,4 +1,5 @@
 "use client";
+import {useAdFree} from "@/app/components/Rewards";
 
 import LoadingSpinner from "../ui/LoadingSpinner";
 
@@ -194,6 +195,6 @@ function AdAccessCheck({ children, preview }: { children: ReactNode; preview?: R
 
 export default function AdBlockGate({ children, preview }: { children: ReactNode; preview?: ReactNode }) {
   const pathname = usePathname();
-  if (process.env.NEXT_PUBLIC_ADBLOCK_GATE_DISABLED === "true" || isAdAccessExempt(pathname)) return <>{children}</>;
+  if (useAdFree() || process.env.NEXT_PUBLIC_ADBLOCK_GATE_DISABLED === "true" || isAdAccessExempt(pathname)) return <>{children}</>;
   return <AdAccessCheck preview={preview}>{children}</AdAccessCheck>;
 }

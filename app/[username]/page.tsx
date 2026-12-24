@@ -9,7 +9,7 @@ import { absolute, encodeUsername, getPublicProfile, getPublicCreatorMedia, seoE
 
 export const revalidate = 300;
 type Props = { params: Promise<{username:string}> };
-const RESERVED = new Set(["sitemap.xml","robots.txt","favicon.ico","api","auth","admin","upload","verify","saved","liked","earn","download","creators","image","watch","reels","explore","monetization","preferences","settings","ads","carousel"]);
+const RESERVED = new Set(["store","leaderboard","rewards","inventory","trending","sitemap.xml","robots.txt","favicon.ico","api","auth","admin","upload","verify","saved","liked","earn","download","creators","image","watch","reels","explore","monetization","preferences","settings","ads","carousel"]);
 const valid = (s:string) => /^[a-zA-Z0-9._]{1,40}$/.test(s) && !RESERVED.has(s.toLowerCase());
 
 async function movedProfile(username:string):Promise<string|null>{

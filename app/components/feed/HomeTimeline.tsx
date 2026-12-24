@@ -1,4 +1,5 @@
 "use client";
+import {useAdFree} from "@/app/components/Rewards";
 import {StoryTray} from "@/app/components/stories/StoryProvider";
 
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
@@ -30,6 +31,7 @@ function PostSkeleton() {
 }
 
 export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[]; viewerId: string | null } | null }) {
+  const adFree=useAdFree();
   const [adSession] = useState(createHomeAdSession);
   const hideFeedTabs = useAutoHideHeader();
   const [mode, setMode] = useState<HomeFeedMode>("forYou");
@@ -182,7 +184,7 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
               <a href="/auth/login" className="mt-6 inline-block rounded-lg bg-[#8ea4ff] px-5 py-2.5 text-sm font-semibold text-black">Log in</a>
             </div> : null}
             <div hidden={mode === "following" && !viewerId && viewerLoaded}>
-              <HomeAdContext.Provider value={adSession}>
+              <HomeAdContext.Provider value={adFree?null:adSession}>
                 {posts.map((post, index) => {
                   const slot = homeDisplaySlot(post.type, index + 1);
                   return (

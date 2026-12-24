@@ -34,6 +34,7 @@ export default async function PublicMediaDirectory({
    <nav aria-label="Media types" className="mb-6 flex gap-5 text-sm">
     <a className={kind==="video"?"text-white font-semibold":"text-white/50"} href="/videos">Videos</a>
     <a className={kind==="image"?"text-white font-semibold":"text-white/50"} href="/images">Images</a>
+    <a href="/trending">Trending</a>
     <a className="text-white/50" href="/creators">Creators</a>
    </nav>
    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">

@@ -1,4 +1,5 @@
 "use client";
+import {useShare} from "@/app/components/Rewards";
 
 import { useEffect, useState } from "react";
 import { ArrowLeft, Eye, Loader2, MoreVertical, Play, RefreshCw } from "lucide-react";
@@ -33,9 +34,10 @@ function SuggestionCard({ video }: { video: Video }) {
   const [copied, setCopied] = useState(false);
   const href = `/watch/${video.mediaId}`;
 
+  const share=useShare();
   const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(new URL(href, window.location.origin).toString());
+      await navigator.clipboard.writeText(share(new URL(href, window.location.origin).toString()));
       setCopied(true);
       setMenuOpen(false);
       window.setTimeout(() => setCopied(false), 2000);

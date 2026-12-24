@@ -1,3 +1,4 @@
+import {ForgetReferral} from "./Rewards";
 import Image from "next/image";
 import PolicyLinks, { policies } from "./PolicyLinks";
 
@@ -38,6 +39,7 @@ const pages = {
     title: "Cookies and browser storage",
     intro: "Goongram uses cookies and other storage on your device. A cookie can travel with a request to the site. Local storage and IndexedDB keep information in your browser.",
     sections: [
+      ["Optional referral credit", "A 30-day gg_owner cookie prevents members from referring themselves after sign-out. When you allow referral credit, we store a 30-day gg_visit cookie and local visit progress. We use a keyed network hash for up to 31 days to limit duplicate credit. We record verified signups and return milestones against your account. Inviting users see counts only. The referral record stays linked to your account for return milestones. You can withdraw tracking below."],
       ["Authentication and preferences", "Supabase authentication cookies keep your session available across Goongram and messages.goongram.com. Their lifetime depends on session renewal and sign-out. A preferences cookie remembers your display choices. On supported sign-in pages, your browser loads Google’s sign-in button. Google receives connection information such as your IP address and browser type and may use cookies on its own domains. Goongram sets a temporary security cookie to match the Google response to this browser. It expires after ten minutes or is cleared on successful Google sign-in. Email sign-in remains available."],
       ["Age confirmation and alerts", "The local storage entry goongram:age-18-confirmed:v1 remembers adult confirmation. The dm-alerts setting stores the message notification choice for your account on this browser. These settings can remain until you clear site data or change them."],
       ["Feed recommendations", "The gg_home_rotation_v1 cookie stores recent post identifiers for 30 minutes after each update to reduce repeats. Session storage records viewing, search and interaction signals used to personalize your feed during the browsing session."],
@@ -77,7 +79,7 @@ export default function PolicyPage({name}:{name:keyof typeof policies}){
         </section>)}
         {name==="privacy"&&<p className="mt-6"><a href="https://myaccount.google.com/connections" rel="noreferrer" className="text-[#9db4ff] underline">Manage Google Account connections</a></p>}
         <a className="mt-8 inline-block text-[#9db4ff] hover:underline" href={"mailto:contact@goongram.com?subject="+encodeURIComponent(name==="copyright"?"Copyright notice":policies[name])}>contact@goongram.com</a>
-      </article>
+      {name==="cookies"&&<ForgetReferral/>}</article>
       <footer className="border-t border-white/10 pt-6"><a href="/about" className="mb-3 inline-block text-sm text-white/80 hover:underline">About Goongram</a><PolicyLinks current={name}/></footer>
     </div>
   </main>;

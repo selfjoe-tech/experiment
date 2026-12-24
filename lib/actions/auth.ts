@@ -103,7 +103,7 @@ export async function signupAction(formData: FormData): Promise<AuthResult> {
   if (!username) {
     fieldErrors.username = "Username is required.";
   } else if (
-    username.length > 30 ||
+    ["store","leaderboard","rewards","inventory","trending"].includes(username.toLowerCase()) || username.length > 30 ||
     !USERNAME_REGEX.test(username)
   ) {
     fieldErrors.username =

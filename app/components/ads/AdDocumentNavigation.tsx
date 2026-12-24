@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 
 // Keep interstitial navigation restricted to content pages.
 function pageContainsPublisherAds(pathname: string): boolean {
-  const withoutAds = /^\/(?:api|_next|admin|auth|app|embed|earn|edit-profile|verify|upload|watermark|watermark-lab|preferences)(?:\/|$)/;
+  const withoutAds = /^\/(?:rewards|inventory|store|leaderboard|api|_next|admin|auth|app|embed|earn|edit-profile|verify|upload|watermark|watermark-lab|preferences)(?:\/|$)/;
   return !withoutAds.test(pathname);
 }
 
