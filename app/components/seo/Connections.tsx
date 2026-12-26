@@ -1,6 +1,8 @@
 import {createClient} from "@/lib/supabase/server";
-import {PostLinks} from "./Discovery";
-import type {PublicMedia} from "@/lib/seo/public";
+import WatchThumbnail from "@/app/components/feed/WatchThumbnail";
+import {videoPath} from "@/lib/videoPath";
+import {caption} from "@/lib/seo/metadata";
+import {publicHttps, publicMediaUrl, type PublicMedia} from "@/lib/seo/public";
 
 export async function Topics({tags,skip=""}:{tags:string[];skip?:string}){
  const unique=[...new Set(tags)].filter(t=>typeof t==="string"&&t.length<=90).slice(0,40);
@@ -11,12 +13,30 @@ export async function Topics({tags,skip=""}:{tags:string[];skip?:string}){
 }
 export async function Connections({video}:{video:PublicMedia}){
  const tags=(video.tags||[]).filter(t=>/^[\p{L}\p{N} _-]{1,80}$/u.test(t)).slice(0,5);
- const q=(await createClient()).from("public_seo_media").select("id,media_type,username,title,description,tags,duration_seconds,created_at")
+ const q=(await createClient()).from("public_seo_media").select("id,public_video_id,thumbnail_path,username,title,description,tags,duration_seconds,view_count,created_at")
  .eq("media_type","video").neq("id",video.id);
  const {data}=await (tags.length?q.overlaps("tags",tags):q.eq("username",video.owner?.username||"")).order("created_at",{ascending:false}).limit(6);
- return <section className="mx-auto max-w-5xl px-5 pb-24 text-sm text-blue-200 lg:pl-28">
+ return <section className="mx-auto w-full max-w-[1100px] overflow-x-hidden px-4 pb-24 text-sm text-blue-200 lg:pl-[92px]">
  <div className="flex flex-wrap gap-4">{video.owner?.username&&<a href={"/"+encodeURIComponent(video.owner.username)}>More by @{video.owner.username}</a>}<a href="/trending">Trending videos</a></div>
  <Topics tags={video.tags||[]}/>
- {!!data?.length&&<><h2 className="mt-6 text-lg font-semibold text-white">Related videos</h2><PostLinks posts={data}/></>}
+ {!!data?.length && <div className="mt-6 border-t border-white/10 pt-6 text-white">
+  <h2 className="mb-5 text-lg font-semibold">Related videos</h2>
+  <ul className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
+   {data.map(post => {
+    const title = caption(post.title) || caption(post.description) ||
+      post.tags?.slice(0,3).join(" · ") || (post.username ? "Video by @"+post.username : "Watch video");
+    return <li key={post.id} className="min-w-0">
+     <a href={videoPath(post.id,post)} className="group block rounded-xl focus-visible:outline-2 focus-visible:outline-blue-400">
+      <WatchThumbnail poster={publicHttps(publicMediaUrl(post.thumbnail_path))} seconds={post.duration_seconds}/>
+      <span className="mt-2 line-clamp-2 break-words font-medium leading-5 group-hover:underline">{title}</span>
+      <span className="mt-1 flex items-center gap-2 text-xs text-white/60">
+       {post.username && <span className="truncate">@{post.username}</span>}
+       {post.view_count != null && <span className="shrink-0">{Number(post.view_count).toLocaleString("en")} views</span>}
+      </span>
+     </a>
+    </li>;
+   })}
+  </ul>
+ </div>}
  </section>
 }

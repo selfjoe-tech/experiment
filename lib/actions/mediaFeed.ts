@@ -589,7 +589,7 @@ export async function fetchWatchSuggestions(options: {
   const session = readInterests(viewer);
   const affinity = await loadHomeAffinity(supabase,viewer,session);
   const baseQuery = () => {
-    let q = supabase.from("media").select(`id,owner_id,storage_path,title,description,like_count,view_count,created_at,tags,
+    let q = supabase.from("media").select(`id,owner_id,storage_path,thumbnail_path,duration_seconds,title,description,like_count,view_count,created_at,tags,
       owner:profiles!media_owner_id_fkey(id,username,avatar_url,verified)`)
       .eq("media_type","video").not("storage_path","is",null);
     if(excluded.length)q=q.not("id","in","("+excluded.join(",")+")");
@@ -612,6 +612,7 @@ export async function fetchWatchSuggestions(options: {
   return rows.map(row=>{
     const owner=Array.isArray(row.owner)?row.owner[0]:row.owner;
     return {id:String(row.id),mediaId:Number(row.id),src:buildPublicUrl(row.storage_path),
+      poster:row.thumbnail_path?buildPublicUrl(row.thumbnail_path):undefined,durationSeconds:row.duration_seconds,
       title:row.title??"",description:row.description??"",username:owner?.username??"unknown",
       avatar:owner?.avatar_url??"/avatar-placeholder.png",ownerId:owner?.id,verified:Boolean(owner?.verified),
       likes:Number(row.like_count??0),views:Number(row.view_count??0),hashtags:row.tags??[],createdAt:row.created_at} satisfies Video;
