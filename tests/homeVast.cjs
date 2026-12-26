@@ -50,7 +50,7 @@ module.exports = async function homeVast(page, requests, scenario) {
     `},
     plugins:[{name:"stubs",setup(build){
       build.onResolve({filter:/^(@\/|next\/|lucide-react|\.\.\/(icons|skeletons)\/)/},({path})=>{
-        if (/\/(useReelAds|useHomeVideoAds|HomeCarousel|carouselDownloads)$/.test(path)) return;
+        if (/\/(useReelAds|useHomeVideoAds|HomeCarousel|carouselDownloads|homeRotation)$/.test(path)) return;
         return {namespace:"mock",path};
       });
       build.onLoad({filter:/.*/,namespace:"mock"},()=>({contents:`
