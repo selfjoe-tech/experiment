@@ -468,3 +468,17 @@ html[data-video-menu-guard] video::-webkit-media-controls-download-button {
   object-fit: contain;
   transform: translate(-50%, -50%) rotate(90deg);
 }
+
+/* Skip offscreen Home card layout and painting on phones. The browser
+   remembers the actual height once measured, including expanded captions. */
+@media (max-width: 1023px) {
+  .home-post-list > article {
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto min(820px, calc(125vw + 135px));
+  }
+  .home-timeline .home-post-list > article [class*="backdrop-blur"],
+  .home-timeline > header, .home-timeline > nav[data-mobile-nav-visible] {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

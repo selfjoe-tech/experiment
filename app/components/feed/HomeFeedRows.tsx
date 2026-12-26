@@ -1,6 +1,6 @@
 "use client";
 
-import {useCallback, useContext, useState} from "react";
+import {memo, useCallback, useContext, useState} from "react";
 import type {HomePost} from "@/lib/actions/homeFeed";
 import {HomeAdContext, HomeFallbackContext, HomePositionContext} from "../ads/useHomeVideoAds";
 import {homeBreakDue, outstreamZone, zones} from "../ads/displayPlan";
@@ -32,7 +32,7 @@ function AfterPair({after, next, viewerId}: {
   </>;
 }
 
-export default function HomeFeedRows({posts, viewerId}: Props) {
+function HomeFeedRows({posts, viewerId}: Props) {
   const rows = [];
   for (let index = 0; index < posts.length; index++) {
     const post = posts[index];
@@ -46,3 +46,5 @@ export default function HomeFeedRows({posts, viewerId}: Props) {
   }
   return <>{rows}</>;
 }
+
+export default memo(HomeFeedRows);

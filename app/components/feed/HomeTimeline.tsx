@@ -160,14 +160,14 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
 
 
 
-  return <div className="min-h-screen overflow-x-hidden lg:overflow-visible bg-[#0b0d10] text-white">
+  return <div className="home-timeline min-h-screen overflow-x-hidden lg:overflow-visible bg-[#0b0d10] text-white">
     <DesktopShell/>
     <MobileChrome/>
     <div className="h-[58px] lg:hidden" aria-hidden="true"/>
     <main className="min-h-screen pb-[calc(76px+env(safe-area-inset-bottom))] pt-0 lg:pb-0 lg:pl-[204px] xl:pl-[244px] lg:pt-0">
       <div className="mx-auto flex w-full max-w-[1040px] flex-col items-center gap-4 px-0 pt-0 sm:px-6 lg:grid lg:max-w-none lg:grid-cols-[minmax(0,1fr)_minmax(368px,38%)] lg:items-start lg:gap-0 lg:px-0">
         <section className="order-2 min-w-0 w-full max-w-[480px] lg:order-1 lg:mx-auto lg:max-w-[600px] lg:px-4 lg:pb-20 xl:px-7">
-          <div className={`sticky top-[58px] z-30 border-b border-white/10 bg-[#0b0d10]/95 px-4 pb-2 pt-3 backdrop-blur-xl transition-all duration-300 sm:px-0 lg:top-0 ${hideFeedTabs ? "pointer-events-none -translate-y-full opacity-0" : "translate-y-0 opacity-100"}`}>
+          <div className={`sticky top-[58px] z-30 border-b border-white/10 bg-[#0b0d10] lg:bg-[#0b0d10]/95 px-4 pb-2 pt-3 lg:backdrop-blur-xl transition-[transform,opacity,translate] duration-300 sm:px-0 lg:top-0 ${hideFeedTabs ? "pointer-events-none -translate-y-full opacity-0" : "translate-y-0 opacity-100"}`}>
             <div className="flex items-center gap-7 text-sm">
               <button type="button" className={`relative pb-3 font-semibold transition-colors ${mode === "forYou" ? "text-white" : "text-white/45 hover:text-white"}`} onClick={() => setMode("forYou")}>For you{mode==="forYou"&&<span className="absolute inset-x-0 bottom-0 h-[2px] bg-white"/>}</button>
               <button type="button" className={`relative pb-3 font-semibold transition-colors ${mode === "following" ? "text-white" : "text-white/45 hover:text-white"}`} onClick={() => setMode("following")}>Following{mode==="following"&&<span className="absolute inset-x-0 bottom-0 h-[2px] bg-white"/>}</button>
@@ -181,7 +181,7 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
               <h2 className="text-lg font-semibold">See posts from people you follow</h2><p className="mt-2 text-sm text-white/50">Log in to view your following feed.</p>
               <a href="/auth/login" className="mt-6 inline-block rounded-lg bg-[#8ea4ff] px-5 py-2.5 text-sm font-semibold text-black">Log in</a>
             </div> : null}
-            <div hidden={mode === "following" && !viewerId && viewerLoaded}>
+            <div className="home-post-list" hidden={mode === "following" && !viewerId && viewerLoaded}>
               <HomeAdContext.Provider value={adFree?null:adSession}>
                 <HomeFeedRows posts={posts} viewerId={viewerId}/>
               </HomeAdContext.Provider>

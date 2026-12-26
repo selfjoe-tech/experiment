@@ -1,5 +1,6 @@
 "use client";
 
+import { homeViewerState } from "@/lib/homeViewerState";
 import { createClient } from "@/lib/supabase/client";
 import { getUserPreferencesFromCookies } from "@/lib/actions/auth";
 import { rankHome, HOME_CONFIG, type HomeRotation } from "@/lib/homeRanking";
@@ -27,6 +28,8 @@ export type HomePost = {
   likes: number;
   views: number;
   likedByMe: boolean;
+  bookmarkedByMe?: boolean;
+  followedByMe?: boolean;
   createdAt: string;
   /** Original uploaded video duration, not the 30-second Home feed preview. */
   durationSeconds: number | null;
@@ -115,10 +118,9 @@ export async function fetchHomeFeedBatch(options: {
     data = result.data;
   } else {
     const eligible = () => {
-      let q = preferences.length === 1 ? baseQuery().eq("audience", preferences[0])
+      const q = preferences.length === 1 ? baseQuery().eq("audience", preferences[0])
         : baseQuery().in("audience", preferences);
-      if (excludeIds.length) q = q.not("id", "in", `(${excludeIds.join(",")})`);
-      return q;
+      return excludeIds.length ? q.not("id", "in", `(${excludeIds.join(",")})`) : q;
     };
     const affinity = await loadHomeAffinity(supabase,userId,readInterests(userId));
     const cutoff=new Date(Date.now()-HOME_CONFIG.maxAgeDays*86400000).toISOString();
@@ -159,16 +161,8 @@ export async function fetchHomeFeedBatch(options: {
     } | null;
   }>;
 
-  let likedIds = new Set<number>();
-  if (userId && rows.length) {
-    const { data: likes, error: likesError } = await supabase
-      .from("media_likes")
-      .select("media_id")
-      .eq("user_id", userId)
-      .in("media_id", rows.map((row) => row.id));
-    if (likesError) console.warn("Could not load like state:", likesError.message);
-    else likedIds = new Set((likes ?? []).map((item) => Number(item.media_id)));
-  }
+  const flags = await homeViewerState(supabase, userId, rows.map(row => Number(row.id)),
+    rows.map(row => row.owner?.id));
 
   return rows
     .filter((row) => row.storage_path && (row.media_type === "image" || row.media_type === "video" || (row.media_type === "carousel" && parseCarouselItems(row.carousel_items).length>1)))
@@ -186,7 +180,7 @@ export async function fetchHomeFeedBatch(options: {
       verified: Boolean(row.owner?.verified),
       likes: Number(row.like_count ?? 0),
       views: Number(row.view_count ?? 0),
-      likedByMe: likedIds.has(Number(row.id)),
+      ...flags(Number(row.id), row.owner?.id),
       createdAt: row.created_at,
       durationSeconds: row.duration_seconds == null ? null : Number(row.duration_seconds),
       hashtags: row.tags ?? [],
