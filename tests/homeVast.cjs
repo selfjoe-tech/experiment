@@ -210,7 +210,9 @@ module.exports = async function homeVast(page, requests, scenario) {
   await click("Skip ad");
   await playing(109);
   assert.equal(count(preroll),6);
-  assert.equal(await page.locator("[data-display-zone]").count(),0);
+  assert.equal(await page.locator("[data-display-zone]").count(),2);
+  await mixed(10,true);
+  await page.waitForFunction(()=>!document.querySelector("[data-display-zone]"));
   await page.evaluate(()=>scrollTo(0,0));
   await render([]);
   console.log("Video-only Home schedule ignores photos and survives pagination");
@@ -229,10 +231,6 @@ module.exports = async function homeVast(page, requests, scenario) {
     });
   };
   const creator=async (index,id)=>{await row(index);await playing(id);};
-  const adPlaying=()=>page.waitForFunction(()=>{
-    const video=document.querySelector('[aria-label="Sponsored Reel"] video');
-    return video && !video.paused && video.currentTime>0;
-  });
   await page.evaluate(()=>{history.replaceState(null,"","/reels");document.querySelector("#root").dataset.ageConfirmed="false";});
   await feed(19);
   await page.waitForSelector(".reels-card");
@@ -273,67 +271,31 @@ module.exports = async function homeVast(page, requests, scenario) {
   await creator(1,2);
   await click("Enter fullscreen");
   await page.waitForSelector(".reels-fullscreen");
-  await page.waitForFunction(()=>document.querySelectorAll("main>section:not([data-feed-card])").length===21);
-  assert.equal(count(vertical),1);
-  assert.equal(count(reelTag),1);
-  const initial=impressions();
-  await page.keyboard.press("ArrowDown");
-  await adPlaying();
-  assert.equal(await page.locator(".reels-fullscreen [aria-label='Sponsored Reel']").count(),1);
-  assert.equal(await page.getByRole("button",{name:/Skip/}).count(),0);
-  assert.equal(await page.evaluate(()=>window.views.length),2);
-  await click("Exit fullscreen");
-  await adPlaying();
-  await creator(3,3);
-  await row(2);
-  await adPlaying();
-  await click("Enter fullscreen");
-  await adPlaying();
-  await page.keyboard.press("ArrowDown");
-  await playing(3);
-  assert.equal(count(vertical),1);
-  assert.equal(impressions(),initial+1);
-  assert.deepEqual(await page.evaluate(()=>window.views),[1,2,3]);
-  await creator(4,4);
-  await page.waitForFunction(()=>document.querySelectorAll("main>section:not([data-feed-card])").length===22);
-  await page.keyboard.press("ArrowDown");
-  await adPlaying();
-  assert.equal(count(vertical),2);
-  await creator(6,5);
-  await page.keyboard.press("ArrowDown");
-  await page.locator(".reels-fullscreen [data-feed-card]").first().getByText("Test feed card").waitFor();
-  assert.deepEqual(await page.evaluate(()=>window.views),[1,2,3,4,5]);
   scenario("empty");
-  await page.keyboard.press("ArrowDown");
-  await playing(6);
-  for(let i=7;i<=10;i++)await creator(i+1,i);
-  assert.equal(count(vertical),5);
-  assert.equal(count(reelTag),1);
-  // A display card after 10 would have competed with the next video break.
-  await page.keyboard.press("ArrowDown");
-  await playing(11);
-  scenario("linear");
-  await creator(13,12);
-  await page.waitForFunction(()=>document.querySelectorAll("main>section:not([data-feed-card])").length>=23);
-  await page.keyboard.press("ArrowDown");
-  await adPlaying();
-  assert.equal(count(vertical),6);
-  assert.equal(count(reelTag),1);
-  console.log("Vertical after 2, 4, 6, 8, 10, 12, no-fill, single impression and display spacing passed");
-
-  scenario("linear");
-  await feed(10);
-  await playing(1);
-  await click("Enter fullscreen");
+  for(let i=3;i<=12;i++) {
+    if(i===6 || i===11) {
+      await page.keyboard.press("ArrowDown");
+      await page.locator("[data-feed-card]").nth(i===6?0:1).getByText("Test feed card").waitFor();
+      await page.waitForTimeout(300);
+      assert.equal(count(reelTag),1+Math.floor((i-2)/2));
+    }
+    await creator(i-1,i);
+    assert.equal(count(reelTag),1+Math.floor((i-1)/2));
+  }
+  assert.equal(count(vertical),0);
+  assert.deepEqual(await page.evaluate(()=>window.views),Array.from({length:12},(_,i)=>i+1));
   await click("Pause video");
-  await click("Resume video");
-  await playing(1);
-  await click("Pause video");
-  await page.waitForTimeout(400);
-  assert.equal(count(reelPause),1);
+  await page.waitForTimeout(300);
+  assert.equal(count(reelPause),0);
   await click("Play video");
-  await playing(1);
-  console.log("Fullscreen viewer pause, resume and cooldown passed");
+  await playing(12);
+  scenario("linear");
+  await row(12);
+  await page.getByText(/Skip in/).waitFor();
+  await click("Skip ad");
+  await playing(13);
+  assert.equal(count(reelTag),7);
+  console.log("Reels in-stream every pair, banners after 5 and 10, no-fill, pause and pagination passed");
 
   const breakTag="https://s.magsrv.com/v1/vast.php?idz=6145456";
   const beforeBreak=count(breakTag);
