@@ -6,10 +6,11 @@ import {useAdFree} from "@/app/components/RewardSession";
 import {useShare} from "@/app/components/Rewards";
 
 import { useEffect, useState } from "react";
-import { ArrowLeft, Eye, Loader2, MoreVertical, Play, RefreshCw } from "lucide-react";
+import { ArrowLeft, Eye, Loader2, MoreVertical, RefreshCw } from "lucide-react";
 import type { Video } from "@/app/components/feed/types";
 import { relativePostTime, exactPostDate } from "@/lib/postTime";
 import { fetchVideoById, fetchWatchSuggestions, registerView } from "@/lib/actions/mediaFeed";
+import WatchThumbnail from "@/app/components/feed/WatchThumbnail";
 import WatchVideoCard from "@/app/components/feed/WatchVideoCard";
 import WatchDesktopShell from "@/app/components/feed/layout/WatchDesktopShell";
 import WatchMobileChrome from "@/app/components/feed/layout/WatchMobileChrome";
@@ -21,19 +22,8 @@ const MORE_SUGGESTIONS = 6;
 const compact = (count: number) =>
   new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 })
     .format(Number.isFinite(count) ? count : 0);
-const formatDuration = (duration: number) => {
-  if (!Number.isFinite(duration)) return "";
-  const seconds = Math.floor(duration);
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  const h = Math.floor(m / 60);
-  return h > 0
-    ? `${h}:${String(m % 60).padStart(2, "0")}:${String(s).padStart(2, "0")}`
-    : `${m}:${String(s).padStart(2, "0")}`;
-};
 
 function SuggestionCard({ video }: { video: Video }) {
-  const [duration, setDuration] = useState<number | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const href = videoPath(video.mediaId,video);
@@ -52,20 +42,7 @@ function SuggestionCard({ video }: { video: Video }) {
 
   return <article className="group relative min-w-0 overflow-visible bg-black text-white">
     <a href={href} className="block overflow-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-pink-500" aria-label={`Watch ${video.title || video.description || "video"}`}>
-      <div className="relative aspect-video w-full overflow-hidden bg-[#18191d]">
-        <video src={video.src} preload="metadata" playsInline muted
-          className="h-full w-full object-cover transition-opacity duration-200 group-hover:opacity-90"
-          onLoadedMetadata={e => setDuration(e.currentTarget.duration)}
-          onMouseEnter={e => { void e.currentTarget.play().catch(() => {}); }}
-          onMouseLeave={e => { e.currentTarget.pause(); e.currentTarget.currentTime = 0; }}
-          aria-hidden="true" />
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/15 opacity-0 transition-opacity group-hover:opacity-100">
-          <Play size={30} className="fill-white text-white drop-shadow-lg" />
-        </div>
-        {duration !== null && <span className="absolute bottom-1.5 right-1.5 rounded-sm bg-black/85 px-1.5 py-0.5 text-[11px] tabular-nums text-white">
-          {formatDuration(duration)}
-        </span>}
-      </div>
+      <WatchThumbnail poster={video.poster} seconds={video.durationSeconds} preview={video.src}/>
     </a>
     <div className="relative px-0.5 pb-2 pt-2">
       <div className="flex items-center justify-between gap-2 pr-6 text-[11px]">

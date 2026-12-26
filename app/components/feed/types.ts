@@ -8,6 +8,7 @@ export type Video = {
   createdAt?: string | null;
   src: string;
   poster?: string;
+  durationSeconds?: number | null;
   type?: "video";
   title: string;
   description: string;
