@@ -12,7 +12,7 @@ import {
   fetchHomeFeedBatch,
   type HomeFeedMode, type HomePost,
 } from "@/lib/actions/homeFeed";
-import { HOME_ROTATION_COOKIE, parseHomeRotation, mergeHomeRotation } from "@/lib/homeRotation";
+import { readRotation, rememberRotation } from "@/lib/homeRotation";
 import { readInterests } from "@/lib/client/homeInterests";
 import { getUserIdFromCookies } from "@/lib/actions/auth";
 import { useAutoHideHeader } from "@/app/hooks/useAutoHideHeader";
@@ -50,17 +50,6 @@ export default function HomeTimeline({ initial }: { initial?: { mixSeed?: number
   const creatorCounts = useRef(new Map<string,number>());
   const countedPosts = useRef(new Set<number>());
   const previousCreator = useRef<string | undefined>(undefined);
-  const recentIds = useRef<number[]>([]);
-  const rotationLoaded = useRef(false);
-  const rememberedFirstBatch = useRef(false);
-
-  const readRotation = useCallback(() => {
-    if (!rotationLoaded.current) {
-      try { recentIds.current = parseHomeRotation(document.cookie.split(";").map(v=>v.trim()).find(v=>v.startsWith(HOME_ROTATION_COOKIE+"="))?.split("=")[1]); } catch { recentIds.current=[]; }
-      rotationLoaded.current=true;
-    }
-    return recentIds.current;
-  }, []);
   const rememberBatch = useCallback((batch:HomePost[]) => {
     if (!batch.length) return;
     for (const post of batch) {
@@ -70,16 +59,12 @@ export default function HomeTimeline({ initial }: { initial?: { mixSeed?: number
       creatorCounts.current.set(creator,(creatorCounts.current.get(creator)||0)+1);
       previousCreator.current=creator;
     }
-    if (rememberedFirstBatch.current) return;
-    rememberedFirstBatch.current=true;
-    const ids=mergeHomeRotation(batch.map(p=>p.id),readRotation());
-    try { document.cookie=`${HOME_ROTATION_COOKIE}=${ids.join(".")}; Path=/; Max-Age=1800; SameSite=Lax${location.protocol==="https:"?"; Secure":""}`; } catch {}
-  }, [readRotation]);
+    rememberRotation(batch.map(p=>p.id));
+  }, []);
 
   useEffect(() => {
-    readRotation();
     if (initial) rememberBatch(initial.posts);
-  }, [initial,readRotation,rememberBatch]);
+  }, [initial,rememberBatch]);
 
   useEffect(() => {
     if (initial) return;
@@ -115,7 +100,7 @@ export default function HomeTimeline({ initial }: { initial?: { mixSeed?: number
         setLoading(false);
       }
     }
-  }, [readRotation,rememberBatch,mixSeed]);
+  }, [rememberBatch,mixSeed]);
 
   useEffect(() => {
     if (!viewerLoaded) return;
@@ -132,8 +117,6 @@ export default function HomeTimeline({ initial }: { initial?: { mixSeed?: number
     creatorCounts.current.clear();
     countedPosts.current.clear();
     previousCreator.current=undefined;
-    rememberedFirstBatch.current=false;
-    rotationLoaded.current=false;
     loadingRef.current = false;
     moreRef.current = true;
     setMore(true);

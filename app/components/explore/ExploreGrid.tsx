@@ -1,5 +1,7 @@
 // app/components/explore/ExploreGrid.tsx
 "use client";
+import ExploreStream from "./ExploreStream";
+import {createFeedAdSchedule} from "../ads/feedAdSchedule";
 import {useAdFree} from "../RewardSession";
 
 import React, {
@@ -35,6 +37,7 @@ type TabKey = "gifs" | "images" | "creators" | "niches";
 
 type Props = {
   tab: TabKey;
+  suspended?: boolean;
   sortBy: SortKey;
   onVideoClick: (video: Extract<ExploreItem, {type: "gif" | "video"}>, index: number, items: ExploreItem[]) => void;
 
@@ -44,7 +47,9 @@ type Props = {
 
 
 
-export default function ExploreGrid({ onVideoClick, tab, sortBy, fetcher }: Props) {
+export default function ExploreGrid({ onVideoClick, tab, sortBy, fetcher, suspended = false }: Props) {
+  // The organic index chooses the placement. Visibility order and display ads never advance it.
+  const [streams] = useState(() => createFeedAdSchedule(() => true));
   const [items, setItems] = useState<ExploreItem[]>([]);
   const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -308,12 +313,11 @@ export default function ExploreGrid({ onVideoClick, tab, sortBy, fetcher }: Prop
             if (cell.type === "ad") return reservedAdCell;
             if (cell.type === "card") return sponsoredTile(cell.id);
             const {media: m, index} = cell;
-            return (
+            const renderTile = (preview: React.ReactNode) => (
             <button type="button" className={tile}
               aria-label={`Play video, ${m.views ?? 0} views`}
               onClick={()=>onVideoClick(m,index,mediaItems)}>
-              <GridVideoPreview src={m.src} cacheKey={`media-${m.id}`} className="h-full w-full"
-                hoverPlay/>
+              {preview}
               <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/65 to-transparent"/>
               <div className="pointer-events-none absolute bottom-2 left-2 flex items-center gap-1 text-[11px] font-semibold text-white drop-shadow">
                 <Play size={12} fill="currentColor"/> {(m.views ?? 0).toLocaleString()}
@@ -323,6 +327,10 @@ export default function ExploreGrid({ onVideoClick, tab, sortBy, fetcher }: Prop
               </div>
             </button>
             );
+            if (!adFree && !suspended && (index + 1) % 5 === 0) {
+              return <ExploreStream id={m.id} src={m.src} schedule={streams} renderTile={renderTile}/>;
+            }
+            return renderTile(<GridVideoPreview src={m.src} cacheKey={`media-${m.id}`} className="h-full w-full" hoverPlay/>);
           }}
         /> :
         <VirtualizedSquareGrid

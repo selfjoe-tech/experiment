@@ -186,7 +186,7 @@ const [initialOverlayIndex, setInitialOverlayIndex] = useState<number | null>(nu
           </div>
 
           <div className="px-[2px] pt-2 sm:px-6 sm:pt-4">
-            <ExploreGrid tab={tab} sortBy={sortBy} onVideoClick={handleVideoClick}/>
+            <ExploreGrid suspended={overlayOpen} tab={tab} sortBy={sortBy} onVideoClick={handleVideoClick}/>
           </div>
         </div>
 

@@ -1,9 +1,11 @@
-// Browser-side VAST for the Home, Watch and Reels players. Only passive HTTPS media is supported.
+// Browser-side VAST for the Home, Explore, Watch and Reels players. Only passive HTTPS media is supported.
 // Never insert creative HTML, execute scripts, or fetch an ad through the server.
-export type Placement = "reelVertical" | "preroll" | "pause" | "reelPreroll" | "reelPause" | "homePreroll";
+export type Placement = "reelVertical" | "preroll" | "pause" | "reelPreroll" | "reelPause" | "homePreroll" | "explorePreroll";
 
+const feedTag = "https://s.magsrv.com/v1/vast.php?idz=6145498&ex-av=name";
 const tags: Record<Placement, string> = {
-  homePreroll: "https://s.magsrv.com/v1/vast.php?idz=6145498&ex-av=name",
+  homePreroll: feedTag,
+  explorePreroll: feedTag,
   reelVertical: "https://s.magsrv.com/v1/vast.php?idzone=6147052",
   reelPreroll: "https://s.magsrv.com/v1/vast.php?idz=6145470&ex-av=name",
   reelPause: "https://s.magsrv.com/v1/vast.php?idz=6145472&ex-av=name",
@@ -100,7 +102,7 @@ function tracking() {
 }
 
 export function isInStream(placement: Placement) {
-  return placement === "reelVertical" || placement === "homePreroll" || placement === "reelPreroll" || placement === "preroll";
+  return placement === "reelVertical" || placement === "explorePreroll" || placement === "homePreroll" || placement === "reelPreroll" || placement === "preroll";
 }
 
 export function adDebug(placement: Placement, event: string) {
@@ -115,7 +117,7 @@ export async function requestCreative(placement: Placement, signal: AbortSignal)
   let target = tags[placement];
   // Separate real feed opportunities in intermediary caches. Keep the zone,
   // its frequency controls and every downstream wrapper URL intact.
-  if (placement === "homePreroll" || placement === "reelPreroll") target += expand("&cb=[CACHEBUSTING]");
+  if (placement === "explorePreroll" || placement === "homePreroll" || placement === "reelPreroll") target += expand("&cb=[CACHEBUSTING]");
   const visited = new Set<string>();
   let inheritedClick = "";
   for (let depth = 0; depth < 4 && target && !visited.has(target); depth++) {

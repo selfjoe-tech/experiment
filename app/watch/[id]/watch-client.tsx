@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, Eye, Loader2, MoreVertical, RefreshCw } from "lucide-react";
 import type { Video } from "@/app/components/feed/types";
 import { relativePostTime, exactPostDate } from "@/lib/postTime";
+import { rememberRotation } from "@/lib/homeRotation";
 import { fetchVideoById, fetchWatchSuggestions, registerView } from "@/lib/actions/mediaFeed";
 import WatchThumbnail from "@/app/components/feed/WatchThumbnail";
 import WatchVideoCard from "@/app/components/feed/WatchVideoCard";
@@ -73,7 +74,7 @@ function SuggestionCard({ video }: { video: Video }) {
   </article>;
 }
 
-function WatchRecommendations({ mediaId }: { mediaId: number }) {
+function WatchRecommendations({ mediaId, relatedIds }: { mediaId: number; relatedIds: number[] }) {
   const adFree=useAdFree();
   const [dismissed,setDismissed]=useState<Set<string>>(()=>new Set());
   const dismiss=(key:string)=>setDismissed(previous=>new Set(previous).add(key));
@@ -92,19 +93,20 @@ function WatchRecommendations({ mediaId }: { mediaId: number }) {
     setCanLoadMore(false);
     setError("");
     setLoading(true);
-    fetchWatchSuggestions({ mixSeed, excludeMediaId: mediaId, page: 0, limit: INITIAL_SUGGESTIONS })
-      .then(result => { if (!active) return; setVideos(result); setCanLoadMore(result.length === INITIAL_SUGGESTIONS); })
+    fetchWatchSuggestions({ relatedIds, mixSeed, excludeMediaId: mediaId, page: 0, limit: INITIAL_SUGGESTIONS })
+      .then(result => { if (!active) return; rememberRotation([mediaId,...relatedIds,...result.map(item=>item.mediaId)]); setVideos(result); setCanLoadMore(result.length === INITIAL_SUGGESTIONS); })
       .catch(err => { if (active) setError(err instanceof Error ? err.message : "Could not load suggestions."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [mediaId,mixSeed]);
+  }, [mediaId,mixSeed,relatedIds]);
 
   async function loadMoreOnce() {
     if (loadingMore || loadedExtra) return;
     setLoadingMore(true);
     setError("");
     try {
-      const result = await fetchWatchSuggestions({ mixSeed, excludeMediaId: mediaId, excludeIds: videos.map(item=>item.mediaId), limit: MORE_SUGGESTIONS });
+      const result = await fetchWatchSuggestions({ relatedIds, mixSeed, excludeMediaId: mediaId, excludeIds: videos.map(item=>item.mediaId), limit: MORE_SUGGESTIONS });
+      rememberRotation(result.map(item=>item.mediaId));
       setVideos(previous => [...previous, ...result.filter(video => !previous.some(item => item.mediaId === video.mediaId))]);
       setLoadedExtra(true);
       setCanLoadMore(false);
@@ -141,7 +143,7 @@ function WatchRecommendations({ mediaId }: { mediaId: number }) {
   </section>;
 }
 
-export default function WatchClient({ mediaId, name, poster, startAtSeconds = 0 }: { mediaId: number; name:string; poster?:string; startAtSeconds?: number }) {
+export default function WatchClient({ relatedIds, mediaId, name, poster, startAtSeconds = 0 }: { relatedIds: number[]; mediaId: number; name:string; poster?:string; startAtSeconds?: number }) {
   const [video, setVideo] = useState<Video | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -233,7 +235,7 @@ export default function WatchClient({ mediaId, name, poster, startAtSeconds = 0 
             <StaticPageAdPair key={mediaId} />
           </div>
         </div>
-        {Number.isSafeInteger(mediaId) && mediaId > 0 && <WatchRecommendations key={mediaId} mediaId={mediaId}/>}
+        {Number.isSafeInteger(mediaId) && mediaId > 0 && <WatchRecommendations relatedIds={relatedIds} key={mediaId} mediaId={mediaId}/>}
       </div>
     </main>
   </div>;
