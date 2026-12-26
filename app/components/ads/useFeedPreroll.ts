@@ -1,8 +1,10 @@
 "use client";
 
-import {useEffect, useState, type RefObject} from "react";
+import {createContext, useContext, useEffect, useState, type RefObject} from "react";
 import type {FeedAdSchedule} from "./feedAdSchedule";
 import {mountWatchAd} from "./watchAdSlot";
+
+export const FeedVideoPosition = createContext(0);
 
 // Keep the creator player stopped until the slot is released, including when
 // a parent re-renders during an ad. Only the effect may advance the schedule.
@@ -11,9 +13,8 @@ export function useFeedPreroll(
   key: string | null,
   slot: RefObject<HTMLDivElement | null>,
   placement: "homePreroll" | "reelPreroll",
-  offerBreak?: (key: string, position: number) => boolean,
-  onShown?: () => void,
 ) {
+  const ordinal = useContext(FeedVideoPosition);
   const enter = () => ({key, pending: !!key && !!schedule && schedule.needsCheck(key)});
   const [visit, setVisit] = useState(enter);
   if (visit.key !== key) setVisit(enter());
@@ -42,15 +43,19 @@ export function useFeedPreroll(
       timer = window.setTimeout(() => {
         if (!eligible()) return;
         stop();
-        const playback = schedule.reserve(key, offerBreak);
+        const playback = schedule.reserve(key, undefined, ordinal);
         if (!playback) return finish();
-        // Only a skip, completion or unavailable ad releases this video.
-        // Unmounting disposes the player but preserves the reservation.
-        release = schedule.enqueue(() => mountWatchAd(target, placement, () => {
-          schedule.complete(key);
+        // Preserve interrupted playback only if the ad actually started.
+        let shown = !!playback.started;
+        const cancel = schedule.enqueue(() => mountWatchAd(target, placement, () => {
+          schedule.complete(key, shown);
           finish();
-        }, playback, onShown));
-      }, 150);
+        }, playback, () => { shown = playback.started = true; }));
+        release = () => {
+          cancel();
+          if (!shown) schedule.complete(key, false);
+        };
+      }, 50);
     };
     const observer = visible ? null : new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting && entry.intersectionRatio >= 0.5;
@@ -62,7 +67,7 @@ export function useFeedPreroll(
     document.addEventListener("visibilitychange", check);
     check();
     return () => { stop(); release?.(); };
-  }, [key, visit.pending, schedule, slot, placement, offerBreak, onShown]);
+  }, [key, visit.pending, schedule, slot, placement, ordinal]);
 
   return visit.pending;
 }

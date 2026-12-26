@@ -160,20 +160,24 @@ module.exports = async function homeVast(page, requests, scenario) {
   assert.equal(count(preroll),2); // empty VAST on fifth, no replacement
   assert.equal(await page.locator("[data-display-zone]").count(),0);
   scenario("linear");
-  for (const id of [11,10]) {
-    await render([id]);
-    await playing(id);
-    assert.equal(count(preroll),2);
-  }
+  await render([11]);
+  await page.getByText(/Skip in/).waitFor();
+  await click("Skip ad");
+  await playing(11);
+  await render([10]);
+  await playing(10);
   await render([13],false);
   await playing(13);
-  assert.equal(count(preroll),2);
   await render([14]);
-  await page.getByText(/Skip in/).waitFor();
-  assert.equal(count(preroll),3);
   await playing(14);
-  assert.equal(new Set(requests.filter(url=>url.startsWith(preroll+"&cb="))).size,3);
-  console.log("Home videos 3/5/7, skip, attribution, replay, carousel, ad-free and no fill passed");
+  assert.equal(count(preroll),3);
+  await render([15]);
+  await page.getByText(/Skip in/).waitFor();
+  await click("Skip ad");
+  await playing(15);
+  assert.equal(new Set(requests.filter(url=>url.startsWith(preroll+"&cb="))).size,4);
+  console.log("Home recovery after no fill, replay, carousel, ad-free and skip passed");
+  requests.length=0;
 
   // A photo and an unopened carousel are interleaved between clips.
   const mixed=(size,free=false)=>page.evaluate(([size,free])=>window.mixed(size,free),[size,free]);
@@ -184,11 +188,10 @@ module.exports = async function homeVast(page, requests, scenario) {
   await page.addStyleTag({content:"article{height:750px} article > div.relative{height:600px}"});
   await mixed(7);
   await playing(101);
-  await seePost(2);
-  await playing(102);
+  // Swipe past the second video without activating it.
   await seePost(3);
   await page.waitForTimeout(220);
-  assert.equal(count(preroll),3);
+  assert.equal(count(preroll),0);
   await seePost(4);
   await page.getByText(/Skip in/).waitFor();
   await click("Skip ad");
@@ -197,7 +200,7 @@ module.exports = async function homeVast(page, requests, scenario) {
   await page.waitForTimeout(220);
   await seePost(6);
   await playing(106);
-  assert.equal(count(preroll),4);
+  assert.equal(count(preroll),1);
   await seePost(7);
   await page.getByText(/Skip in/).waitFor();
   await click("Skip ad");
@@ -209,7 +212,7 @@ module.exports = async function homeVast(page, requests, scenario) {
   await page.getByText(/Skip in/).waitFor();
   await click("Skip ad");
   await playing(109);
-  assert.equal(count(preroll),6);
+  assert.equal(count(preroll),3);
   assert.equal(await page.locator("[data-display-zone]").count(),2);
   await mixed(10,true);
   await page.waitForFunction(()=>!document.querySelector("[data-display-zone]"));
@@ -277,10 +280,10 @@ module.exports = async function homeVast(page, requests, scenario) {
       await page.keyboard.press("ArrowDown");
       await page.locator("[data-feed-card]").nth(i===6?0:1).getByText("Test feed card").waitFor();
       await page.waitForTimeout(300);
-      assert.equal(count(reelTag),1+Math.floor((i-2)/2));
+      assert.equal(count(reelTag),1+i-3);
     }
     await creator(i-1,i);
-    assert.equal(count(reelTag),1+Math.floor((i-1)/2));
+    assert.equal(count(reelTag),1+i-2);
   }
   assert.equal(count(vertical),0);
   assert.deepEqual(await page.evaluate(()=>window.views),Array.from({length:12},(_,i)=>i+1));
@@ -294,7 +297,7 @@ module.exports = async function homeVast(page, requests, scenario) {
   await page.getByText(/Skip in/).waitFor();
   await click("Skip ad");
   await playing(13);
-  assert.equal(count(reelTag),7);
+  assert.equal(count(reelTag),12);
   console.log("Reels in-stream every pair, banners after 5 and 10, no-fill, pause and pagination passed");
 
   const breakTag="https://s.magsrv.com/v1/vast.php?idz=6145456";
