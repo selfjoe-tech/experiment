@@ -15,7 +15,7 @@ export default function HomeCarousel({onVideoPlaying,items,visible,viewerId,id,o
  const fullVideo=useRef<HTMLVideoElement>(null),fullState=useRef({time:0,playing:false,muted:true});
  const videoRef=useRef<HTMLVideoElement>(null),start=useRef<{x:number;y:number}|null>(null),lastTap=useRef(0),swipeAt=useRef(0),timer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const item=items[index]||items[0];
- const videoAd=useHomeVideoAds(videoRef,id,index,visible&&!detail&&!previewEnded&&item?.type==="video");
+ const videoAd=useHomeVideoAds(id,visible&&!detail&&!previewEnded&&item?.type==="video");
  const showVideo=visible&&!videoAd.preroll;
  const clear=()=>{if(timer.current)clearTimeout(timer.current);timer.current=null;lastTap.current=0;};
  useEffect(()=>{clear();return clear;},[index]);
@@ -31,7 +31,7 @@ export default function HomeCarousel({onVideoPlaying,items,visible,viewerId,id,o
    const v=videoRef.current;
    if(!v)return;
    if(v.paused)void v.play().catch(()=>{});
-   else {v.pause();videoAd.pausedByViewer();}
+   else v.pause();
  };
  const tap=()=>{const now=Date.now();if(now-swipeAt.current<400)return;if(now-lastTap.current<320){clear();onLike();return;}lastTap.current=now;if(item?.type==="video")timer.current=setTimeout(()=>{clear();toggle();},320);};
  if(!item)return null;
@@ -39,7 +39,7 @@ export default function HomeCarousel({onVideoPlaying,items,visible,viewerId,id,o
  <div className={detail?"absolute inset-x-0 top-0 bottom-8 overflow-hidden touch-pan-y":"absolute inset-0 overflow-hidden touch-pan-y"} aria-label={"Carousel item "+(index+1)+" of "+items.length} tabIndex={detail?0:undefined} onKeyDown={e=>{if(e.target instanceof HTMLInputElement||fullscreen)return;if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();change(index+(e.key==="ArrowLeft"?-1:1));}}}
  onTouchStart={e=>{if((e.target as HTMLElement).closest("[data-player-control]")){start.current=null;return;}start.current={x:e.touches[0].clientX,y:e.touches[0].clientY};}}
  onTouchEnd={e=>{const s=start.current;start.current=null;if(!s)return;const dx=e.changedTouches[0].clientX-s.x,dy=e.changedTouches[0].clientY-s.y;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.3){swipeAt.current=Date.now();clear();change(index+(dx<0?1:-1));}}}>
-  {item.type==="image"?<img key={item.src} src={item.src} loading="lazy" alt={"Photo "+(index+1)+" of "+items.length} className="h-full w-full object-contain"/>:(showVideo||detail)?<video key={item.src} ref={videoRef} src={item.src} muted={muted} playsInline autoPlay={visible&&!fullscreen&&!previewEnded} loop={detail||duration<=CAROUSEL_PREVIEW_SECONDS} preload="metadata" onLoadedMetadata={e=>loaded(e.currentTarget)} onTimeUpdate={e=>updateTime(e.currentTarget)} onDurationChange={e=>updateTime(e.currentTarget)} onPlaying={onVideoPlaying} onPlay={e=>{videoAd.onPlay();if(stopped.current&&!detail)e.currentTarget.pause();else setPlaying(true);}} onPause={()=>setPlaying(false)} className="h-full w-full object-contain"/>:<div className="h-full w-full bg-neutral-900"/>}
+  {item.type==="image"?<img key={item.src} src={item.src} loading="lazy" alt={"Photo "+(index+1)+" of "+items.length} className="h-full w-full object-contain"/>:(showVideo||detail)?<video key={item.src} ref={videoRef} src={item.src} muted={muted} playsInline autoPlay={visible&&!fullscreen&&!previewEnded} loop={detail||duration<=CAROUSEL_PREVIEW_SECONDS} preload="metadata" onLoadedMetadata={e=>loaded(e.currentTarget)} onTimeUpdate={e=>updateTime(e.currentTarget)} onDurationChange={e=>updateTime(e.currentTarget)} onPlaying={onVideoPlaying} onPlay={e=>{if(stopped.current&&!detail)e.currentTarget.pause();else setPlaying(true);}} onPause={()=>setPlaying(false)} className="h-full w-full object-contain"/>:<div className="h-full w-full bg-neutral-900"/>}
   {videoAd.overlay}
   <button type="button" disabled={videoAd.preroll} aria-label={item.type==="video"?(playing?"Pause video; double tap to like":"Play video; double tap to like"):"Double tap to like"} onClick={tap} className="absolute inset-0 touch-pan-y"/>
   <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-black/65 px-2.5 py-1 text-xs">{index+1}/{items.length}</span>

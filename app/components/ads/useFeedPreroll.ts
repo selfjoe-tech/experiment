@@ -13,7 +13,6 @@ export function useFeedPreroll(
   placement: "homePreroll" | "reelPreroll",
   offerBreak?: (key: string, position: number) => boolean,
   onShown?: () => void,
-  onEmpty?: () => void,
 ) {
   const enter = () => ({key, pending: !!key && !!schedule && schedule.needsCheck(key)});
   const [visit, setVisit] = useState(enter);
@@ -48,7 +47,6 @@ export function useFeedPreroll(
         // Only a skip, completion or unavailable ad releases this video.
         // Unmounting disposes the player but preserves the reservation.
         release = schedule.enqueue(() => mountWatchAd(target, placement, () => {
-          if (!playback.shown) onEmpty?.();
           schedule.complete(key);
           finish();
         }, playback, onShown));
@@ -64,7 +62,7 @@ export function useFeedPreroll(
     document.addEventListener("visibilitychange", check);
     check();
     return () => { stop(); release?.(); };
-  }, [key, visit.pending, schedule, slot, placement, offerBreak, onShown, onEmpty]);
+  }, [key, visit.pending, schedule, slot, placement, offerBreak, onShown]);
 
   return visit.pending;
 }

@@ -56,7 +56,7 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
   const [videoDuration, setVideoDuration] = useState(post.durationSeconds ?? 0);
   const [playedSeconds, setPlayedSeconds] = useState(0);
   const [previewEnded, setPreviewEnded] = useState(false);
-  const videoAd = useHomeVideoAds(videoRef, post.id, 0, visible && post.type === "video" && !previewEnded);
+  const videoAd = useHomeVideoAds(post.id, visible && post.type === "video" && !previewEnded);
   const showVideo = visible && !videoAd.preroll;
   useRecommendationWatchTime(videoRef,viewerId,post.id,showVideo&&post.type==="video",true);
   const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -188,7 +188,6 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
     if (video.paused) void video.play().catch(() => {});
     else {
       video.pause();
-      videoAd.pausedByViewer();
     }
   };
   const clickVideo = () => {
@@ -314,7 +313,7 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
             if (Number.isFinite(duration) && duration > 0) setVideoDuration(duration);
           }}
           onTimeUpdate={timeUpdate}
-          onPlay={() => { videoAd.onPlay(); setPlaying(true); }} onPlaying={recordView} onPause={() => setPlaying(false)}
+          onPlay={() => { setPlaying(true); }} onPlaying={recordView} onPause={() => setPlaying(false)}
           className="absolute inset-0 h-full w-full cursor-pointer object-cover" aria-label={post.title || "Video post"} /> : <div aria-hidden="true" className="absolute inset-0 bg-[#101114]"/>) :
         <Image src={post.src} alt={post.title || "Image post"} fill sizes="(max-width: 640px) 100vw, 520px" priority={prioritizeImage} className="object-contain" />}
       {videoAd.overlay}

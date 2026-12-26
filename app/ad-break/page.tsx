@@ -1,3 +1,4 @@
+import {getBreakPreview} from "./preview";
 import type { Metadata } from "next";
 import AdBreakClient from "./AdBreakClient";
 
@@ -25,5 +26,5 @@ function safeDestination(input: unknown): string {
 export default async function AdBreakPage({ searchParams }: Props) {
   const params = await searchParams;
   const raw = Array.isArray(params.next) ? params.next[0] : params.next;
-  return <AdBreakClient destination={safeDestination(raw)} />;
+  return <AdBreakClient preview={await getBreakPreview()} destination={safeDestination(raw)} />;
 }
