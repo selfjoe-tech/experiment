@@ -33,7 +33,8 @@ export function mountWatchAd(
   playback?: AdPlayback, onShown?: () => void, mutedOnly = false,
 ) {
   const vertical = placement === "reelVertical";
-  const threshold = vertical ? 0.5 : 0.25;
+  const compact = placement === "explorePreroll";
+  const threshold = vertical || compact ? 0.5 : 0.25;
   const linear = isInStream(placement);
   const controller = new AbortController();
   const {signal} = controller;
@@ -147,6 +148,7 @@ export function mountWatchAd(
     video.className = "absolute inset-0 h-full w-full bg-black object-contain";
     const label = document.createElement("span");
     label.className = "absolute left-3 top-3 rounded-md bg-black/80 px-3 py-1.5 text-xs font-medium tabular-nums text-white";
+    if (compact) label.className = "absolute left-1 top-1 rounded bg-black/80 px-1 py-0.5 text-[10px] tabular-nums text-white";
     label.textContent = vertical ? "Sponsored" : "Ad";
     const mute = button("Unmute ad", () => {
       video.muted = !video.muted;
@@ -162,6 +164,7 @@ export function mountWatchAd(
     skip.disabled = true;
     skip.style.display = "none";
     skip.classList.add("absolute","bottom-4","right-3","disabled:opacity-80");
+    if (compact) skip.className = "absolute bottom-1 right-1 rounded bg-black/80 px-2 py-1.5 text-[11px] text-white";
     slot.replaceChildren(video,label);
     if (!mutedOnly) slot.append(mute);
     if (!vertical) slot.append(skip);
@@ -175,6 +178,10 @@ export function mountWatchAd(
       const visit = link(creative);
       visit.textContent = "Learn more";
       visit.className = control + " absolute bottom-4 left-3";
+      if (compact) {
+        visit.textContent = "Visit";
+        visit.className = "absolute top-1 right-1 rounded bg-black/80 px-2 py-1 text-[11px] text-white";
+      }
       slot.append(visit);
     }
     const update = () => {

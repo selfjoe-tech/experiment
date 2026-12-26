@@ -1,3 +1,6 @@
+import { cookies } from "next/headers";
+import { selectPosts } from "@/lib/feedRanking";
+import { HOME_ROTATION_COOKIE, parseHomeRotation } from "@/lib/homeRotation";
 import {createClient} from "@/lib/supabase/server";
 import WatchThumbnail from "@/app/components/feed/WatchThumbnail";
 import {videoPath} from "@/lib/videoPath";
@@ -11,11 +14,20 @@ export async function Topics({tags,skip=""}:{tags:string[];skip?:string}){
  const links=(data||[]).filter(t=>t.slug!==skip).slice(0,10);
  return links.length?<nav className="my-4 flex flex-wrap gap-2" aria-label="Related niches">{links.map(t=><a key={t.slug} className="rounded-full bg-white/10 px-3 py-2 text-sm" href={"/explore/niches/"+t.slug}>{t.label}</a>)}</nav>:null;
 }
-export async function Connections({video}:{video:PublicMedia}){
+export async function getRelatedVideos(video:PublicMedia) {
  const tags=(video.tags||[]).filter(t=>/^[\p{L}\p{N} _-]{1,80}$/u.test(t)).slice(0,5);
  const q=(await createClient()).from("public_seo_media").select("id,public_video_id,thumbnail_path,username,title,description,tags,duration_seconds,view_count,created_at")
  .eq("media_type","video").neq("id",video.id);
- const {data}=await (tags.length?q.overlaps("tags",tags):q.eq("username",video.owner?.username||"")).order("created_at",{ascending:false}).limit(6);
+ const {data}=await (tags.length?q.overlaps("tags",tags):q.eq("username",video.owner?.username||""))
+   .order("created_at",{ascending:false}).order("id",{ascending:false}).limit(48);
+ const recentIds = parseHomeRotation((await cookies()).get(HOME_ROTATION_COOKIE)?.value);
+ const candidates = (data ?? []).map(post=>({...post,owner_id:post.username}));
+ return selectPosts(candidates,6,{recentIds},Math.random,Date.now(),post=>({
+   relevance: Math.min(2,tags.filter(tag=>post.tags?.includes(tag)).length * 0.5)
+ }));
+}
+
+export async function Connections({video,data}:{video:PublicMedia;data:Awaited<ReturnType<typeof getRelatedVideos>>}){
  return <section className="mx-auto w-full max-w-[1100px] overflow-x-hidden px-4 pb-24 text-sm text-blue-200 lg:pl-[92px]">
  <div className="flex flex-wrap gap-4">{video.owner?.username&&<a href={"/"+encodeURIComponent(video.owner.username)}>More by @{video.owner.username}</a>}<a href="/trending">Trending videos</a></div>
  <Topics tags={video.tags||[]}/>

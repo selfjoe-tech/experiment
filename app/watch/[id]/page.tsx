@@ -1,4 +1,4 @@
-import {Connections} from "@/app/components/seo/Connections";
+import {Connections,getRelatedVideos} from "@/app/components/seo/Connections";
 import {Interactive} from "@/app/components/seo/PublicMode";
 import type { Metadata } from "next";
 import {watchKey as parsed,videoPath} from "@/lib/videoPath";
@@ -45,6 +45,7 @@ export default async function WatchPage({params,searchParams}:Props){
   if(segment===String(id))permanentRedirect(to);
   redirect(to);
  }
+ const related=await getRelatedVideos(video);
  const canonical=absolute(path);
  const url=publicHttps(publicMediaUrl(video.storage_path));
  const thumb=publicHttps(publicMediaUrl(video.thumbnail_path));
@@ -76,11 +77,11 @@ export default async function WatchPage({params,searchParams}:Props){
    {creator&&<a href={`/${encodeURIComponent(creator)}`}>@{creator}</a>}
    <a className="ml-4" href="/videos">All videos</a>
   </main>}>
-   <WatchClient mediaId={id} startAtSeconds={startAtSeconds} name={name} poster={thumb}/>
+   <WatchClient relatedIds={related.map(post=>Number(post.id))} mediaId={id} startAtSeconds={startAtSeconds} name={name} poster={thumb}/>
    <div className="mx-auto max-w-[1100px] px-4 pb-24 pt-2 lg:pl-[92px] lg:pb-12">
     <WatchRecommendationWidget key={id} />
    </div>
   </Interactive>
-  <Connections video={video}/>
+  <Connections video={video} data={related}/>
  </div>;
 }

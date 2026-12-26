@@ -25,6 +25,8 @@ import {
 } from "@/lib/actions/mediaFeed";
 import { Loader2, LucideLoader } from "lucide-react";
 
+import { rememberRotation } from "@/lib/homeRotation";
+
 const BATCH_SIZE = 3;
 const PREFETCH_AHEAD = 2;
 
@@ -223,6 +225,7 @@ export default function VideoFeed({
         seenIdsRef.current.add(video.mediaId);
         return true;
       });
+      if (activeTab !== "following") rememberRotation(mediaOnly.map(item=>item.mediaId));
       const additions: FeedItem[] = [];
       for (const {item, showCard} of withFeedCards(mediaOnly, () => !!reelAds, excludeIds.length)) {
         additions.push(item);

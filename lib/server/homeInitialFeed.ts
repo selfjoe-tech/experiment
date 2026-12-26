@@ -3,6 +3,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { homeViewerState } from "@/lib/homeViewerState";
 import { createClient } from "@/lib/supabase/server";
+import { archiveCutoff, loadCandidatePools } from "@/lib/feedCandidates";
 import { rankHome, HOME_CONFIG } from "@/lib/homeRanking";
 import { HOME_ROTATION_COOKIE, parseHomeRotation } from "@/lib/homeRotation";
 import { loadHomeAffinity } from "@/lib/homeAffinityQuery";
@@ -67,12 +68,15 @@ export async function getHomeInitialFeed(): Promise<{
       query().gte("created_at",cutoff).order("like_count",{ascending:false,nullsFirst:false}).order("id",{ascending:false}).limit(14),
       query().in("media_type",["image","carousel"]).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(18),
       query().order("view_count",{ascending:true,nullsFirst:true}).order("id",{ascending:false}).limit(HOME_CONFIG.discoveryPool),
-      query().lt("created_at",new Date(Date.now()-HOME_CONFIG.freshDays*86400000).toISOString()).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(HOME_CONFIG.olderPool),
-      query().lt("created_at",new Date(Date.now()-HOME_CONFIG.freshDays*86400000).toISOString()).order("like_count",{ascending:false,nullsFirst:false}).order("id",{ascending:false}).limit(HOME_CONFIG.olderPool)
+      query().lt("created_at",archiveCutoff()).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(HOME_CONFIG.olderPool),
+      query().lt("created_at",archiveCutoff()).order("like_count",{ascending:false,nullsFirst:false}).order("id",{ascending:false}).limit(HOME_CONFIG.olderPool)
     ];
     if(affinity.topTags.length)queries.push(query().gte("created_at",cutoff).overlaps("tags",affinity.topTags).order("created_at",{ascending:false}).limit(HOME_CONFIG.affinityPool));
     if(affinity.topCreators.length)queries.push(query().gte("created_at",cutoff).in("owner_id",affinity.topCreators).order("created_at",{ascending:false}).limit(HOME_CONFIG.affinityPool));
-    const pools=await Promise.all(queries);
+    const pools = await loadCandidatePools(queries, pivot =>
+      query().lt("created_at",archiveCutoff()).lte("id",pivot)
+        .order("id",{ascending:false}).limit(HOME_CONFIG.olderPool)
+    );
     if(pools[0].error)throw pools[0].error;
     const candidates=pools.flatMap(r=>r.error?[]:r.data||[]).filter(r=>r.media_type!=="carousel"||parseCarouselItems(r.carousel_items).length>1);
     const mixSeed=Math.random();

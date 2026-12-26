@@ -1,5 +1,6 @@
 
 "use client";
+import { XIcon } from "@/app/components/ui/ContactUs";
 import StoryComposer from "@/app/components/stories/StoryComposer";
 
 import { useRef, useState, useEffect } from "react";
@@ -402,7 +403,10 @@ export default function UploadPage() {
         </p>
 
         <Card className="bg-[#101010] border-white/15 rounded-3xl px-4 sm:px-6 py-6 space-y-4">
-          <a href="/upload/import/x" className="block rounded-xl border border-white/15 px-4 py-3 text-center text-sm font-semibold hover:bg-white/10">Import videos from X links</a>
+          <a href="/upload/import/x" className="flex items-center justify-center gap-2 rounded-xl border border-white/15 px-4 py-3 text-center text-sm font-semibold hover:bg-white/10">
+            <span aria-hidden="true" className="shrink-0"><XIcon /></span>
+            Import videos from X links
+          </a>
           <MediaDropzone
             kind="media"
             disabled={isPreparing || processing}
