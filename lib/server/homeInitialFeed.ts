@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cookies } from "next/headers";
+import { homeViewerState } from "@/lib/homeViewerState";
 import { createClient } from "@/lib/supabase/server";
 import { rankHome, HOME_CONFIG } from "@/lib/homeRanking";
 import { HOME_ROTATION_COOKIE, parseHomeRotation } from "@/lib/homeRotation";
@@ -50,9 +51,7 @@ export async function getHomeInitialFeed(): Promise<{
     if (!preferences.length) preferences = ["straight"];
 
     const baseQuery = () => db.from("media").select(
-      "id,media_type,storage_path,thumbnail_path,carousel_items,title,description,created_at,width,height," +
-      "duration_seconds,like_count,view_count,tags," +
-      "owner:profiles!media_owner_id_fkey(id,username,avatar_url,verified)"
+      "id,media_type,storage_path,thumbnail_path,carousel_items,title,description,created_at,width,height,duration_seconds,like_count,view_count,tags,owner:profiles!media_owner_id_fkey(id,username,avatar_url,verified)"
     ).in("media_type", ["image", "video", "carousel"])
       .not("storage_path", "is", null);
 
@@ -76,13 +75,8 @@ export async function getHomeInitialFeed(): Promise<{
     if(pools[0].error)throw pools[0].error;
     const candidates=pools.flatMap(r=>r.error?[]:r.data||[]).filter(r=>r.media_type!=="carousel"||parseCarouselItems(r.carousel_items).length>1);
     const rows=rankHome(candidates,PAGE_SIZE,affinity,Date.now(),Math.random,{recentIds});
-    let liked = new Set<number>();
-    if (viewerId && rows.length) {
-      const ids = rows.map(r => Number(r.id));
-      const { data: likes } = await db.from("media_likes")
-        .select("media_id").eq("user_id", viewerId).in("media_id", ids);
-      liked = new Set((likes ?? []).map(l => Number(l.media_id)));
-    }
+    const flags = await homeViewerState(db, viewerId, rows.map(r => Number(r.id)),
+      rows.map(r => (Array.isArray(r.owner) ? r.owner[0] : r.owner)?.id));
 
     const publicMediaUrl = (path: string) =>
       /^https:\/\//i.test(path)
@@ -107,7 +101,7 @@ export async function getHomeInitialFeed(): Promise<{
           verified: Boolean(owner?.verified),
           likes: Number(row.like_count ?? 0),
           views: Number(row.view_count ?? 0),
-          likedByMe: liked.has(Number(row.id)),
+          ...flags(Number(row.id), owner?.id),
           createdAt: row.created_at,
           durationSeconds: row.duration_seconds === null ? null : Number(row.duration_seconds),
           hashtags: row.tags ?? [],

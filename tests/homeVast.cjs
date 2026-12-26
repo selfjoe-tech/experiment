@@ -11,12 +11,24 @@ module.exports = async function homeVast(page, requests, scenario) {
       import {createRoot} from "react-dom/client";
       import VideoFeed from "./app/components/feed/VideoFeed";
       import {createReelAdSchedule,ReelAdContext} from "./app/components/ads/useReelAds";
+      import HomeFeedRows from "./app/components/feed/HomeFeedRows";
       import PostCard from "./app/components/feed/PostCard";
       import {createHomeAdSession,HomeAdContext,HomePositionContext} from "./app/components/ads/useHomeVideoAds";
       const root=createRoot(document.querySelector("#root"));
       const session=createHomeAdSession();
       window.views=[];
       window.homeSession=session;
+      const mixedSession=createHomeAdSession();
+      window.mixed=(size,free=false)=>{
+        const posts=Array.from({length:size},(_,i)=>({
+          id:101+i,username:"test",hashtags:[],likes:0,views:0,src:"/creator"+(101+i)+".webm",
+          type:i===2?"image":i===4?"carousel":"video",
+          carouselItems:i===4?[{type:"image",src:"/photo.png"},{type:"video",src:"/creator105.webm"}]:undefined
+        }));
+        root.render(<HomeAdContext.Provider value={free?null:mixedSession}>
+          <HomeFeedRows posts={posts} viewerId={null}/>
+        </HomeAdContext.Provider>);
+      };
       window.feed=(size)=>{
         window.reelSchedule=createReelAdSchedule();
         window.feedSize=size;
@@ -172,6 +184,52 @@ module.exports = async function homeVast(page, requests, scenario) {
   await playing(14); // ad completes normally
   assert.equal(new Set(requests.filter(url=>url.startsWith(preroll+"&cb="))).size,4);
   console.log("Home after each pair, skip, attribution, pause, replay, carousel, opt-in, no fill and completion passed");
+
+  // Mount the same list renderer as Home, including photo-first carousels
+  // and an extra page. The test provider never receives a live ad request.
+  const mixed=(size,free=false)=>page.evaluate(([size,free])=>window.mixed(size,free),[size,free]);
+  const seePost=async i=>{
+    const media=page.locator("article").nth(i-1).locator(":scope > div.relative").first();
+    await media.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
+    await media.evaluate(el=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  };
+  const banner=n=>page.locator('[data-home-ad-after="'+n+'"]').getByText("Test feed card");
+  const order=()=>page.evaluate(()=>Array.from(document.querySelectorAll("#root>article,#root>[data-home-ad-after]"),
+    el=>el.dataset.homeAdAfter||"post"));
+  scenario("empty");
+  await mixed(7);
+  await banner(2).waitFor();
+  await seePost(5);
+  await banner(4).waitFor();
+  // The lazy banner above the carousel changes its offset on fill.
+  await seePost(5);
+  await page.locator("article").nth(4).getByRole("button",{name:"Next item"}).evaluate(button=>button.click());
+  await seePost(5);
+  await playing(105);
+  assert.equal(count(preroll),4);
+  await seePost(7);
+  await banner(6).waitFor();
+  assert.equal(count(preroll),5);
+  assert.deepEqual(await order(),["post","post","2","post","post","4","post","post","6","post"]);
+  scenario("linear");
+  await mixed(10);
+  await seePost(9);
+  await page.getByText(/Skip in/).waitFor();
+  await click("Skip ad");
+  await playing(109);
+  assert.equal(count(preroll),6);
+  assert.equal(await page.locator('[data-home-ad-after="8"]').count(),0);
+  await seePost(10);
+  await banner(10).waitFor();
+  await mixed(11);
+  await seePost(11);
+  await playing(111);
+  assert.equal(count(preroll),6);
+  await mixed(11,true);
+  await page.waitForSelector("[data-home-ad-after]",{state:"detached"});
+  await page.evaluate(()=>scrollTo(0,0));
+  await render([]);
+  console.log("Home pair boundaries, mixed media, empty fallback, append and ad-free passed");
 
   const reelTag="https://s.magsrv.com/v1/vast.php?idz=6145470&ex-av=name";
   const reelPause="https://s.magsrv.com/v1/vast.php?idz=6145472&ex-av=name";

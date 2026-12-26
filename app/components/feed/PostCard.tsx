@@ -1,7 +1,5 @@
 "use client";
 import {videoPath} from "../../../lib/videoPath";
-import ExoDisplayAd from "../ads/ExoDisplayAd";
-import {zones} from "../ads/displayPlan";
 import {useHomeVideoAds} from "@/app/components/ads/useHomeVideoAds";
 import {StoryAvatar} from "@/app/components/stories/StoryProvider";
 
@@ -44,7 +42,7 @@ function commentTotal(comments: CommentNode[]): number {
   return comments.reduce((count, node) => count + 1 + commentTotal(node.replies ?? []), 0);
 }
 
-function PostCard({ post, viewerId, prioritizeImage = false, showSponsoredCard = false, presentation = "feed", initialCarouselIndex=0, initialCarouselSeconds=0 }: { post: HomePost; viewerId: string | null; prioritizeImage?: boolean; showSponsoredCard?: boolean; presentation?: "feed" | "carousel-detail"; initialCarouselIndex?:number; initialCarouselSeconds?:number }) {
+function PostCard({ post, viewerId, prioritizeImage = false, presentation = "feed", initialCarouselIndex=0, initialCarouselSeconds=0 }: { post: HomePost; viewerId: string | null; prioritizeImage?: boolean; presentation?: "feed" | "carousel-detail"; initialCarouselIndex?:number; initialCarouselSeconds?:number }) {
   const router = useRouter();
   const detail = presentation === "carousel-detail" && post.type === "carousel";
   const mediaRef = useRef<HTMLDivElement>(null);
@@ -67,7 +65,7 @@ function PostCard({ post, viewerId, prioritizeImage = false, showSponsoredCard =
   const [busy, setBusy] = useState(false);
   const [burst, setBurst] = useState(false);
   const [burstIteration, setBurstIteration] = useState(0);
-  const [bookmarked, setBookmarked] = useState(false);
+  const [bookmarked, setBookmarked] = useState(post.bookmarkedByMe ?? false);
   const [bookmarkBusy, setBookmarkBusy] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [expandedCaption,setExpandedCaption]=useState(false);
@@ -82,7 +80,7 @@ function PostCard({ post, viewerId, prioritizeImage = false, showSponsoredCard =
   const [carouselSeconds,setCarouselSeconds]=useState(0);
   const [downloadIndex,setDownloadIndex]=useState<number|null>(null);
   const [optionsMode,setOptionsMode] = useState<"options"|"share">("options");
-  const [following, setFollowing] = useState(false);
+  const [following, setFollowing] = useState(post.followedByMe ?? false);
   const [followBusy, setFollowBusy] = useState(false);
   const isMe = !!viewerId && viewerId === post.ownerId;
   const canFollow = !!viewerId && !!post.ownerId && !isMe;
@@ -95,23 +93,30 @@ function PostCard({ post, viewerId, prioritizeImage = false, showSponsoredCard =
   useEffect(() => {
     if (!viewerId) return;
     let cancelled = false;
-    checkMediaBookmarked(post.id).then(value => { if (!cancelled) setBookmarked(value); }).catch(() => {});
-    if (canFollow && post.ownerId) {
+    if (post.bookmarkedByMe !== undefined) setBookmarked(post.bookmarkedByMe);
+    else checkMediaBookmarked(post.id).then(value => { if (!cancelled) setBookmarked(value); }).catch(() => {});
+    if (post.followedByMe !== undefined) setFollowing(post.followedByMe);
+    else if (canFollow && post.ownerId) {
       checkIsFollowing(post.ownerId).then(value => { if (!cancelled) setFollowing(value); }).catch(() => {});
     }
     return () => { cancelled = true; };
-  }, [post.id, post.ownerId, viewerId, canFollow]);
+  }, [post.id, post.ownerId, viewerId, canFollow, post.bookmarkedByMe, post.followedByMe]);
 
   useEffect(() => {
     const target = mediaRef.current;
     if (!target) return;
+    const defer = !detail && post.type !== "image" && window.matchMedia("(max-width: 767px), (pointer: coarse)").matches;
+    let timer: number | undefined;
     const observer = new IntersectionObserver(entries => {
-      const active = entries.some(entry => entry.isIntersecting && entry.intersectionRatio > 0.58);
-      setVisible(active);
-    }, { threshold: [0, 0.58, 0.8] });
+      const entry = entries[entries.length - 1];
+      window.clearTimeout(timer);
+      if (!entry?.isIntersecting || entry.intersectionRatio < 0.58) setVisible(false);
+      else if (defer) timer = window.setTimeout(() => setVisible(true), 100);
+      else setVisible(true);
+    }, { threshold: [0, 0.58] });
     observer.observe(target);
-    return () => observer.disconnect();
-  }, [post.id]);
+    return () => { window.clearTimeout(timer); observer.disconnect(); };
+  }, [post.id, post.type, detail]);
 
   // An ad on its own isn't a view of the creator's video.
   const recordView = useCallback(() => {
@@ -404,9 +409,8 @@ function PostCard({ post, viewerId, prioritizeImage = false, showSponsoredCard =
     <button type="button" onClick={() => setCommentsOpen(true)} className={detail?"flex min-h-12 w-full items-center gap-3 rounded-lg border border-white/15 bg-white/[.035] px-3 text-left text-sm text-white/65 hover:bg-white/5":"block px-1 pt-2 text-left text-[12px] text-white/40"}>{detail&&<MessageCircle size={18}/>}Add a comment...</button>
     </div>
 
-    {!detail && showSponsoredCard && <ExoDisplayAd zone={zones.card} />}
 
-    <Dialog open={commentsOpen} onOpenChange={setCommentsOpen}>
+    {commentsOpen && <Dialog open={commentsOpen} onOpenChange={setCommentsOpen}>
       <DialogContent showCloseButton={false} className="flex max-h-[88dvh] w-[calc(100%-1rem)] max-w-xl flex-col gap-0 overflow-hidden rounded-2xl border border-white/10 bg-[#111216] p-0 text-white shadow-[0_30px_100px_rgba(0,0,0,.7)] data-[state=open]:duration-300">
         <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
           <DialogTitle className="text-center text-sm font-semibold">Comments {comments.length>0 ? "(" + commentTotal(comments) + ")" : ""}</DialogTitle>
@@ -443,7 +447,7 @@ function PostCard({ post, viewerId, prioritizeImage = false, showSponsoredCard =
           <button type="submit" disabled={commentBusy || !commentDraft.trim()} className="text-sm font-semibold text-[#8da8ff] disabled:opacity-40">{commentBusy ? "Posting..." : "Post"}</button>
         </form>
       </DialogContent>
-    </Dialog>
+    </Dialog>}
 
     {detail&&downloadIndex!==null&&<CarouselDownloadDialog items={post.carouselItems||[]} id={post.id} username={post.username} initialIndex={downloadIndex} open onClose={()=>setDownloadIndex(null)}/>}
     {optionsOpen && <VideoOptionsModal open={optionsOpen} onClose={() => setOptionsOpen(false)} mediaId={post.id} videoUrl={post.src} initialMode={optionsMode} presentation={detail?"carousel":"default"} sharePath={post.type === "video" ? videoPath(post.id,post) : post.type==="carousel"?`/carousel/${post.id}`:`/image/${post.id}`} allowEmbed={post.type === "video"} allowDownload={post.type === "image"} extraActions={detail?<button type="button" onClick={()=>{setOptionsOpen(false);setDownloadIndex(carouselIndex);}} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-4 text-sm hover:bg-white/10"><Download size={23}/>Download carousel items</button>:undefined}/>}

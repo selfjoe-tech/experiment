@@ -23,16 +23,9 @@ export function withFeedCards<T>(items: T[], isVideo: (item: T) => boolean, prev
   }));
 }
 
-// A pre-roll before post 3, 5, 7... follows two organic posts each time.
-export function homeBreakDue(position: number) {
-  return position > 1 && position % 2 === 1;
-}
-
-// Count each Home post once, even when a carousel has several slides.
-export function homeDisplaySlot(type: "image" | "carousel" | "video", position: number) {
-  if (type === "image" && homeBreakDue(position)) return outstreamZone ? "outstream" : "inline";
-  // Keep the display card on odd boundaries only. The even ones lead to video.
-  return position % CARD_INTERVAL === 0 && position % 2 === 1 ? "between" : null;
+// Count completed Home posts, including photos and whole carousels.
+export function homeBreakDue(completed: number) {
+  return completed > 0 && completed % 2 === 0;
 }
 
 type ExploreCell<T> =
