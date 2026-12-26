@@ -1,7 +1,7 @@
 "use client";
 import RotateVideo from "./RotateVideo";
 import {videoPath} from "../../../lib/videoPath";
-import {AdFullscreenButton} from "../ads/VerticalReelAd";
+import {AdFullscreenButton} from "../ads/AdFullscreenButton";
 import {useReelAds} from "@/app/components/ads/useReelAds";
 import {StoryAvatar} from "@/app/components/stories/StoryProvider";
 

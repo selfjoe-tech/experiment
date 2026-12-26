@@ -13,7 +13,7 @@ import VideoCard from "./VideoCard";
 import {ReelAdContext} from "../ads/useReelAds";
 import ExoDisplayAd from "../ads/ExoDisplayAd";
 import {zones, withFeedCards} from "../ads/displayPlan";
-import {AdFullscreenButton} from "../ads/VerticalReelAd";
+import {AdFullscreenButton} from "../ads/AdFullscreenButton";
 import { isReelsShortcut } from "@/lib/reelsShortcuts";
 import type { FeedTab, Video } from "./types";
 import {
