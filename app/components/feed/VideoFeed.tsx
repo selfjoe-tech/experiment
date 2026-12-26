@@ -10,12 +10,10 @@ import React, {
   useState,
 } from "react";
 import VideoCard from "./VideoCard";
-import {ReelAdContext, ReelBreakContext} from "../ads/useReelAds";
+import {ReelAdContext} from "../ads/useReelAds";
 import ExoDisplayAd from "../ads/ExoDisplayAd";
 import {zones, withFeedCards} from "../ads/displayPlan";
-import VerticalReelAd, {AdFullscreenButton, type VerticalItem} from "../ads/VerticalReelAd";
-import {MIN_VERTICAL_FEED} from "../ads/reelAdPlan";
-import {adDebug, requestCreative} from "../ads/watchVast";
+import {AdFullscreenButton} from "../ads/VerticalReelAd";
 import { isReelsShortcut } from "@/lib/reelsShortcuts";
 import type { FeedTab, Video } from "./types";
 import {
@@ -29,8 +27,8 @@ import { Loader2, LucideLoader } from "lucide-react";
 const BATCH_SIZE = 3;
 const PREFETCH_AHEAD = 2;
 
-type DisplayItem = {vertical: true; display: true; id: string};
-type FeedItem = Video | VerticalItem | DisplayItem;
+type DisplayItem = {display: true; id: string};
+type FeedItem = Video | DisplayItem;
 
 type Props = {
   activeTab: FeedTab;
@@ -175,48 +173,6 @@ export default function VideoFeed({
     videosLenRef.current = videos.length;
   }, [videos]);
 
-  const verticalRequest = useRef<AbortController | null>(null);
-  useEffect(() => () => { verticalRequest.current?.abort(); }, [activeTab, suspended]);
-
-  // The current creator keeps playing while VAST loads. Only insert a real
-  // creative, and never splice behind someone who already swiped past it.
-  const offerBreak = useCallback((key: string, position: number) => {
-    if (!reelAds) return false;
-    const index = currentIndexRef.current;
-    const kind = reelAds.select(position, seenIdsRef.current.size, index + 1 < videosLenRef.current);
-    // Rapid skips can move the distinct playback count out of phase with the feed.
-    const neighbor = rowsRef.current[index + (kind === "preroll" ? -1 : 1)];
-    if (neighbor && "vertical" in neighbor) return true;
-    if (kind === "preroll") return false;
-    if (kind === "none") return true;
-    const generation = feedGeneration.current;
-    verticalRequest.current?.abort();
-    const controller = new AbortController();
-    verticalRequest.current = controller;
-    const timer = window.setTimeout(() => controller.abort(), 3500);
-    void requestCreative("reelVertical", controller.signal).then(creative => {
-      const el = scrollRef.current;
-      if (!creative || controller.signal.aborted || generation !== feedGeneration.current ||
-          !el || document.hidden || index !== currentIndexRef.current ||
-          Math.abs(el.scrollTop - index * el.clientHeight) > el.clientHeight * 0.1) return;
-      setVideos(rows => {
-        const anchor = rows[index], next = rows[index + 1];
-        if (!anchor || "vertical" in anchor || String(anchor.mediaId) !== key || !next || "vertical" in next) return rows;
-        const ad: VerticalItem = {vertical:true, id:key, playback:{creative}};
-        return [...rows.slice(0, index + 1), ad, ...rows.slice(index + 1)];
-      });
-    }).catch(() => adDebug("reelVertical", "request failed or cancelled")).finally(() => {
-      window.clearTimeout(timer);
-      if (verticalRequest.current === controller) verticalRequest.current = null;
-    });
-    return true;
-  }, [reelAds]);
-
-  // A failed media file gives its slot directly to the next creator.
-  const removeVertical = useCallback((item: VerticalItem) => {
-    setVideos(rows => rows.filter(row => row !== item));
-  }, []);
-
   const removeDisplay = useCallback((item: DisplayItem) => {
     const index = rowsRef.current.indexOf(item);
     if (index < 0) return;
@@ -245,10 +201,7 @@ export default function VideoFeed({
     try {
       const excludeIds = Array.from(seenIdsRef.current);
 
-      // Keep the small first paint. On the first swipe fetch enough creator
-      // metadata for vertical placements, still mounting one player at a time.
-      const limit = reelAds && excludeIds.length === BATCH_SIZE
-        ? MIN_VERTICAL_FEED - BATCH_SIZE : BATCH_SIZE;
+      const limit = BATCH_SIZE;
       const batch = activeTab === "following"
         ? await fetchFollowingVideosBatch({ limit, excludeIds })
         : activeTab === "forYou"
@@ -269,9 +222,9 @@ export default function VideoFeed({
         return true;
       });
       const additions: FeedItem[] = [];
-      for (const {item, index, showCard} of withFeedCards(mediaOnly, () => !!reelAds, excludeIds.length)) {
+      for (const {item, showCard} of withFeedCards(mediaOnly, () => !!reelAds, excludeIds.length)) {
         additions.push(item);
-        if (showCard && (excludeIds.length + index + 1) % 2 === 1) additions.push({vertical: true, display: true, id: "card-" + item.mediaId});
+        if (showCard) additions.push({display: true, id: "card-" + item.mediaId});
       }
       setVideos(prev => [...prev, ...additions]);
     } catch (err: any) {
@@ -309,7 +262,6 @@ export default function VideoFeed({
       const idx = clamp(absoluteIndex, 0, Math.max(0, videosLenRef.current - 1));
 
       if (idx !== currentIndexRef.current) {
-        verticalRequest.current?.abort();
         currentIndexRef.current = idx;
         setCurrentIndex(idx);
       }
@@ -332,7 +284,7 @@ export default function VideoFeed({
   const activeVideo = suspended ? null : videos[currentIndex];
   useEffect(() => {
     const v = activeVideo;
-    if (!v || "vertical" in v) return;
+    if (!v || "display" in v) return;
 
     const mediaId = v.mediaId;
     if (typeof mediaId !== "number") return;
@@ -441,7 +393,6 @@ export default function VideoFeed({
   return (
     <>
       <div className={overlayOpen ? "reels-fullscreen fixed inset-0 z-[80] flex min-h-0 flex-col bg-black" : withAds ? "relative h-full min-h-0" : "relative"}>
-        <ReelBreakContext.Provider value={reelAds ? offerBreak : undefined}>
         <main ref={scrollRef} onScroll={handleScroll} className={mainClass}>
           {feedError && (
             <div className="sticky top-0 z-20 bg-red-900/90 text-red-100 text-xs px-4 py-2 text-center">
@@ -456,7 +407,7 @@ export default function VideoFeed({
           )}
 
           {videos.map((video, index) => (
-            <section key={"vertical" in video ? "vertical-" + video.id : "media-" + (video.mediaId ?? video.id)}
+            <section key={"display" in video ? "display-" + video.id : "media-" + (video.mediaId ?? video.id)}
               data-feed-card={"display" in video ? "true" : undefined}
               className={`snap-center snap-always flex items-center justify-center w-full ${sectionHeightClass}`}>
               {"display" in video ? (
@@ -468,10 +419,6 @@ export default function VideoFeed({
                     <AdFullscreenButton fullscreen={overlayOpen} toggle={() => openOverlayAtIndex(index)} />
                   )}
                 </div>
-              ) : "vertical" in video ? (
-                !suspended && index === currentIndex &&
-                  <VerticalReelAd item={video} remove={removeVertical} fullscreen={overlayOpen}
-                    toggle={() => openOverlayAtIndex(index)}/>
               ) : (
               <VideoCard video={video} fillContainer={withAds} onRequestFullscreen={() => openOverlayAtIndex(index)}
                 toggleMute={toggleMute} isMuted={isMuted}
@@ -481,7 +428,6 @@ export default function VideoFeed({
             </section>
           ))}
         </main>
-        </ReelBreakContext.Provider>
       </div>
     </>
   );

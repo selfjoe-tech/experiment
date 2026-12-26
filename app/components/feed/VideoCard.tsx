@@ -219,8 +219,7 @@ const mediaIdNum = !isSponsored
 
   // ===== COMMENTS STATE =====
   const [commentsOpen, setCommentsOpen] = useState(false);
-  const reelAd = useReelAds(videoRef, shouldMountVideo && !isSponsored,
-    previewEnded || commentsOpen || optionsOpen, mediaIdNum);
+  const reelAd = useReelAds(shouldMountVideo && !isSponsored, mediaIdNum);
   const shouldAutoPlay = shouldMountVideo && !reelAd.preroll;
   const [comments, setComments] = useState<CommentNode[]>([]);
   const [commentsLoading, setCommentsLoading] = useState(false);
@@ -455,12 +454,11 @@ useEffect(() => {
       if (maybePlay) maybePlay.catch(() => setIsPlaying(false));
     } else {
       el.pause();
-      if (!el.ended) reelAd.pausedByViewer();
     }
   };
 
   const handlePlay = () => {
-    reelAd.onPlay();
+    if (reelAd.preroll) videoRef.current?.pause();
     setIsPlaying(!reelAd.preroll);
   };
 
@@ -796,16 +794,14 @@ useEffect(() => {
           Watch full video <ArrowUpRight size={18}/>
         </a>
       </div>}
-      {reelAd.showSlot && (
+      {reelAd.preroll && (
         <div ref={reelAd.slot} role="group" aria-label="Advertisement"
-          className={`absolute inset-0 z-[60] ${reelAd.preroll
-            ? "grid place-items-center bg-black/70 empty:bg-transparent"
-            : "pointer-events-none"}`} />
+          className="absolute inset-0 z-[60] grid place-items-center bg-black/70 empty:bg-transparent" />
       )}
-      {reelAd.showSlot && showFullscreenButton && onRequestFullscreen &&
+      {reelAd.preroll && showFullscreenButton && onRequestFullscreen &&
         <AdFullscreenButton fullscreen={!!fullscreen} toggle={onRequestFullscreen}/>}
-      <div className="contents" inert={reelAd.showSlot}>
-      {!isSponsored && !previewEnded && !reelAd.showSlot && <RotateVideo rotated={rotated} toggle={()=>setTurnedId(rotated?null:mediaIdNum)}/>}
+      <div className="contents" inert={reelAd.preroll}>
+      {!isSponsored && !previewEnded && !reelAd.preroll && <RotateVideo rotated={rotated} toggle={()=>setTurnedId(rotated?null:mediaIdNum)}/>}
       {/* LIKE BURST OVERLAY */}
       {likeBurstVisible && (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
