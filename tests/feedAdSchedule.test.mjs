@@ -82,3 +82,21 @@ test("all Explore tabs place one card per five items, never shifting media indic
     assert.deepEqual(next.filter(cell=>cell.type==="organic").map(cell=>items[cell.index]),items);
   }
 });
+
+test("fast swipes and no fill carry one unplayed break to a new video", () => {
+  const feed = createFeedAdSchedule(homeBreakDue);
+  const visit = n => feed.reserve(String(n), undefined, n);
+  assert.equal(visit(1), null);
+  assert.ok(visit(3)); // skipped 2
+  feed.complete("3", false);
+  assert.equal(visit(3), null);
+  assert.ok(visit(4));
+  feed.complete("4", true);
+  assert.equal(visit(5), null);
+  assert.ok(visit(6));
+  feed.complete("6", true);
+  assert.ok(visit(12)); // never queue several missed breaks
+  feed.complete("12", true);
+  assert.equal(visit(13), null);
+  assert.ok(visit(14));
+});

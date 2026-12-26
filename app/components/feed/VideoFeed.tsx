@@ -11,6 +11,7 @@ import React, {
 } from "react";
 import VideoCard from "./VideoCard";
 import {ReelAdContext} from "../ads/useReelAds";
+import {FeedVideoPosition} from "../ads/useFeedPreroll";
 import ExoDisplayAd from "../ads/ExoDisplayAd";
 import {zones, withFeedCards} from "../ads/displayPlan";
 import {AdFullscreenButton} from "../ads/AdFullscreenButton";
@@ -387,6 +388,7 @@ export default function VideoFeed({
   const mainClass = overlayOpen
     ? "relative z-[80] h-full min-h-0 w-full overflow-y-scroll overscroll-y-contain snap-y snap-mandatory bg-black"
     : `relative ${withAds ? "h-full lg:pr-[340px]" : "h-[100dvh] lg:pr-0"} snap-y snap-mandatory overflow-y-scroll overscroll-y-contain lg:pt-0 lg:pb-0 lg:pl-[76px] min-[1360px]:pl-[244px]`;
+  let videoNumber = 0;
   const sectionHeightClass = "h-full w-full";
 
 
@@ -420,10 +422,12 @@ export default function VideoFeed({
                   )}
                 </div>
               ) : (
-              <VideoCard video={video} fillContainer={withAds} onRequestFullscreen={() => openOverlayAtIndex(index)}
-                toggleMute={toggleMute} isMuted={isMuted}
-                loadLevel={!suspended && index === currentIndex ? "active" : "off"}
-                fullscreen={overlayOpen} maximize/>
+                <FeedVideoPosition.Provider value={++videoNumber}>
+                  <VideoCard video={video} fillContainer={withAds} onRequestFullscreen={() => openOverlayAtIndex(index)}
+                    toggleMute={toggleMute} isMuted={isMuted}
+                    loadLevel={!suspended && index === currentIndex ? "active" : "off"}
+                    fullscreen={overlayOpen} maximize/>
+                </FeedVideoPosition.Provider>
               )}
             </section>
           ))}

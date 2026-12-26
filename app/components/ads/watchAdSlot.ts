@@ -4,7 +4,7 @@ type Creative = NonNullable<Awaited<ReturnType<typeof requestCreative>>>;
 
 // Keep only the parsed creative, its idempotent trackers and the playhead
 // between visits. No detached player or decoder is held by the feed.
-export type AdPlayback = {creative?: Creative; time?: number};
+export type AdPlayback = {started?: boolean; creative?: Creative; time?: number};
 
 const control = "inline-flex min-h-10 items-center justify-center rounded-full border border-white/25 bg-black/80 px-4 text-sm font-semibold text-white shadow-sm hover:bg-zinc-800 focus-visible:ring-2 focus-visible:ring-white";
 
