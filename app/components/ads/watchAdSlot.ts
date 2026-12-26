@@ -4,7 +4,7 @@ type Creative = NonNullable<Awaited<ReturnType<typeof requestCreative>>>;
 
 // Keep only the parsed creative, its idempotent trackers and the playhead
 // between visits. No detached player or decoder is held by the feed.
-export type AdPlayback = {creative?: Creative; time?: number; shown?: boolean};
+export type AdPlayback = {creative?: Creative; time?: number};
 
 const control = "inline-flex min-h-10 items-center justify-center rounded-full border border-white/25 bg-black/80 px-4 text-sm font-semibold text-white shadow-sm hover:bg-zinc-800 focus-visible:ring-2 focus-visible:ring-white";
 
@@ -30,7 +30,7 @@ function link(ad: Creative) {
 // Own only the ad slot. The creator's element retains its source and playhead.
 export function mountWatchAd(
   slot: HTMLElement, placement: Placement, finish: (resume: boolean) => void,
-  playback?: AdPlayback, onShown?: () => void,
+  playback?: AdPlayback, onShown?: () => void, mutedOnly = false,
 ) {
   const vertical = placement === "reelVertical";
   const threshold = vertical ? 0.5 : 0.25;
@@ -99,7 +99,6 @@ export function mountWatchAd(
   function impression() {
     if (shown || !ad || !ready || !eligible() || signal.aborted) return;
     shown = true;
-    if (playback) playback.shown = true;
     onShown?.();
     if (playback?.time) ad.fire("resume");
     window.clearTimeout(timeout);
@@ -163,7 +162,8 @@ export function mountWatchAd(
     skip.disabled = true;
     skip.style.display = "none";
     skip.classList.add("absolute","bottom-4","right-3","disabled:opacity-80");
-    slot.replaceChildren(video,label,mute);
+    slot.replaceChildren(video,label);
+    if (!mutedOnly) slot.append(mute);
     if (!vertical) slot.append(skip);
     if (vertical && creative.title) {
       const title = document.createElement("p");

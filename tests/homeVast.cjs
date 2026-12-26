@@ -11,9 +11,10 @@ module.exports = async function homeVast(page, requests, scenario) {
       import {createRoot} from "react-dom/client";
       import VideoFeed from "./app/components/feed/VideoFeed";
       import {createReelAdSchedule,ReelAdContext} from "./app/components/ads/useReelAds";
+      import AdBreakClient from "./app/ad-break/AdBreakClient";
       import HomeFeedRows from "./app/components/feed/HomeFeedRows";
       import PostCard from "./app/components/feed/PostCard";
-      import {createHomeAdSession,HomeAdContext,HomePositionContext} from "./app/components/ads/useHomeVideoAds";
+      import {createHomeAdSession,HomeAdContext} from "./app/components/ads/useHomeVideoAds";
       const root=createRoot(document.querySelector("#root"));
       const session=createHomeAdSession();
       window.views=[];
@@ -29,6 +30,8 @@ module.exports = async function homeVast(page, requests, scenario) {
           <HomeFeedRows posts={posts} viewerId={null}/>
         </HomeAdContext.Provider>);
       };
+      window.breakPreview=()=>root.render(<AdBreakClient destination="/reels#finished"
+        preview={{src:"/creator802.webm",poster:null,seconds:2}}/>);
       window.feed=(size)=>{
         window.reelSchedule=createReelAdSchedule();
         window.feedSize=size;
@@ -40,9 +43,8 @@ module.exports = async function homeVast(page, requests, scenario) {
       window.render=(ids,home=true)=>{
         const items=[{type:"image",src:"/photo.png"},{type:"video",src:"/creator1.webm"},{type:"video",src:"/creator2.webm"}];
         root.render(<HomeAdContext.Provider value={home?session:null}>
-          {ids.map(id=><HomePositionContext.Provider key={id} value={({4:1,5:2,6:3,3:5,10:7,11:8,13:9,14:11})[id]}>
-            <PostCard viewerId={null} post={{id,username:"test",likes:0,views:0,hashtags:[],
-            src:"/creator"+id+".webm",type:id===3?"carousel":"video",carouselItems:id===3?items:undefined}}/></HomePositionContext.Provider>)}
+          {ids.map(id=><PostCard key={id} viewerId={null} post={{id,username:"test",likes:0,views:0,hashtags:[],
+            src:"/creator"+id+".webm",type:id===3?"carousel":"video",carouselItems:id===3?items:undefined}}/>)}
         </HomeAdContext.Provider>);
       };
     `},
@@ -118,13 +120,9 @@ module.exports = async function homeVast(page, requests, scenario) {
   await render([4]);
   await playing(4);
   await click("Pause video");
-  await click("Resume video");
-  await playing(4);
-  await click("Pause video");
-  await click("Close ad");
   await click("Play video");
   await playing(4);
-  assert.equal(count(pause),2);
+  assert.equal(count(pause),0);
   await render([]);
   await page.waitForSelector("article",{state:"detached"});
   await render([4]);
@@ -149,87 +147,73 @@ module.exports = async function homeVast(page, requests, scenario) {
   await render([3]);
   await page.waitForSelector('img[alt^="Photo"]');
   await page.waitForTimeout(300);
-  scenario("empty"); // no fill on the first video in the carousel
   await click("Next item");
   await playing(1);
-  assert.equal(count(preroll),2);
-  scenario("linear");
-  await click("Pause");
-  await click("Resume video");
-  await playing(1);
-  assert.equal(count(pause),3);
-  scenario("empty"); // another slide must not request a second ad
   await click("Next item");
   await playing(2);
   await click("Previous item");
   await playing(1);
-  assert.equal(count(preroll),2);
-  scenario("linear");
+  assert.equal(count(preroll),1); // the carousel is video post four
+  scenario("empty");
   await render([10]);
-  await page.getByText(/Skip in/).waitFor();
-  await click("Skip ad");
   await playing(10);
-  assert.equal(count(preroll),3);
+  assert.equal(count(preroll),2); // empty VAST on fifth, no replacement
+  assert.equal(await page.locator("[data-display-zone]").count(),0);
+  scenario("linear");
   for (const id of [11,10]) {
     await render([id]);
     await playing(id);
-    assert.equal(count(preroll),3);
+    assert.equal(count(preroll),2);
   }
   await render([13],false);
   await playing(13);
-  assert.equal(count(preroll),3);
+  assert.equal(count(preroll),2);
   await render([14]);
   await page.getByText(/Skip in/).waitFor();
-  assert.equal(count(preroll),4);
-  await playing(14); // ad completes normally
-  assert.equal(new Set(requests.filter(url=>url.startsWith(preroll+"&cb="))).size,4);
-  console.log("Home after each pair, skip, attribution, pause, replay, carousel, opt-in, no fill and completion passed");
+  assert.equal(count(preroll),3);
+  await playing(14);
+  assert.equal(new Set(requests.filter(url=>url.startsWith(preroll+"&cb="))).size,3);
+  console.log("Home videos 3/5/7, skip, attribution, replay, carousel, ad-free and no fill passed");
 
-  // Mount the same list renderer as Home, including photo-first carousels
-  // and an extra page. The test provider never receives a live ad request.
+  // A photo and an unopened carousel are interleaved between clips.
   const mixed=(size,free=false)=>page.evaluate(([size,free])=>window.mixed(size,free),[size,free]);
   const seePost=async i=>{
     const media=page.locator("article").nth(i-1).locator(":scope > div.relative").first();
     await media.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
-    await media.evaluate(el=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   };
-  const banner=n=>page.locator('[data-home-ad-after="'+n+'"]').getByText("Test feed card");
-  const order=()=>page.evaluate(()=>Array.from(document.querySelectorAll("#root>article,#root>[data-home-ad-after]"),
-    el=>el.dataset.homeAdAfter||"post"));
-  scenario("empty");
+  await page.addStyleTag({content:"article{height:750px} article > div.relative{height:600px}"});
   await mixed(7);
-  await banner(2).waitFor();
+  await playing(101);
+  await seePost(2);
+  await playing(102);
+  await seePost(3);
+  await page.waitForTimeout(220);
+  assert.equal(count(preroll),3);
+  await seePost(4);
+  await page.getByText(/Skip in/).waitFor();
+  await click("Skip ad");
+  await playing(104);
   await seePost(5);
-  await banner(4).waitFor();
-  // The lazy banner above the carousel changes its offset on fill.
-  await seePost(5);
-  await page.locator("article").nth(4).getByRole("button",{name:"Next item"}).evaluate(button=>button.click());
-  await seePost(5);
-  await playing(105);
+  await page.waitForTimeout(220);
+  await seePost(6);
+  await playing(106);
   assert.equal(count(preroll),4);
   await seePost(7);
-  await banner(6).waitFor();
-  assert.equal(count(preroll),5);
-  assert.deepEqual(await order(),["post","post","2","post","post","4","post","post","6","post"]);
-  scenario("linear");
+  await page.getByText(/Skip in/).waitFor();
+  await click("Skip ad");
+  await playing(107);
   await mixed(10);
+  await seePost(8);
+  await playing(108);
   await seePost(9);
   await page.getByText(/Skip in/).waitFor();
   await click("Skip ad");
   await playing(109);
   assert.equal(count(preroll),6);
-  assert.equal(await page.locator('[data-home-ad-after="8"]').count(),0);
-  await seePost(10);
-  await banner(10).waitFor();
-  await mixed(11);
-  await seePost(11);
-  await playing(111);
-  assert.equal(count(preroll),6);
-  await mixed(11,true);
-  await page.waitForSelector("[data-home-ad-after]",{state:"detached"});
+  assert.equal(await page.locator("[data-display-zone]").count(),0);
   await page.evaluate(()=>scrollTo(0,0));
   await render([]);
-  console.log("Home pair boundaries, mixed media, empty fallback, append and ad-free passed");
+  console.log("Video-only Home schedule ignores photos and survives pagination");
 
   const reelTag="https://s.magsrv.com/v1/vast.php?idz=6145470&ex-av=name";
   const reelPause="https://s.magsrv.com/v1/vast.php?idz=6145472&ex-av=name";
@@ -350,4 +334,27 @@ module.exports = async function homeVast(page, requests, scenario) {
   await click("Play video");
   await playing(1);
   console.log("Fullscreen viewer pause, resume and cooldown passed");
+
+  const breakTag="https://s.magsrv.com/v1/vast.php?idz=6145456";
+  const beforeBreak=count(breakTag);
+  await page.addStyleTag({content:'main{scroll-snap-type:none;height:auto;overflow:visible} section[aria-label="Short video preview"]{position:relative;width:320px;height:240px}'});
+  await page.evaluate(()=>{
+    window.views=[];
+    document.querySelector("#root").dataset.ageConfirmed="false";
+    window.breakPreview();
+  });
+  await page.waitForTimeout(250);
+  assert.equal(count(breakTag),beforeBreak);
+  assert.equal(requests.some(url=>url.endsWith("creator802.webm")),false);
+  await page.evaluate(()=>document.querySelector("#root").dataset.ageConfirmed="true");
+  await page.getByText(/Skip in/).waitFor();
+  assert.equal(count(breakTag),beforeBreak+1);
+  assert.ok(requests.some(url=>url.endsWith("creator802.webm")));
+  assert.equal(await page.locator("video[aria-label='Short preview']").evaluate(v=>v.paused),true);
+  assert.equal(await page.locator("section[aria-label='Short video preview'] video").evaluateAll(v=>v.length===2 && v.every(x=>x.muted)),true);
+  assert.equal(await page.getByRole("button",{name:"Unmute ad"}).count(),0);
+  await playing(802);
+  await page.waitForURL("**/reels#finished");
+  assert.deepEqual(await page.evaluate(()=>window.views),[]);
+  console.log("Automatic muted ad-break pre-roll, real preview playback, redirect and no creator view passed");
 };

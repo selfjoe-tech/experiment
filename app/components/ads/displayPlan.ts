@@ -7,12 +7,7 @@ export const zones = {
   recommendations: "6147054",
 } as const;
 
-// Standalone ads require a separate Outstream zone. Never use an in-stream
-// or Reels tag where there is no matching creator video.
-const configured = process.env.NEXT_PUBLIC_EXO_OUTSTREAM_ZONE?.trim();
-export const outstreamZone = configured && /^[1-9]\d{4,11}$/.test(configured)
-  ? configured as `${number}` : null;
-export type DisplayZone = typeof zones[keyof typeof zones] | NonNullable<typeof outstreamZone>;
+export type DisplayZone = typeof zones[keyof typeof zones];
 export const CARD_INTERVAL = 5;
 
 // Preserve each media index even when images and sponsored cards share the grid.
@@ -23,9 +18,9 @@ export function withFeedCards<T>(items: T[], isVideo: (item: T) => boolean, prev
   }));
 }
 
-// Count completed Home posts, including photos and whole carousels.
-export function homeBreakDue(completed: number) {
-  return completed > 0 && completed % 2 === 0;
+// Pre-roll before the third distinct active video, then the fifth, seventh...
+export function homeBreakDue(videoNumber: number) {
+  return videoNumber > 1 && videoNumber % 2 === 1;
 }
 
 type ExploreCell<T> =
