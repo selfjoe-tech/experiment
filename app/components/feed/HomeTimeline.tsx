@@ -28,8 +28,9 @@ function PostSkeleton() {
   </div>;
 }
 
-export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[]; viewerId: string | null } | null }) {
+export default function HomeTimeline({ initial }: { initial?: { mixSeed?: number; posts: HomePost[]; viewerId: string | null } | null }) {
   const adFree=useAdFree();
+  const [mixSeed] = useState(() => initial?.mixSeed ?? Math.random());
   const [adSession] = useState(createHomeAdSession);
   const hideFeedTabs = useAutoHideHeader();
   const [mode, setMode] = useState<HomeFeedMode>("forYou");
@@ -96,7 +97,7 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
     setError(null);
     const currentPage = page.current;
     try {
-      const batch = await fetchHomeFeedBatch({ mode: feedMode, page: currentPage, limit: 7, excludeIds: Array.from(seen.current), rotation: feedMode==="forYou"?{recentIds:readRotation(),creatorCounts:creatorCounts.current,previousCreator:previousCreator.current}:undefined });
+      const batch = await fetchHomeFeedBatch({ mode: feedMode, page: currentPage, limit: 7, excludeIds: Array.from(seen.current), rotation: feedMode==="forYou"?{mixSeed,recentIds:readRotation(),creatorCounts:creatorCounts.current,previousCreator:previousCreator.current}:undefined });
       if (token !== session.current) return;
       const unique = batch.filter(post => !seen.current.has(post.id));
       unique.forEach(post => seen.current.add(post.id));
@@ -114,7 +115,7 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
         setLoading(false);
       }
     }
-  }, [readRotation,rememberBatch]);
+  }, [readRotation,rememberBatch,mixSeed]);
 
   useEffect(() => {
     if (!viewerLoaded) return;

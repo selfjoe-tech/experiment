@@ -22,7 +22,7 @@ test("varies first post and includes new uploads in mixed batches", () => {
   const rows = Array.from({length: 20}, (_, i) => row(i+1, i < 5 ? 1 : 30, i < 5 ? 0 : i * 12, i < 5 ? 0 : i * 120));
   const first = new Set();
   for (let i = 1; i <= 100; i++) {
-    const result = rankFeed(rows, 7, {}, seeded(i), now);
+    const result = rankFeed(rows, 7, {}, seeded(i*100003), now, {mixSeed:i/101});
     assert.equal(result.length, 7);
     assert.equal(new Set(result.map(r => r.id)).size, 7);
     assert.ok(result.filter(r => r.id <= 5).length >= 2);
