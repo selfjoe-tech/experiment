@@ -170,7 +170,7 @@ export function createInboxClient({client,account,local,accountAccess,getPinnedF
    after=work.length===12?work.at(-1).job:"0";
   }finally{sendingCopies=false;}
  }
- return {register,deliverPending,redeliver,preview:async room=>{
+ return {register,deliverPending,redeliver,replacePending:accountAccess?.replacePending,preview:async room=>{
    if(!room.preview_message)return null;
    const [row]=await readBatch(room,[room.preview_message]);
    if(row.locked)throw Error("Unavailable preview");

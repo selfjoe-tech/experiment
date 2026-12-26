@@ -7,7 +7,12 @@ export const zones = {
   recommendations: "6147054",
 } as const;
 
-export type DisplayZone = typeof zones[keyof typeof zones];
+// Standalone ads require a separate Outstream zone. Never use an in-stream
+// or Reels tag where there is no matching creator video.
+const configured = process.env.NEXT_PUBLIC_EXO_OUTSTREAM_ZONE?.trim();
+export const outstreamZone = configured && /^[1-9]\d{4,11}$/.test(configured)
+  ? configured as `${number}` : null;
+export type DisplayZone = typeof zones[keyof typeof zones] | NonNullable<typeof outstreamZone>;
 export const CARD_INTERVAL = 5;
 
 // Preserve each media index even when images and sponsored cards share the grid.
@@ -18,16 +23,16 @@ export function withFeedCards<T>(items: T[], isVideo: (item: T) => boolean, prev
   }));
 }
 
-// Leave the first video after a sponsored card uninterrupted.
+// A pre-roll before post 3, 5, 7... follows two organic posts each time.
 export function homeBreakDue(position: number) {
-  const step = position % CARD_INTERVAL;
-  return step === 2 || step === 4 || step === 0;
+  return position > 1 && position % 2 === 1;
 }
 
 // Count each Home post once, even when a carousel has several slides.
 export function homeDisplaySlot(type: "image" | "carousel" | "video", position: number) {
-  if (type !== "video" && homeBreakDue(position)) return "inline";
-  return position % CARD_INTERVAL === 0 ? "between" : null;
+  if (type === "image" && homeBreakDue(position)) return outstreamZone ? "outstream" : "inline";
+  // Keep the display card on odd boundaries only. The even ones lead to video.
+  return position % CARD_INTERVAL === 0 && position % 2 === 1 ? "between" : null;
 }
 
 type ExploreCell<T> =

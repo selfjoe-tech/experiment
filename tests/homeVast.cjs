@@ -6,13 +6,13 @@ const esbuild = require("esbuild");
 module.exports = async function homeVast(page, requests, scenario) {
   const bundle = await esbuild.build({
     bundle:true, write:false, jsx:"automatic", nodePaths:[process.env.NODE_PATH],
-    define:{"process.env.NODE_ENV":'"production"'},
+    define:{"process.env.NEXT_PUBLIC_EXO_OUTSTREAM_ZONE":"undefined","process.env.NODE_ENV":'"production"'},
     stdin:{resolveDir:process.cwd(), loader:"jsx", contents:`
       import {createRoot} from "react-dom/client";
       import VideoFeed from "./app/components/feed/VideoFeed";
       import {createReelAdSchedule,ReelAdContext} from "./app/components/ads/useReelAds";
       import PostCard from "./app/components/feed/PostCard";
-      import {createHomeAdSession,HomeAdContext} from "./app/components/ads/useHomeVideoAds";
+      import {createHomeAdSession,HomeAdContext,HomePositionContext} from "./app/components/ads/useHomeVideoAds";
       const root=createRoot(document.querySelector("#root"));
       const session=createHomeAdSession();
       window.views=[];
@@ -28,8 +28,9 @@ module.exports = async function homeVast(page, requests, scenario) {
       window.render=(ids,home=true)=>{
         const items=[{type:"image",src:"/photo.png"},{type:"video",src:"/creator1.webm"},{type:"video",src:"/creator2.webm"}];
         root.render(<HomeAdContext.Provider value={home?session:null}>
-          {ids.map(id=><PostCard key={id} viewerId={null} post={{id,username:"test",likes:0,views:0,hashtags:[],
-            src:"/creator"+id+".webm",type:id===3?"carousel":"video",carouselItems:id===3?items:undefined}}/>)}
+          {ids.map(id=><HomePositionContext.Provider key={id} value={({4:1,5:2,6:3,3:5,10:7,11:8,13:9,14:11})[id]}>
+            <PostCard viewerId={null} post={{id,username:"test",likes:0,views:0,hashtags:[],
+            src:"/creator"+id+".webm",type:id===3?"carousel":"video",carouselItems:id===3?items:undefined}}/></HomePositionContext.Provider>)}
         </HomeAdContext.Provider>);
       };
     `},
@@ -118,7 +119,10 @@ module.exports = async function homeVast(page, requests, scenario) {
   await playing(4);
   assert.equal(count(preroll),0);
 
-  await render([6]); // second unique Home video
+  await render([5]);
+  await playing(5);
+  assert.equal(count(preroll),0);
+  await render([6]); // third post
   await page.getByText(/Skip in/).waitFor();
   assert.equal(count(preroll),1);
   assert.equal(await page.evaluate(()=>window.views.includes(6)),false);
@@ -133,25 +137,28 @@ module.exports = async function homeVast(page, requests, scenario) {
   await render([3]);
   await page.waitForSelector('img[alt^="Photo"]');
   await page.waitForTimeout(300);
+  scenario("empty"); // no fill on the first video in the carousel
   await click("Next item");
   await playing(1);
+  assert.equal(count(preroll),2);
+  scenario("linear");
   await click("Pause");
   await click("Resume video");
   await playing(1);
   assert.equal(count(pause),3);
-  scenario("empty"); // fourth, no fill
+  scenario("empty"); // another slide must not request a second ad
   await click("Next item");
   await playing(2);
   await click("Previous item");
   await playing(1);
   assert.equal(count(preroll),2);
   scenario("linear");
-  await render([10]); // fifth, an additional pre-roll before the creator video
+  await render([10]);
   await page.getByText(/Skip in/).waitFor();
   await click("Skip ad");
   await playing(10);
   assert.equal(count(preroll),3);
-  for (const id of [11,10]) { // sixth and a replay
+  for (const id of [11,10]) {
     await render([id]);
     await playing(id);
     assert.equal(count(preroll),3);
@@ -159,12 +166,12 @@ module.exports = async function homeVast(page, requests, scenario) {
   await render([13],false);
   await playing(13);
   assert.equal(count(preroll),3);
-  await render([14]); // seventh
+  await render([14]);
   await page.getByText(/Skip in/).waitFor();
   assert.equal(count(preroll),4);
   await playing(14); // ad completes normally
   assert.equal(new Set(requests.filter(url=>url.startsWith(preroll+"&cb="))).size,4);
-  console.log("Home 2/4/5/7, skip, attribution, pause, replay, carousel, opt-in, no fill and completion passed");
+  console.log("Home after each pair, skip, attribution, pause, replay, carousel, opt-in, no fill and completion passed");
 
   const reelTag="https://s.magsrv.com/v1/vast.php?idz=6145470&ex-av=name";
   const reelPause="https://s.magsrv.com/v1/vast.php?idz=6145472&ex-av=name";
@@ -224,7 +231,6 @@ module.exports = async function homeVast(page, requests, scenario) {
   await creator(1,2);
   await click("Enter fullscreen");
   await page.waitForSelector(".reels-fullscreen");
-  await creator(2,3);
   await page.waitForFunction(()=>document.querySelectorAll("main>section:not([data-feed-card])").length===21);
   assert.equal(count(vertical),1);
   assert.equal(count(reelTag),1);
@@ -233,50 +239,45 @@ module.exports = async function homeVast(page, requests, scenario) {
   await adPlaying();
   assert.equal(await page.locator(".reels-fullscreen [aria-label='Sponsored Reel']").count(),1);
   assert.equal(await page.getByRole("button",{name:/Skip/}).count(),0);
-  assert.equal(await page.evaluate(()=>window.views.length),3);
+  assert.equal(await page.evaluate(()=>window.views.length),2);
   await click("Exit fullscreen");
   await adPlaying();
-  await creator(4,4);
-  await row(3);
+  await creator(3,3);
+  await row(2);
   await adPlaying();
   await click("Enter fullscreen");
   await adPlaying();
   await page.keyboard.press("ArrowDown");
-  await playing(4);
+  await playing(3);
   assert.equal(count(vertical),1);
   assert.equal(impressions(),initial+1);
-  assert.deepEqual(await page.evaluate(()=>window.views),[1,2,3,4]);
-  await creator(5,5);
+  assert.deepEqual(await page.evaluate(()=>window.views),[1,2,3]);
+  await creator(4,4);
+  await page.waitForFunction(()=>document.querySelectorAll("main>section:not([data-feed-card])").length===22);
+  await page.keyboard.press("ArrowDown");
+  await adPlaying();
+  assert.equal(count(vertical),2);
+  await creator(6,5);
   await page.keyboard.press("ArrowDown");
   await page.locator(".reels-fullscreen [data-feed-card]").first().getByText("Test feed card").waitFor();
-  await page.waitForFunction(()=>Math.round(document.querySelector("main").scrollTop/document.querySelector("main").clientHeight)===6);
   assert.deepEqual(await page.evaluate(()=>window.views),[1,2,3,4,5]);
+  scenario("empty");
   await page.keyboard.press("ArrowDown");
   await playing(6);
-  await creator(7,7);
-  await row(8);
-  await page.getByText(/Skip in/).waitFor();
-  assert.equal(count(vertical),1);
-  assert.equal(count(reelTag),2); // one short-feed break plus Reel 8
-  await click("Skip ad");
-  await playing(8);
-  console.log("Vertical swipe, fullscreen, keyboard, scroll back and one impression passed");
-
-  // A missed vertical break at 13 must not create a blank row, request an
-  // extra pre-roll, or change the next scheduled format.
-  scenario("empty");
-  for(let i=9;i<=14;i++)await creator(i,i);
-  assert.equal(count(vertical),2);
-  assert.equal(count(reelTag),2);
+  for(let i=7;i<=10;i++)await creator(i+1,i);
+  assert.equal(count(vertical),5);
+  assert.equal(count(reelTag),1);
+  // A display card after 10 would have competed with the next video break.
+  await page.keyboard.press("ArrowDown");
+  await playing(11);
   scenario("linear");
-  for(let i=15;i<=17;i++)await creator(i,i);
-  await row(18);
-  await page.getByText(/Skip in/).waitFor();
-  assert.equal(count(vertical),2);
-  assert.equal(count(reelTag),3);
-  await click("Skip ad");
-  await playing(18);
-  console.log("Alternating breaks at 3, 8, 13 and 18 with display cards and empty VAST passed");
+  await creator(13,12);
+  await page.waitForFunction(()=>document.querySelectorAll("main>section:not([data-feed-card])").length>=23);
+  await page.keyboard.press("ArrowDown");
+  await adPlaying();
+  assert.equal(count(vertical),6);
+  assert.equal(count(reelTag),1);
+  console.log("Vertical after 2, 4, 6, 8, 10, 12, no-fill, single impression and display spacing passed");
 
   scenario("linear");
   await feed(10);

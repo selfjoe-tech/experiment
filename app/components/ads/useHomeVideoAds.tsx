@@ -6,7 +6,8 @@ import {createFeedAdSchedule, type FeedAdSchedule} from "./feedAdSchedule";
 import {homeBreakDue} from "./displayPlan";
 import {useFeedPreroll} from "./useFeedPreroll";
 
-export const createHomeAdSession = () => createFeedAdSchedule(homeBreakDue);
+export const createHomeAdSession = () => createFeedAdSchedule(() => true);
+export const HomePositionContext = createContext(0);
 export const HomeAdContext = createContext<FeedAdSchedule | null>(null);
 
 export function useHomeVideoAds(
@@ -14,7 +15,9 @@ export function useHomeVideoAds(
 ) {
   const session = useContext(HomeAdContext);
   const slot = useRef<HTMLDivElement>(null);
-  const key = session && active ? postId + "/" + index : null;
+  const position = useContext(HomePositionContext);
+  // One reservation per post, even when several slides contain videos.
+  const key = session && active && homeBreakDue(position) ? String(postId) : null;
   const preroll = useFeedPreroll(session, key, slot, "homePreroll");
   const [pausedItem, setPausedItem] = useState<number | null>(null);
   const enabled = !!session && active;
