@@ -1,7 +1,5 @@
 "use client";
 import {videoPath} from "../../../lib/videoPath";
-import ExoDisplayAd from "../ads/ExoDisplayAd";
-import {zones} from "../ads/displayPlan";
 import {useHomeVideoAds} from "@/app/components/ads/useHomeVideoAds";
 import {StoryAvatar} from "@/app/components/stories/StoryProvider";
 
@@ -44,7 +42,7 @@ function commentTotal(comments: CommentNode[]): number {
   return comments.reduce((count, node) => count + 1 + commentTotal(node.replies ?? []), 0);
 }
 
-function PostCard({ post, viewerId, prioritizeImage = false, showSponsoredCard = false, presentation = "feed", initialCarouselIndex=0, initialCarouselSeconds=0 }: { post: HomePost; viewerId: string | null; prioritizeImage?: boolean; showSponsoredCard?: boolean; presentation?: "feed" | "carousel-detail"; initialCarouselIndex?:number; initialCarouselSeconds?:number }) {
+function PostCard({ post, viewerId, prioritizeImage = false, presentation = "feed", initialCarouselIndex=0, initialCarouselSeconds=0 }: { post: HomePost; viewerId: string | null; prioritizeImage?: boolean; presentation?: "feed" | "carousel-detail"; initialCarouselIndex?:number; initialCarouselSeconds?:number }) {
   const router = useRouter();
   const detail = presentation === "carousel-detail" && post.type === "carousel";
   const mediaRef = useRef<HTMLDivElement>(null);
@@ -404,7 +402,6 @@ function PostCard({ post, viewerId, prioritizeImage = false, showSponsoredCard =
     <button type="button" onClick={() => setCommentsOpen(true)} className={detail?"flex min-h-12 w-full items-center gap-3 rounded-lg border border-white/15 bg-white/[.035] px-3 text-left text-sm text-white/65 hover:bg-white/5":"block px-1 pt-2 text-left text-[12px] text-white/40"}>{detail&&<MessageCircle size={18}/>}Add a comment...</button>
     </div>
 
-    {!detail && showSponsoredCard && <ExoDisplayAd zone={zones.card} />}
 
     <Dialog open={commentsOpen} onOpenChange={setCommentsOpen}>
       <DialogContent showCloseButton={false} className="flex max-h-[88dvh] w-[calc(100%-1rem)] max-w-xl flex-col gap-0 overflow-hidden rounded-2xl border border-white/10 bg-[#111216] p-0 text-white shadow-[0_30px_100px_rgba(0,0,0,.7)] data-[state=open]:duration-300">

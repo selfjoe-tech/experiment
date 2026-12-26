@@ -2,12 +2,12 @@
 import {useAdFree} from "../RewardSession";
 import {StoryTray} from "@/app/components/stories/StoryProvider";
 
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import DesktopShell from "@/app/components/feed/layout/DesktopShell";
 import MobileChrome from "@/app/components/feed/layout/MobileChrome";
-import {createHomeAdSession, HomeAdContext, HomePositionContext} from "@/app/components/ads/useHomeVideoAds";
-import PostCard from "@/app/components/feed/PostCard";
+import {createHomeAdSession, HomeAdContext} from "@/app/components/ads/useHomeVideoAds";
+import HomeFeedRows from "./HomeFeedRows";
 import {
   fetchHomeFeedBatch,
   type HomeFeedMode, type HomePost,
@@ -17,8 +17,6 @@ import { readInterests } from "@/lib/client/homeInterests";
 import { getUserIdFromCookies } from "@/lib/actions/auth";
 import { useAutoHideHeader } from "@/app/hooks/useAutoHideHeader";
 import HomeDiscovery, { HomeSocials } from "./HomeDiscovery";
-import ExoDisplayAd from "../ads/ExoDisplayAd";
-import {homeDisplaySlot, outstreamZone, zones} from "../ads/displayPlan";
 import StaticPageAdPair from "@/app/components/ads/StaticPageAdPair";
 import PwaInstallBanner from "@/app/components/pwa/PwaInstallBanner";
 
@@ -185,20 +183,7 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
             </div> : null}
             <div hidden={mode === "following" && !viewerId && viewerLoaded}>
               <HomeAdContext.Provider value={adFree?null:adSession}>
-                {posts.map((post, index) => {
-                  const photosOnly = post.type === "carousel" && !post.carouselItems?.some(item => item.type === "video");
-                  const slot = homeDisplaySlot(photosOnly ? "image" : post.type, index + 1);
-                  return (
-                    <Fragment key={post.id}>
-                      {slot === "outstream" && outstreamZone && <ExoDisplayAd zone={outstreamZone}/>}
-                      <HomePositionContext.Provider value={index + 1}>
-                        <PostCard post={post} viewerId={viewerId} prioritizeImage={index === 0}
-                          showSponsoredCard={slot === "inline"}/>
-                      </HomePositionContext.Provider>
-                      {slot === "between" && <ExoDisplayAd zone={zones.card} />}
-                    </Fragment>
-                  );
-                })}
+                <HomeFeedRows posts={posts} viewerId={viewerId}/>
               </HomeAdContext.Provider>
               <div ref={sentinel} className="h-4" aria-hidden="true"/>
               {loading && (posts.length === 0 ? <><PostSkeleton/><PostSkeleton/></> : <div className="flex justify-center py-8"><Loader2 className="animate-spin text-white/55" size={23}/></div>)}
