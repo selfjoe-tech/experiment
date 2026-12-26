@@ -475,3 +475,37 @@ test("a legacy browser migrates verified history and an undelivered first messag
  old.unsent_at=new Date().toISOString();
  assert.equal((await phone.fetch(incoming))[1].body,null);
 });
+
+test("an old pending first message can be replaced by its sender without the original browser",async()=>{
+ const {room,session,rows}=accountFixture();
+ const old={conversation_id:room.id,id:metadata.id,sender:metadata.sender,version:1,seq:1,
+  envelope:await encryptOutbox({local:alice,pins:[pin(alice)],recipient,metadata,body:{text:"old draft"}}),delivery_pending:true};
+ rows.push(old);
+ const sender=session(metadata.sender).api;
+ const incoming={...room,peer:metadata.sender};
+ const phone=session(recipient).api;
+ const [locked]=await sender.fetch(room);
+ assert.ok(locked.locked&&locked.needsHistory);
+ await assert.rejects(phone.replacePending(incoming,locked,"not mine"));
+ await assert.rejects(sender.replacePending({...room,id:crypto.randomUUID()},locked,"other thread"));
+ await assert.rejects(sender.replacePending(room,locked,"  "));
+ assert.equal(old.version,1);
+ await sender.replacePending(room,locked,"new text");
+ assert.equal(rows.length,1);
+ assert.equal(old.delivery_pending,false);
+ assert.equal(old.version,2);
+ assert.equal((await phone.fetch(incoming))[0].body.text,"new text");
+ await assert.rejects(sender.replacePending(room,old,"already sent"));
+});
+
+test("network errors retry separately from missing legacy history",async()=>{
+ const {room,session,rows,offline}=accountFixture();
+ await session(metadata.sender).api.send(room,{text:"account text"});
+ const phone=session(recipient).api;
+ const incoming={...room,peer:metadata.sender};
+ offline(true);
+ const [failed]=await phone.fetch(incoming);
+ assert.ok(failed.locked&&!failed.needsHistory);
+ offline(false);
+ assert.equal((await phone.fetch(incoming))[0].body.text,"account text");
+});

@@ -39,7 +39,8 @@ export function accountAccess({account,client,legacy,active}){
   const matches=row=>row.conversation_id===room.id&&[account,room.peer].includes(row.sender);
   const older=batch.filter(row=>matches(row)&&!row.unsent_at&&!isAccountMessage(row));
   const ids=older.filter(r=>!r.delivery_pending).map(r=>r.id);
-  const saved=ids.length?await history(room.id,{ids}).catch(()=>({})):{};
+  let retry=false;
+  const saved=ids.length?await history(room.id,{ids}).catch(()=>{retry=true;return {};}):{};
   const missing=older.filter(row=>!saved[row.id]&&(!row.delivery_pending||row.sender===account));
   const originals=new Map();
   if(legacy&&missing.length){
@@ -66,7 +67,8 @@ export function accountAccess({account,client,legacy,active}){
      }catch{} // Do not display damaged data or mark it read.
     }
    }
-   return {...row,body:null,locked:true};
+   const needsHistory=matches(row)&&!isAccountMessage(row)&&!saved[row.id]&&(!retry||row.delivery_pending);
+   return {...row,body:null,locked:true,needsHistory};
   }));
   // Migration is best-effort. A failed write must never prevent a local read.
   if(k&&originals.size&&active()){
@@ -85,7 +87,16 @@ export function accountAccess({account,client,legacy,active}){
   }
   return rows;
  }
- return {seal,read,preload,clear:()=>keys.clear()};
+ // Only an explicit new draft from the sender may replace a pending
+ // first contact. The server checks sender, room, pending state and version.
+ async function replacePending(room,row,text){
+  if(!active()||!row.delivery_pending||row.sender!==account||row.unsent_at||
+    row.conversation_id!==room.id||isAccountMessage(row)||!text.trim())throw Error("Invalid request");
+  const packet=await seal(room,row.id,row.version+1,{text:text.trim()});
+  const count=await history(room.id,{copies:[{id:row.id,revision:row.version,pending:true,packet}]});
+  if(count!==1)throw Error("Request has changed");
+ }
+ return {seal,read,preload,replacePending,clear:()=>keys.clear()};
 }
 
 // Run only where a legacy key already exists. Scan beyond the first page,

@@ -5,7 +5,7 @@ const esbuild = require("esbuild");
 (async () => {
   const {outputFiles} = await esbuild.build({
     bundle:true, write:false, jsx:"automatic", nodePaths:[process.env.NODE_PATH],
-    define:{"process.env.NODE_ENV":'"production"'},
+    define:{"process.env.NEXT_PUBLIC_EXO_OUTSTREAM_ZONE":"undefined","process.env.NODE_ENV":'"production"'},
     stdin:{resolveDir:process.cwd(), loader:"jsx", contents:`
       import {createRoot} from "react-dom/client";
       import {Context} from "./app/components/RewardSession";

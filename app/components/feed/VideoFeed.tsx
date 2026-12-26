@@ -269,9 +269,9 @@ export default function VideoFeed({
         return true;
       });
       const additions: FeedItem[] = [];
-      for (const {item, showCard} of withFeedCards(mediaOnly, () => !!reelAds, excludeIds.length)) {
+      for (const {item, index, showCard} of withFeedCards(mediaOnly, () => !!reelAds, excludeIds.length)) {
         additions.push(item);
-        if (showCard) additions.push({vertical: true, display: true, id: "card-" + item.mediaId});
+        if (showCard && (excludeIds.length + index + 1) % 2 === 1) additions.push({vertical: true, display: true, id: "card-" + item.mediaId});
       }
       setVideos(prev => [...prev, ...additions]);
     } catch (err: any) {

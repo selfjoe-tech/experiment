@@ -42,7 +42,7 @@ const input=(parent,label,type="text")=>{const l=E("label","field",label),i=E("i
 let unread={total:0,rooms:{}},seenSeq=null;
 const badge=n=>n>20?"20+":String(n);
 const unreadIn=c=>unread.rooms[c.id]?.count||0;
-let closeSession=null,worker=null,channel=null,refreshQueued=false,notifications=false;let account=null,local=null,api=null,trust=null,rooms=[],names=new Map(),room=null,rows=[],timer=null,generation=0,busy=false,refreshing=false,reply=null,edit=null,attachment=[],lastTyping=0,peerState={},requestTab=false,loadedBefore=null,photoUrls=[],status=null,listNode=null,thread=null,head=null,timeline=null,composer=null,draft=null,context=null,search=null;
+let closeSession=null,worker=null,channel=null,refreshQueued=false,notifications=false;let account=null,recovery=null,api=null,trust=null,rooms=[],names=new Map(),room=null,rows=[],timer=null,generation=0,busy=false,refreshing=false,reply=null,edit=null,attachment=[],lastTyping=0,peerState={},requestTab=false,loadedBefore=null,photoUrls=[],status=null,listNode=null,thread=null,head=null,timeline=null,composer=null,draft=null,context=null,search=null;
 const rpc=async(name,args)=>{const r=await client.rpc(name,args);if(r.error)throw Error("Request rejected or unavailable");return r.data;};
 const ui=(action,args={})=>rpc("dm_ui_v1",{action,args});
 
@@ -52,7 +52,7 @@ async function run(fn){if(busy)return;busy=true;try{await fn();}catch(error){
  }finally{busy=false;if(refreshQueued&&!refreshing&&!document.hidden){refreshQueued=false;void refresh();}}}
 let references=new AbortController();
 function clean(){references.abort();references=new AbortController();photoUrls.forEach(URL.revokeObjectURL);photoUrls=[];}
-function clearSession(){generation++;closeSession?.();closeSession=null;worker?.stop();worker=null;clearInterval(timer);if(channel){void client.removeChannel(channel);channel=null;}unread={total:0,rooms:{}};seenSeq=null;notifications=false;refreshQueued=false;clean();account=null;local=null;api=null;trust=null;room=null;rows=[];rooms=[];names.clear();previews.clear();avatars.clear();prefs.clear();reply=edit=null;attachment=[];document.title="Goongram Messages";}
+function clearSession(){generation++;closeSession?.();closeSession=null;worker?.stop();worker=null;clearInterval(timer);if(channel){void client.removeChannel(channel);channel=null;}unread={total:0,rooms:{}};seenSeq=null;notifications=false;refreshQueued=false;clean();account=null;recovery=null;api=null;trust=null;room=null;rows=[];rooms=[];names.clear();previews.clear();avatars.clear();prefs.clear();reply=edit=null;attachment=[];document.title="Goongram Messages";}
 function panel(title,description){root.className="";root.replaceChildren();const p=E("section","login-panel");p.append(E("h1","",title),E("p","sub",description));status=E("p","status");p.append(status);root.append(p);return p;}
 function mainLink(path="/"){return "https://goongram.com"+path;}
 function unavailable(title,description,signIn=false){clearSession();const p=panel(title,description);const a=E("a","primary",signIn?"Log in on Goongram":"Back to Goongram");a.href=mainLink(signIn?"/auth/login":"/");p.append(a);}
@@ -61,9 +61,9 @@ async function boot(){
  try{
   const {data:{user},error}=await client.auth.getUser();
   if(error||!user||user.is_anonymous){unavailable("Messages","Log in on Goongram to open your messages.",true);return;}
-  try{await ui("account");}catch{unavailable("Messages","Messaging is not available for this account yet.");return;}
+  await ui("account");
   account=user.id;
-  ({local,trust,api,close:closeSession}=await messagingSession(account));
+  ({recovery,trust,api,close:closeSession}=await messagingSession(account));
   await start();
  }catch{const errorPanel=panel("Messages","Could not open chats. Try refreshing the page.");B(errorPanel,"Try again",()=>location.reload(),"primary");}
 }
@@ -88,7 +88,15 @@ async function start(){clearInterval(timer);notifications="Notification" in wind
  const active=()=>session===generation;
 
  worker?.stop();
- worker=local?startDelivery({sync:migrateHistory(api,active),active}):null;
+ worker=null;
+ recovery.then(reader=>{
+   if(!reader||!active())return;
+   const migrate=migrateHistory(reader,active);
+   worker=startDelivery({active,sync:async options=>{
+     await migrate(options);
+     if(active()&&!document.hidden)await refresh();
+   }});
+ });
  const target=new URL(location.href).searchParams.get("to");if(target){history.replaceState(null,"",location.pathname);await lookup(target); }timer=setInterval(()=>{if(!document.hidden&&!busy){void refresh();}},6000);try{await client.realtime.setAuth();channel=client.channel("dm-account:"+account,{config:{private:true}}).on("broadcast",{event:"delivery-needed"},()=>{if(active())worker?.wake();}).on("broadcast",{event:"refresh"},()=>{if(document.hidden){void hiddenAlert();return;}if(refreshing||busy)refreshQueued=true;else void refresh();}).subscribe();}catch{}}
 let prefs=new Map(),avatars=new Map(),previews=new Map(),filter="all",filterControl=null;
 const pref=(id)=>prefs.get(id)||{};
@@ -184,12 +192,45 @@ function attachStory(bubble,row){
  observer.observe(card);
  signal.addEventListener("abort",()=>{observer.disconnect();clearTimeout(timeout);},{once:true});
 }
+function recoveryActions(b,row){
+ const mine=row.sender===account;
+ if(row.delivery_pending&&mine){
+   b.append(E("p","","Your first message hasn’t reached this person."));
+   B(b,"Write a replacement",()=>{
+     const target=room,session=generation;
+     const {d,close}=dialog("Replace undelivered message");
+     d.append(E("p","","Sending replaces the original message request. Only this new text will be delivered."));
+     const input=E("textarea");
+     input.maxLength=5000;input.placeholder="New message";input.setAttribute("aria-label","New message");
+     d.append(input);
+     B(d,"Send replacement",async()=>{
+       if(!input.value.trim()||session!==generation||room?.id!==target.id)return;
+       await api.replacePending(target,row,input.value);
+       close();
+       if(session===generation)await refresh();
+     },"primary");
+     input.focus();
+   });
+   return;
+ }
+ if(row.delivery_pending)b.append(E("p","","This older request hasn’t been delivered yet."));
+ else if(!row.needsHistory)b.append(E("p","","Couldn’t load this message. We’ll try again."));
+ else b.append(E("p","",mine?"This older message has no saved copy.":"This older message has no saved copy. You can ask for it again."));
+ B(b,"Retry",async()=>{worker?.wake();await refresh();});
+ if(!mine&&row.needsHistory&&room.status==="accepted"){
+   B(b,"Draft resend request",()=>{
+     if(draft.value||attachment.length||reply||edit){msg("Finish your current draft first.");return;}
+     draft.value="I couldn’t read your earlier message. Could you send it again?";
+     renderContext();draft.focus();
+   });
+ }
+}
 function renderThread(){clean();head.replaceChildren();timeline.replaceChildren();icon(head,"Back to chats","back",()=>{root.classList.remove("open");room=null;rows=[];renderThread();renderList();},"back icon");if(!room){head.hidden=true;const empty=E("div","empty start-chat");const mark=E("div","start-mark");mark.append(glyph("chat"));empty.append(mark,E("h2","","Start conversation"),E("p","","Choose from your existing conversations, or start a new one."));B(empty,"New chat",newChat,"primary");timeline.append(empty);composer.hidden=true;return;}head.hidden=false;const who=E("button","thread-person");who.type="button";who.onclick=()=>run(chatDetails);who.append(avatar(room.peer));const id=E("span","identity");id.append(dress(E("strong","",username(room.peer)),room.peer,"Nameplate"),E("small","",peerState.typing?"Typing…":""));who.append(id);head.append(who);icon(head,"Conversation options","more",chatDetails);head.dataset.roomStatus=room.status;const initial=room.status==="pending"&&Number(room.last_seq||0)===0;const pending=room.status==="pending"&&!initial;const photoControl=document.getElementById("attach-photo");if(photoControl)photoControl.hidden=room.status!=="accepted";
  if(!initial&&!pending&&room.status!=="accepted"){composer.hidden=true;timeline.append(E("div","empty","Conversation unavailable"));return;}
  composer.hidden=!(room.status==="accepted"||initial);timeline.append(E("div","notice",initial?"Send one message to start the conversation.":pending?"Message request":"Goongram manages encryption so you can read chats wherever you sign in."));
  if(pending){const n=E("div","request-banner");n.append(E("p","",room.requester===account?"Waiting for the recipient to accept your message.":"Accept to continue this conversation."));if(room.requester!==account){B(n,"Accept",async()=>{await api.accept(room);await refresh();},"primary");B(n,"Decline",async()=>{await api.decline(room);await refresh();});}timeline.append(n);}
  if(rows.length>=100&&rows.length<300)B(timeline,"Load older messages",async()=>{const oldest=rows.at(-1);const older=await api.fetch(room,oldest.seq);for(const r of older)if(!r.locked)try{await trust.checkRevision(r);}catch{r.locked=true;r.body=null;}rows.push(...older.filter(r=>!rows.some(x=>x.id===r.id)));renderThread();});
- for(const row of [...rows].reverse()){const line=E("div","message"+(row.sender===account?" mine":"")),b=E("div","bubble");line.id="message-"+row.id;if(row.unsent_at)b.textContent="Message unsent";else if(row.delivery_pending&&row.sender!==account)b.textContent="Message pending";else if(row.locked||!row.body)b.textContent="Message unavailable";else{if(row.body.storyId)attachStory(b,row);if(row.body.replyTo){const original=rows.find(r=>r.id===row.body.replyTo);b.append(E("div","quote",original?.body?.text||"Original message unavailable"));}if(row.body.forwarded)b.append(E("div","meta","Forwarded"));mentions(b,row.body.text);for(const p of row.body.photos)B(b,"Open photo",async()=>{const bytes=await api.photo(room,row,p);const url=URL.createObjectURL(new Blob([bytes],{type:p.mime}));photoUrls.push(url);const im=E("img");im.src=url;im.alt="Photo";b.append(im);});if(row.delivery_pending)b.append(E("div","meta","Sending…"));if(row.edited_at)b.append(E("div","meta","Edited"));}line.append(b);B(line,"⋯",()=>options(row),"more");timeline.append(line);}
+ for(const row of [...rows].reverse()){const line=E("div","message"+(row.sender===account?" mine":"")),b=E("div","bubble");line.id="message-"+row.id;if(row.unsent_at)b.textContent="Message unsent";else if(row.locked||!row.body)recoveryActions(b,row);else{if(row.body.storyId)attachStory(b,row);if(row.body.replyTo){const original=rows.find(r=>r.id===row.body.replyTo);b.append(E("div","quote",original?.body?.text||"Original message unavailable"));}if(row.body.forwarded)b.append(E("div","meta","Forwarded"));mentions(b,row.body.text);for(const p of row.body.photos)B(b,"Open photo",async()=>{const bytes=await api.photo(room,row,p);const url=URL.createObjectURL(new Blob([bytes],{type:p.mime}));photoUrls.push(url);const im=E("img");im.src=url;im.alt="Photo";b.append(im);});if(row.delivery_pending)b.append(E("div","meta","Sending…"));if(row.edited_at)b.append(E("div","meta","Edited"));}line.append(b);B(line,"⋯",()=>options(row),"more");timeline.append(line);}
  const recent=rows[0];if(recent?.sender===account&&!recent.delivery_pending&&Number(peerState.peer_read_seq)>=Number(recent.seq))timeline.append(E("div","day","Seen"));timeline.scrollTop=timeline.scrollHeight;}
 function dialog(title){const d=E("dialog");d.className="dialog-body";const top=E("div","dialog-head");top.append(E("h2","",title));const close=()=>{d.close();d.remove();};const closeButton=icon(top,"Close","close",close);closeButton.onclick=close;d.append(top);let outsidePointer=null,backdropReady=false;const outside=e=>{const r=d.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;};d.addEventListener("pointerdown",e=>{backdropReady=false;outsidePointer=e.isPrimary&&e.button===0&&outside(e)?e.pointerId:null;});d.addEventListener("pointerup",e=>{backdropReady=outsidePointer===e.pointerId&&outside(e);outsidePointer=null;});d.addEventListener("pointercancel",()=>{outsidePointer=null;backdropReady=false;});d.addEventListener("click",e=>{if(backdropReady&&outside(e)){e.stopPropagation();close();}backdropReady=false;});d.addEventListener("close",()=>d.remove(),{once:true});root.append(d);d.showModal();return {d,close};}
 function confirmDialog(message){

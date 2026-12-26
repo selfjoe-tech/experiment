@@ -26,8 +26,6 @@ export function useMessageAlerts(){
    const seq=++serial,id=viewer;
    const {data,error}=await db.rpc("dm_unread_counts_v1");
    if(stopped||seq!==serial||viewer!==id||error||!data)return;
-   // Isolated browsers can recover legacy messages. New chats need no delivery frame.
-   setBackground(id + ".history");
    const next=data as Counts;
    setCounts(old=>old.total===next.total&&old.latest===next.latest&&old.alerts===next.alerts?old:next);
    if(!next.alerts)setToast(false);
@@ -48,6 +46,8 @@ export function useMessageAlerts(){
    setBackground("");viewer=id;epoch++;serial++;high=undefined;setCounts(empty);setToast(false);
    if(channel)void db.removeChannel(channel);
    if(!id)return;
+   // History migration must not depend on the unread badge RPC succeeding.
+   setBackground(id + ".history");
    const run=epoch;
    window.setTimeout(()=>{
     if(stopped||epoch!==run)return;

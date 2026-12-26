@@ -3,7 +3,7 @@ import {useAdFree} from "../components/RewardSession";
 
 import { useEffect, useState } from "react";
 import ExoDisplayAd from "../components/ads/ExoDisplayAd";
-import {zones} from "../components/ads/displayPlan";
+import {outstreamZone, zones} from "../components/ads/displayPlan";
 
 const WAIT_SECONDS = 5;
 const WAIT_MS = WAIT_SECONDS * 1000;
@@ -55,6 +55,9 @@ export default function AdBreakClient({ destination }: { destination: string }) 
           
         </header>
 
+        {outstreamZone && <div className="mx-auto max-w-2xl">
+          <ExoDisplayAd zone={outstreamZone} />
+        </div>}
         <section aria-label="Sponsored placements" className="grid min-w-0 items-start gap-3 sm:grid-cols-2">
           {[zones.primary,zones.secondary,zones.explore,zones.card,zones.recommendations].map(zone => (
             <div key={zone} className={zone === zones.recommendations ? "min-w-0 sm:col-span-2" : "min-w-0"}>
