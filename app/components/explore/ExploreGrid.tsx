@@ -48,7 +48,7 @@ type Props = {
 
 
 export default function ExploreGrid({ onVideoClick, tab, sortBy, fetcher, suspended = false }: Props) {
-  // The organic index chooses the placement. Visibility order and display ads never advance it.
+  // Every video gets a pre-roll opportunity. Share one queue across all visible rows.
   const [streams] = useState(() => createFeedAdSchedule(() => true));
   const [items, setItems] = useState<ExploreItem[]>([]);
   const [page, setPage] = useState(0);
@@ -327,7 +327,7 @@ export default function ExploreGrid({ onVideoClick, tab, sortBy, fetcher, suspen
               </div>
             </button>
             );
-            if (!adFree && !suspended && (index + 1) % 5 === 0) {
+            if (!adFree && !suspended) {
               return <ExploreStream id={m.id} src={m.src} schedule={streams} renderTile={renderTile}/>;
             }
             return renderTile(<GridVideoPreview src={m.src} cacheKey={`media-${m.id}`} className="h-full w-full" hoverPlay/>);
