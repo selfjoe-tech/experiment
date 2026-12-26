@@ -55,6 +55,7 @@ export default function VideoFeed({
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const lastScrollTop = useRef(0);
 
+  const [mixSeed] = useState(Math.random);
   const reelAds = useContext(ReelAdContext);
   const [videos, setVideos] = useState<FeedItem[]>([]);
 
@@ -206,8 +207,8 @@ export default function VideoFeed({
       const batch = activeTab === "following"
         ? await fetchFollowingVideosBatch({ limit, excludeIds })
         : activeTab === "forYou"
-          ? await fetchForYouVideosBatch({ limit, excludeIds })
-          : await fetchTrendingVideosBatch({ limit, excludeIds });
+          ? await fetchForYouVideosBatch({ limit, excludeIds, mixSeed })
+          : await fetchTrendingVideosBatch({ limit, excludeIds, mixSeed });
 
       if (generation !== feedGeneration.current) return;
       if (!batch || batch.length === 0) {
@@ -239,7 +240,7 @@ export default function VideoFeed({
         loadingRef.current = false;
       }
     }
-  }, [activeTab, reelAds]);
+  }, [activeTab, reelAds, mixSeed]);
 
   const handleScroll = (e: UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget;

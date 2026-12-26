@@ -100,6 +100,7 @@ function WatchRecommendations({ mediaId }: { mediaId: number }) {
   const adFree=useAdFree();
   const [dismissed,setDismissed]=useState<Set<string>>(()=>new Set());
   const dismiss=(key:string)=>setDismissed(previous=>new Set(previous).add(key));
+  const [mixSeed] = useState(Math.random);
   const [videos, setVideos] = useState<Video[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -114,19 +115,19 @@ function WatchRecommendations({ mediaId }: { mediaId: number }) {
     setCanLoadMore(false);
     setError("");
     setLoading(true);
-    fetchWatchSuggestions({ excludeMediaId: mediaId, page: 0, limit: INITIAL_SUGGESTIONS })
+    fetchWatchSuggestions({ mixSeed, excludeMediaId: mediaId, page: 0, limit: INITIAL_SUGGESTIONS })
       .then(result => { if (!active) return; setVideos(result); setCanLoadMore(result.length === INITIAL_SUGGESTIONS); })
       .catch(err => { if (active) setError(err instanceof Error ? err.message : "Could not load suggestions."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [mediaId]);
+  }, [mediaId,mixSeed]);
 
   async function loadMoreOnce() {
     if (loadingMore || loadedExtra) return;
     setLoadingMore(true);
     setError("");
     try {
-      const result = await fetchWatchSuggestions({ excludeMediaId: mediaId, excludeIds: videos.map(item=>item.mediaId), limit: MORE_SUGGESTIONS });
+      const result = await fetchWatchSuggestions({ mixSeed, excludeMediaId: mediaId, excludeIds: videos.map(item=>item.mediaId), limit: MORE_SUGGESTIONS });
       setVideos(previous => [...previous, ...result.filter(video => !previous.some(item => item.mediaId === video.mediaId))]);
       setLoadedExtra(true);
       setCanLoadMore(false);

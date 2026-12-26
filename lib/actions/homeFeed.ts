@@ -129,13 +129,13 @@ export async function fetchHomeFeedBatch(options: {
       eligible().in("media_type",["image","carousel"]).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(18),
       eligible().order("view_count",{ascending:true,nullsFirst:true}).order("id",{ascending:false}).limit(HOME_CONFIG.discoveryPool),
       eligible().lt("created_at",new Date(Date.now()-HOME_CONFIG.freshDays*86400000).toISOString()).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(HOME_CONFIG.olderPool),
-      eligible().lt("created_at",cutoff).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(HOME_CONFIG.olderPool)];
+      eligible().lt("created_at",new Date(Date.now()-HOME_CONFIG.freshDays*86400000).toISOString()).order("like_count",{ascending:false,nullsFirst:false}).order("id",{ascending:false}).limit(HOME_CONFIG.olderPool)];
     if(affinity.topTags.length)queries.push(eligible().gte("created_at",cutoff).overlaps("tags",affinity.topTags).order("created_at",{ascending:false}).limit(HOME_CONFIG.affinityPool));
     if(affinity.topCreators.length)queries.push(eligible().gte("created_at",cutoff).in("owner_id",affinity.topCreators).order("created_at",{ascending:false}).limit(HOME_CONFIG.affinityPool));
     const pools=await Promise.all(queries);
     if(pools[0].error)throw new Error(pools[0].error.message);
     const candidates=pools.flatMap(r=>r.error?[]:r.data||[]).filter(r=>r.media_type!=="carousel"||parseCarouselItems(r.carousel_items).length>1);
-    data=rankHome(candidates,limit,affinity,Date.now(),Math.random,rotation);
+    data=rankHome(candidates,limit,affinity,Date.now(),Math.random,{...rotation,offset:excludeIds.length});
   }
 
   const rows = (data ?? []) as unknown as Array<{

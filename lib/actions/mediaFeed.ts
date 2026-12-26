@@ -1,7 +1,7 @@
 // lib/actions/mediaFeed.ts
 "use client";
 
-import { rankFeed, type Affinity } from "@/lib/feedRanking";
+import { FRESH_DAYS, rankFeed, type Affinity } from "@/lib/feedRanking";
 import { rankHome } from "@/lib/homeRanking";
 import { loadHomeAffinity } from "@/lib/homeAffinityQuery";
 import { readInterests } from "@/lib/client/homeInterests";
@@ -108,6 +108,7 @@ export async function fetchTrendingVideosBatch(opts: {
   limit: number;
   excludeIds?: number[];
   affinity?: Affinity;
+  mixSeed?: number;
 }): Promise<Video[]> {
   const { limit, excludeIds = [], affinity = {} } = opts;
   const preferences = await getEffectivePreferences();
@@ -123,13 +124,13 @@ export async function fetchTrendingVideosBatch(opts: {
   };
   const requests = [
     baseQuery().order("created_at", { ascending: false }).order("id", { ascending: false }).limit(poolSize),
-    baseQuery().order("like_count", { ascending: false, nullsFirst: false }).order("id", { ascending: false }).limit(poolSize),
+    baseQuery().lt("created_at",new Date(Date.now()-FRESH_DAYS*86400000).toISOString()).order("like_count", { ascending: false, nullsFirst: false }).order("id", { ascending: false }).limit(poolSize),
   ];
   if (affinity.tags?.length) requests.push(baseQuery().overlaps("tags", affinity.tags).order("created_at", { ascending: false, nullsFirst: false }).order("id", { ascending: false }).limit(poolSize));
   if (affinity.creators?.length) requests.push(baseQuery().in("owner_id", affinity.creators).order("created_at", { ascending: false }).limit(poolSize));
   const results = await Promise.all(requests);
   for (const result of results.slice(0, 2)) if (result.error) throw new Error(result.error.message);
-  return rankFeed(results.flatMap(result => result.error ? [] : result.data ?? []), limit, affinity).map(row => {
+  return rankFeed(results.flatMap(result => result.error ? [] : result.data ?? []), limit, affinity, Math.random, Date.now(), {offset:excludeIds.length,mixSeed:opts.mixSeed}).map(row => {
     const owner = Array.isArray(row.owner) ? row.owner[0] : row.owner;
     return {
       id: String(row.id), mediaId: Number(row.id), createdAt: row.created_at, src: buildPublicUrl(row.storage_path),
@@ -512,7 +513,7 @@ export async function fetchImageById(
   };
 }
 
-type ForYouParams = { limit: number; excludeIds?: number[] };
+type ForYouParams = { mixSeed?: number; limit: number; excludeIds?: number[] };
 
 /** Chronological feed from creators the current user actually follows. */
 export async function fetchFollowingVideosBatch({ limit, excludeIds = [] }: ForYouParams): Promise<Video[]> {
@@ -536,15 +537,15 @@ export async function fetchFollowingVideosBatch({ limit, excludeIds = [] }: ForY
   });
 }
 
-export async function fetchForYouVideosBatch({ limit, excludeIds = [] }: ForYouParams): Promise<Video[]> {
+export async function fetchForYouVideosBatch({ limit, mixSeed, excludeIds = [] }: ForYouParams): Promise<Video[]> {
   const userId = await getCurrentUserId();
-  if (!userId) return fetchTrendingVideosBatch({ limit, excludeIds });
+  if (!userId) return fetchTrendingVideosBatch({ limit, mixSeed, excludeIds });
   const [profile, follows] = await Promise.all([
     supabase.from("profiles").select("recs").eq("id", userId).maybeSingle(),
     supabase.from("follows").select("followee_id").eq("follower_id", userId),
   ]);
   return fetchTrendingVideosBatch({
-    limit, excludeIds,
+    limit, mixSeed, excludeIds,
     affinity: {
       tags: (profile.data?.recs ?? []).filter(Boolean).slice(0, 30),
       creators: (follows.data ?? []).map(row => row.followee_id as string).slice(0, 100),
@@ -575,6 +576,7 @@ export async function registerAdView(adId: string): Promise<void> {
  */
 export async function fetchWatchSuggestions(options: {
   excludeMediaId: number;
+  mixSeed?: number;
   excludeIds?: number[];
   page?: number;
   limit?: number;
@@ -595,7 +597,7 @@ export async function fetchWatchSuggestions(options: {
   };
   const requests = [
     baseQuery().order("created_at",{ascending:false}).order("id",{ascending:false}).limit(60),
-    baseQuery().order("like_count",{ascending:false,nullsFirst:false}).order("id",{ascending:false}).limit(25),
+    baseQuery().lt("created_at",new Date(Date.now()-FRESH_DAYS*86400000).toISOString()).order("like_count",{ascending:false,nullsFirst:false}).order("id",{ascending:false}).limit(25),
     baseQuery().order("view_count",{ascending:true,nullsFirst:true}).order("id",{ascending:false}).limit(25),
   ];
   if(affinity.topTags.length)requests.push(baseQuery().overlaps("tags",affinity.topTags).order("created_at",{ascending:false}).limit(35));
@@ -605,7 +607,7 @@ export async function fetchWatchSuggestions(options: {
   const key="goongram:watch-suggestions:v2:"+(viewer||"guest");
   let recentIds:number[]=[];
   try{const parsed=JSON.parse(sessionStorage.getItem(key)||"[]");if(Array.isArray(parsed))recentIds=parsed.filter(x=>Number.isSafeInteger(x)&&x>0).slice(0,48);}catch{}
-  const rows=rankHome(results.flatMap(result=>result.error?[]:result.data??[]),safeLimit,affinity,Date.now(),Math.random,{recentIds});
+  const rows=rankHome(results.flatMap(result=>result.error?[]:result.data??[]),safeLimit,affinity,Date.now(),Math.random,{recentIds,offset:excludeIds.length,mixSeed:options.mixSeed});
   try{sessionStorage.setItem(key,JSON.stringify([...new Set([...rows.map(row=>Number(row.id)),...recentIds])].slice(0,48)));}catch{}
   return rows.map(row=>{
     const owner=Array.isArray(row.owner)?row.owner[0]:row.owner;

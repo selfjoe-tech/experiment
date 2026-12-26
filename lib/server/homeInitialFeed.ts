@@ -30,6 +30,7 @@ function cookiePreferences(value: string | undefined): string[] {
  */
 export async function getHomeInitialFeed(): Promise<{
   posts: HomePost[];
+  mixSeed: number;
   viewerId: string | null;
 } | null> {
   try {
@@ -67,14 +68,15 @@ export async function getHomeInitialFeed(): Promise<{
       query().in("media_type",["image","carousel"]).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(18),
       query().order("view_count",{ascending:true,nullsFirst:true}).order("id",{ascending:false}).limit(HOME_CONFIG.discoveryPool),
       query().lt("created_at",new Date(Date.now()-HOME_CONFIG.freshDays*86400000).toISOString()).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(HOME_CONFIG.olderPool),
-      query().lt("created_at",cutoff).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(HOME_CONFIG.olderPool)
+      query().lt("created_at",new Date(Date.now()-HOME_CONFIG.freshDays*86400000).toISOString()).order("like_count",{ascending:false,nullsFirst:false}).order("id",{ascending:false}).limit(HOME_CONFIG.olderPool)
     ];
     if(affinity.topTags.length)queries.push(query().gte("created_at",cutoff).overlaps("tags",affinity.topTags).order("created_at",{ascending:false}).limit(HOME_CONFIG.affinityPool));
     if(affinity.topCreators.length)queries.push(query().gte("created_at",cutoff).in("owner_id",affinity.topCreators).order("created_at",{ascending:false}).limit(HOME_CONFIG.affinityPool));
     const pools=await Promise.all(queries);
     if(pools[0].error)throw pools[0].error;
     const candidates=pools.flatMap(r=>r.error?[]:r.data||[]).filter(r=>r.media_type!=="carousel"||parseCarouselItems(r.carousel_items).length>1);
-    const rows=rankHome(candidates,PAGE_SIZE,affinity,Date.now(),Math.random,{recentIds});
+    const mixSeed=Math.random();
+    const rows=rankHome(candidates,PAGE_SIZE,affinity,Date.now(),Math.random,{recentIds,mixSeed});
     const flags = await homeViewerState(db, viewerId, rows.map(r => Number(r.id)),
       rows.map(r => (Array.isArray(r.owner) ? r.owner[0] : r.owner)?.id));
 
@@ -84,7 +86,7 @@ export async function getHomeInitialFeed(): Promise<{
         : db.storage.from("media").getPublicUrl(path).data.publicUrl;
 
     return {
-      viewerId,
+      viewerId, mixSeed,
       posts: rows.filter(r => r.storage_path && (r.media_type!=="carousel"||parseCarouselItems(r.carousel_items).length>1)).map(row => {
         const owner = Array.isArray(row.owner) ? row.owner[0] : row.owner;
         return {
