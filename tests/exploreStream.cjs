@@ -52,7 +52,7 @@ const fs = require("node:fs");
         const url=route.request().url();
         if(url.includes("vast.php")){
           requests++;
-          if(requests!==1) return route.fulfill({status:204,headers});
+          if(requests>2) return route.fulfill({status:204,headers});
           return route.fulfill({headers,contentType:"application/xml",body:`
             <VAST version="3.0"><Ad><InLine><Creatives><Creative><Linear>
               <MediaFiles><MediaFile type="video/webm">https://mock.invalid/ad.webm</MediaFile></MediaFiles>
@@ -65,30 +65,62 @@ const fs = require("node:fs");
       await page.addStyleTag({content:css.css});
       await page.addScriptTag({content:outputFiles[0].text});
       const tile=id=>'[data-explore-stream="'+id+'"]';
-      await page.waitForSelector(tile(5));
+      await page.waitForSelector(tile(1));
       await page.waitForTimeout(210);
       assert.equal(requests,0);
+      // Count only video tiles, excluding banners and overscan rows.
+      const visibleIds=()=>page.evaluate(()=>[...document.querySelectorAll("[data-explore-stream]")]
+        .filter(el=>{
+          const r=el.getBoundingClientRect();
+          return Math.min(innerHeight,r.bottom)-Math.max(0,r.top)>=r.height/2;
+        }).map(t=>t.dataset.exploreStream));
+      const firstBatch=await visibleIds();
+      assert.ok(firstBatch.length>2);
       await page.evaluate(()=>document.querySelector("#root").setAttribute("data-age-confirmed","true"));
-      await page.waitForFunction(selector=>document.querySelector(selector+" [role=group] video")?.currentTime>0,tile(5));
-      const creator=tile(5)+" button video";
-      assert.ok(await page.locator(creator).evaluate(v=>v.muted&&v.paused&&v.currentTime===0));
-      assert.ok(await page.locator(tile(5)+" [role=group] video").evaluate(v=>v.muted));
-      await page.waitForFunction(selector=>document.querySelector(selector)?.currentTime>0,creator);
-      assert.ok(await page.locator(creator).evaluate(v=>v.muted&&!v.paused));
-      await page.locator(creator).click();
-      assert.deepEqual(await page.evaluate(()=>window.clicked),["5",4]);
+      const ad="[data-explore-stream] [role=group] video";
+      const checked=new Set();
+      for(const ordinal of [1,2]){
+        await page.waitForFunction(({ad,prior})=>[...document.querySelectorAll(ad)].some(v=>
+          v.currentTime>0&&!prior.includes(v.closest("[data-explore-stream]").dataset.exploreStream)),
+          {ad,prior:[...checked]});
+        assert.equal(await page.locator(ad).count(),1);
+        assert.equal(requests,ordinal);
+        const id=await page.locator(ad).evaluate(v=>v.closest("[data-explore-stream]").dataset.exploreStream);
+        checked.add(id);
+        assert.ok(await page.locator(tile(id)+" button video").evaluate(v=>v.muted&&v.paused&&v.currentTime===0));
+        assert.ok(await page.locator(ad).evaluate(v=>v.muted));
+      }
+      const waitForPreviews=ids=>page.waitForFunction(ids=>ids.every(id=>{
+        const v=document.querySelector('[data-explore-stream="'+id+'"] button video');
+        return v&&v.muted&&!v.paused&&v.currentTime>0;
+      }),ids);
+      await waitForPreviews(firstBatch);
+      assert.equal(requests,firstBatch.length);
+      await page.locator(tile(1)+" button video").click();
+      assert.deepEqual(await page.evaluate(()=>window.clicked),["1",0]);
       await page.evaluate(()=>window.grid(true));
-      await page.waitForSelector(tile(5),{state:"detached"});
+      await page.waitForSelector("[data-explore-stream]",{state:"detached"});
       await page.evaluate(()=>window.grid());
-      await page.waitForFunction(selector=>document.querySelector(selector)?.currentTime>0,creator);
-      await page.locator(tile(10)).scrollIntoViewIfNeeded();
-      await page.waitForFunction(selector=>document.querySelector(selector+" button video")?.currentTime>0,tile(10));
-      assert.equal(requests,2);
-      await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
-      await page.waitForSelector(tile(15),{state:"attached"});
-      assert.ok(await page.locator("[data-explore-stream]").evaluateAll(tiles=>tiles.every(t=>Number(t.dataset.exploreStream)%5===0)));
+      await waitForPreviews(firstBatch);
+      assert.equal(requests,firstBatch.length,"no duplicate breaks after closing fullscreen");
+
+      // Cross both 12-video page boundaries, including remounts and revisits.
+      for(let i=0;i<12;i++){
+        await page.evaluate(()=>window.scrollBy(0,window.innerHeight*0.7));
+        await page.waitForTimeout(240);
+        const ids=await visibleIds();
+        assert.ok(ids.length);
+        await waitForPreviews(ids);
+        if(ids.includes("36"))break;
+      }
+      assert.equal(requests,36,"one opportunity for every video across three pages");
+      await page.evaluate(()=>window.scrollTo(0,0));
+      await waitForPreviews(firstBatch);
+      assert.equal(requests,36);
       await page.evaluate(()=>window.grid(false,true));
       await page.waitForSelector("[data-explore-stream]",{state:"detached"});
+      await page.waitForTimeout(200);
+      assert.equal(requests,36);
       await page.evaluate(()=>window.upload());
       const link=page.getByRole("link",{name:"Import videos from X links"});
       await link.locator("svg").waitFor();
