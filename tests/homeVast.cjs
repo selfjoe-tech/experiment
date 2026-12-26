@@ -188,7 +188,11 @@ module.exports = async function homeVast(page, requests, scenario) {
   // Mount the same list renderer as Home, including photo-first carousels
   // and an extra page. The test provider never receives a live ad request.
   const mixed=(size,free=false)=>page.evaluate(([size,free])=>window.mixed(size,free),[size,free]);
-  const seePost=i=>page.locator("article").nth(i-1).evaluate(el=>el.scrollIntoView({block:"center"}));
+  const seePost=async i=>{
+    const media=page.locator("article").nth(i-1).locator(":scope > div.relative").first();
+    await media.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
+    await media.evaluate(el=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  };
   const banner=n=>page.locator('[data-home-ad-after="'+n+'"]').getByText("Test feed card");
   const order=()=>page.evaluate(()=>Array.from(document.querySelectorAll("#root>article,#root>[data-home-ad-after]"),
     el=>el.dataset.homeAdAfter||"post"));
@@ -197,7 +201,10 @@ module.exports = async function homeVast(page, requests, scenario) {
   await banner(2).waitFor();
   await seePost(5);
   await banner(4).waitFor();
-  await page.locator("article").nth(4).getByRole("button",{name:"Next item"}).click();
+  // The lazy banner above the carousel changes its offset on fill.
+  await seePost(5);
+  await page.locator("article").nth(4).getByRole("button",{name:"Next item"}).evaluate(button=>button.click());
+  await seePost(5);
   await playing(105);
   assert.equal(count(preroll),4);
   await seePost(7);
