@@ -1,96 +1,86 @@
 "use client";
 
-import {useEffect, useRef, useState, type ReactNode} from "react";
-import type {FeedAdSchedule} from "../ads/feedAdSchedule";
-import {mountWatchAd} from "../ads/watchAdSlot";
-import GridVideoPreview from "../media/GridVideoPreview";
+import {useEffect, useRef, useState} from "react";
+import {loadProvider, servePlacement} from "../ads/ExoDisplayAd";
 
-type Props = {
-  id: string;
-  src: string;
-  schedule: FeedAdSchedule;
-  renderTile: (preview: ReactNode) => ReactNode;
-};
+const zone = "6152858";
 
-// The grid virtualizes rows. Only reserve a break when this tile actually
-// gets the player, and keep the reservation with the grid across remounts.
-export default function ExploreStream({id, src, schedule, renderTile}: Props) {
+// Each video has its own outstream slot. The provider owns the player,
+// viewability, playback and tracking. No VAST queue or creator video is used.
+export default function ExploreStream({suspended}: {suspended: boolean}) {
   const host = useRef<HTMLDivElement>(null);
-  const video = useRef<HTMLVideoElement>(null);
-  const slot = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState(false);
-  const [released, setReleased] = useState(() => !schedule.needsCheck(id));
-  const [serving, setServing] = useState(false);
-  const [blocked, setBlocked] = useState(false);
+  const frame = useRef<HTMLElement>(null);
+  const served = useRef(false);
+  const [filled, setFilled] = useState(false);
+  const [closed, setClosed] = useState(false);
 
   useEffect(() => {
-    const tile = host.current;
-    if (!tile) return;
-    const gate = tile.closest("[data-age-confirmed]");
+    const slot = host.current;
+    const container = frame.current;
+    if (!slot || !container || closed || suspended) return;
+    const gate = container.closest("[data-age-confirmed]");
+    let disposed = false;
     let visible = false;
-    let timer: number | undefined;
-    function update() {
-      window.clearTimeout(timer);
-      if (!visible || document.hidden || (gate && gate.getAttribute("data-age-confirmed") !== "true")) {
-        setActive(false);
-        setServing(false);
-        return;
+    let loading = false;
+    let timeout: number | undefined;
+    const checkFill = () => {
+      if (slot.offsetHeight > 0) {
+        window.clearTimeout(timeout);
+        setFilled(true);
       }
-      // Ignore tiles that flash past during a fast scroll.
-      timer = window.setTimeout(() => setActive(true), 120);
+    };
+    const size = new ResizeObserver(checkFill);
+    size.observe(slot);
+    const waitForFill = () => {
+      timeout = window.setTimeout(() => {
+        if (!disposed && !slot.offsetHeight) setClosed(true);
+      }, 5000);
+    };
+
+    const eligible = () => visible && !disposed && !document.hidden && slot.isConnected &&
+      (!gate || gate.getAttribute("data-age-confirmed") === "true");
+    async function serve() {
+      if (loading || served.current || !eligible()) return;
+      loading = true;
+      try {
+        await loadProvider();
+        if (!eligible()) return;
+        served.current = true;
+        servePlacement(slot!, zone, "eas6a97888e37");
+        waitForFill();
+      } catch {
+        if (!disposed) setClosed(true);
+      } finally {
+        loading = false;
+      }
     }
+    // Keep the same provider element across fullscreen and scroll changes.
+    // A hidden container lets the provider pause without creating a new ad.
+    if (served.current) waitForFill();
     const observer = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting && entry.intersectionRatio >= 0.5;
-      update();
-    }, {threshold: 0.5});
-    observer.observe(tile);
-    const gateObserver = new MutationObserver(update);
-    if (gate) gateObserver.observe(gate, {attributes:true, attributeFilter:["data-age-confirmed"]});
-    document.addEventListener("visibilitychange", update);
+      void serve();
+    }, {threshold:0.5});
+    observer.observe(container);
+    const age = gate ? new MutationObserver(serve) : null;
+    if (gate) age?.observe(gate,{attributes:true,attributeFilter:["data-age-confirmed"]});
+    document.addEventListener("visibilitychange",serve);
     return () => {
-      window.clearTimeout(timer);
+      disposed = true;
+      window.clearTimeout(timeout);
       observer.disconnect();
-      gateObserver.disconnect();
-      document.removeEventListener("visibilitychange", update);
+      size.disconnect();
+      age?.disconnect();
+      document.removeEventListener("visibilitychange",serve);
     };
-  }, []);
+  }, [closed, suspended]);
 
-  useEffect(() => {
-    const target = slot.current;
-    if (!active || released || !target) return;
-    return schedule.enqueue(() => {
-      const playback = schedule.reserve(id);
-      if (!playback) {
-        setReleased(true);
-        return () => {};
-      }
-      setServing(true);
-      return mountWatchAd(target, "explorePreroll", () => {
-        schedule.complete(id, !!playback.started);
-        setReleased(true);
-      }, playback, () => { playback.started = true; }, true);
-    });
-  }, [active, released, schedule, id]);
-
-  useEffect(() => {
-    const player = video.current;
-    if (!player || !released || !active) return;
-    let cancelled = false;
-    void player.play().catch(() => { if (!cancelled) setBlocked(true); });
-    return () => { cancelled = true; player.pause(); };
-  }, [active, released, src]);
-
-  // Mount the real muted player before the ad. No creator playback until
-  // completion, skip, no fill or failure. Keep ad controls outside the button.
-  return <div ref={host} className="relative h-full w-full overflow-hidden" data-explore-stream={id}>
-    {renderTile(active && (serving || released) && !blocked ?
-      <video ref={video} key={src} src={src} muted playsInline loop preload="none"
-        className="h-full w-full object-cover" /> :
-      <div className={released ? "h-full w-full" : "pointer-events-none h-full w-full"}>
-        <GridVideoPreview src={src} cacheKey={`media-${id}`} hoverPlay={released} />
-      </div>)}
-    {active && !released &&
-      <div ref={slot} role="group" aria-label="Advertisement"
-        className="pointer-events-none absolute inset-0 z-[2] grid place-items-center bg-black text-white empty:hidden [&_button]:pointer-events-auto [&_a]:pointer-events-auto"/>}
-  </div>;
+  if (closed) return null;
+  return <aside aria-label="Sponsored video" ref={frame} data-outstream-zone={zone}
+    className="mt-[3px] w-full min-w-0 bg-[#18191e]">
+    <div className="px-1 py-0.5 text-[10px] font-medium text-white/70">Sponsored</div>
+    <div className={filled && !suspended ? "w-full" : "aspect-video w-full"}>
+      <div hidden={suspended} ref={host} className="w-full min-w-0 [&_iframe]:max-w-full [&_video]:max-w-full"/>
+    </div>
+  </aside>;
 }

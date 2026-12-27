@@ -9,7 +9,7 @@ import {zones, type DisplayZone} from "./displayPlan";
 let providerReady: Promise<void> | undefined;
 
 // One asynchronous loader per document, shared by all placements.
-function loadProvider() {
+export function loadProvider() {
   return providerReady ??= new Promise<void>((resolve, reject) => {
     const script = document.createElement("script");
     script.async = true;
@@ -23,6 +23,19 @@ function loadProvider() {
     };
     document.head.append(script);
   });
+}
+
+// Expose only the eligible placement to the provider's document-wide scan.
+export function servePlacement(slot: HTMLElement, zone: string, className: string) {
+  const ins = document.createElement("ins");
+  ins.className = className;
+  Object.assign(ins.dataset, {
+    zoneid: zone, keywords: "keywords", sub: "123450000", blockAdTypes: "0", exAv: "name",
+  });
+  ins.style.cssText = "display:block;max-width:100%";
+  slot.append(ins);
+  const provider = window as Window & {AdProvider?: Array<{serve: object}>};
+  (provider.AdProvider = provider.AdProvider || []).push({serve: {}});
 }
 
 type Props = {
@@ -82,16 +95,8 @@ function Placement({zone,tile,onDismiss}:Props){
         }
         // A global serve command can scan all matching ins elements. Only expose
         // the eligible slot, leaving offscreen and age-gated slots empty.
-        const ins = document.createElement("ins");
-        ins.className = zone === zones.recommendations ? "eas6a97888e20" : "eas6a97888e2";
-        Object.assign(ins.dataset, {
-          zoneid: zone, keywords: "keywords", sub: "123450000", blockAdTypes: "0", exAv: "name",
-        });
-        ins.style.cssText = "display:block;max-width:100%";
-        slot.append(ins);
         served.current = true;
-        const provider = window as Window & {AdProvider?: Array<{serve: object}>};
-        (provider.AdProvider = provider.AdProvider || []).push({serve: {}});
+        servePlacement(slot, zone, zone === zones.recommendations ? "eas6a97888e20" : "eas6a97888e2");
       } catch {
         if (!disposed) close();
       } finally {

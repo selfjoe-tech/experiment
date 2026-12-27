@@ -1,7 +1,6 @@
 // app/components/explore/ExploreGrid.tsx
 "use client";
 import ExploreStream from "./ExploreStream";
-import {createFeedAdSchedule} from "../ads/feedAdSchedule";
 import {useAdFree} from "../RewardSession";
 
 import React, {
@@ -48,8 +47,6 @@ type Props = {
 
 
 export default function ExploreGrid({ onVideoClick, tab, sortBy, fetcher, suspended = false }: Props) {
-  // Every video gets a pre-roll opportunity. Share one queue across all visible rows.
-  const [streams] = useState(() => createFeedAdSchedule(() => true));
   const [items, setItems] = useState<ExploreItem[]>([]);
   const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -305,34 +302,31 @@ export default function ExploreGrid({ onVideoClick, tab, sortBy, fetcher, suspen
           }}
         /> :
       tab === "gifs" ?
-        <VirtualizedSquareGrid
-          items={[...leading, ...exploreCells(mediaItems, tab, dismissed)]}
-          cols={cols} gapPx={gap} gridClassName="w-full"
-          getKey={cell => cell.id}
-          renderItem={cell => {
-            if (cell.type === "ad") return reservedAdCell;
+        <div className="grid w-full grid-cols-3 items-start gap-[3px] lg:grid-cols-4">
+          {reservedAdCell}
+          {exploreCells(mediaItems, tab, dismissed).map(cell => {
             if (cell.type === "card") return sponsoredTile(cell.id);
             const {media: m, index} = cell;
-            const renderTile = (preview: React.ReactNode) => (
-            <button type="button" className={tile}
-              aria-label={`Play video, ${m.views ?? 0} views`}
-              onClick={()=>onVideoClick(m,index,mediaItems)}>
-              {preview}
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/65 to-transparent"/>
-              <div className="pointer-events-none absolute bottom-2 left-2 flex items-center gap-1 text-[11px] font-semibold text-white drop-shadow">
-                <Play size={12} fill="currentColor"/> {(m.views ?? 0).toLocaleString()}
+            // Outstream players size themselves independently of the square video buttons.
+            return <div key={cell.id} className="min-w-0 [content-visibility:auto]">
+              <div className="aspect-square w-full">
+                <button type="button" className={tile}
+                  aria-label={`Play video, ${m.views ?? 0} views`}
+                  onClick={()=>onVideoClick(m,index,mediaItems)}>
+                  <GridVideoPreview src={m.src} cacheKey={`media-${m.id}`} className="h-full w-full" hoverPlay/>
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/65 to-transparent"/>
+                  <div className="pointer-events-none absolute bottom-2 left-2 flex items-center gap-1 text-[11px] font-semibold text-white drop-shadow">
+                    <Play size={12} fill="currentColor"/> {(m.views ?? 0).toLocaleString()}
+                  </div>
+                  <div className="pointer-events-none absolute inset-0 hidden items-center justify-center gap-1.5 bg-black/30 text-sm font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 sm:flex">
+                    <Play size={18} fill="currentColor"/> Watch
+                  </div>
+                </button>
               </div>
-              <div className="pointer-events-none absolute inset-0 hidden items-center justify-center gap-1.5 bg-black/30 text-sm font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100 sm:flex">
-                <Play size={18} fill="currentColor"/> Watch
-              </div>
-            </button>
-            );
-            if (!adFree && !suspended) {
-              return <ExploreStream id={m.id} src={m.src} schedule={streams} renderTile={renderTile}/>;
-            }
-            return renderTile(<GridVideoPreview src={m.src} cacheKey={`media-${m.id}`} className="h-full w-full" hoverPlay/>);
-          }}
-        /> :
+              {!adFree && <ExploreStream suspended={suspended}/>}
+            </div>;
+          })}
+        </div> :
         <VirtualizedSquareGrid
           items={[...leading, ...exploreCells(imageItemsOnly, tab, dismissed)]}
           cols={cols} gapPx={gap} gridClassName="w-full"

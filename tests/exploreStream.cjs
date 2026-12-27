@@ -30,7 +30,7 @@ const fs = require("node:fs");
       window.grid();
     `},
     plugins:[{name:"fixtures",setup(build){
-      build.onResolve({filter:/explore\/data$|ExoDisplayAd$|FullscreenImageOverlay$|^next\/navigation$|^@\/app\/components\/(stories|upload)\/|^@\/lib\//},({path})=>({namespace:"fixture",path}));
+      build.onResolve({filter:/explore\/data$|FullscreenImageOverlay$|^next\/navigation$|^@\/app\/components\/(stories|upload)\/|^@\/lib\//},({path})=>({namespace:"fixture",path}));
       build.onLoad({filter:/.*/,namespace:"fixture"},()=>({contents:`
         export default function Stub(){return null}
         export const cn=(...args)=>args.join(" "),FullscreenImageOverlay=Stub,getItemsForTab=Stub,useRouter=Stub,
@@ -46,88 +46,99 @@ const fs = require("node:fs");
       page.setDefaultTimeout(6500);
       const errors=[];
       page.on("pageerror", e=>errors.push(e.message));
-      let requests=0;
+      let scripts=0;
       const headers={"Access-Control-Allow-Origin":"*"};
+      // Simulate independent, provider-managed muted players. Do not send any
+      // real ad requests, impressions or clicks.
       await page.route("**/*",route=>{
         const url=route.request().url();
-        if(url.includes("vast.php")){
-          requests++;
-          if(requests>2) return route.fulfill({status:204,headers});
-          return route.fulfill({headers,contentType:"application/xml",body:`
-            <VAST version="3.0"><Ad><InLine><Creatives><Creative><Linear>
-              <MediaFiles><MediaFile type="video/webm">https://mock.invalid/ad.webm</MediaFile></MediaFiles>
-            </Linear></Creative></Creatives></InLine></Ad></VAST>`});
+        if(url==="https://a.magsrv.com/ad-provider.js"){
+          scripts++;
+          return route.fulfill({contentType:"application/javascript",body:`
+            window.outstreamRequests=0;
+            window.AdProvider={push(){
+              document.querySelectorAll("ins[data-zoneid]:not([data-served])").forEach(slot=>{
+                slot.dataset.served="1";
+                if(slot.dataset.zoneid!=="6152858"){
+                  slot.innerHTML='<div style="height:65px">Banner</div>';
+                  return;
+                }
+                if(++window.outstreamRequests===4)return; // no fill
+                const v=document.createElement("video");
+                v.muted=true; v.playsInline=true; v.loop=true;
+                v.style.cssText="display:block;width:100%;aspect-ratio:16/9";
+                v.src="https://mock.invalid/outstream.webm";
+                slot.appendChild(v);
+                new IntersectionObserver(([entry])=>{
+                  if(entry.isIntersecting && entry.intersectionRatio>=0.5) v.play().catch(()=>{});
+                  else v.pause();
+                },{threshold:0.5}).observe(v);
+              });
+            }};
+          `});
         }
         if(url.endsWith(".webm"))return route.fulfill({headers,body:video,contentType:"video/webm"});
+        if(url.includes("vast.php"))errors.push("unexpected pre-roll");
         return route.abort();
       });
       await page.setContent('<div id="root" data-age-confirmed="false"></div>');
       await page.addStyleTag({content:css.css});
       await page.addScriptTag({content:outputFiles[0].text});
-      const tile=id=>'[data-explore-stream="'+id+'"]';
-      await page.waitForSelector(tile(1));
+      const slot='[data-outstream-zone="6152858"]';
+      const button='button[aria-label^="Play video,"]';
+      await page.waitForSelector(slot);
       await page.waitForTimeout(210);
-      assert.equal(requests,0);
-      // Count only video tiles, excluding banners and overscan rows.
-      const visibleIds=()=>page.evaluate(()=>[...document.querySelectorAll("[data-explore-stream]")]
-        .filter(el=>{
-          const r=el.getBoundingClientRect();
-          return Math.min(innerHeight,r.bottom)-Math.max(0,r.top)>=r.height/2;
-        }).map(t=>t.dataset.exploreStream));
-      const firstBatch=await visibleIds();
-      assert.ok(firstBatch.length>2);
+      assert.equal(scripts,0);
+      assert.equal(await page.locator(slot).count(),await page.locator(button).count());
       await page.evaluate(()=>document.querySelector("#root").setAttribute("data-age-confirmed","true"));
-      const ad="[data-explore-stream] [role=group] video";
-      const checked=new Set();
-      for(const ordinal of [1,2]){
-        await page.waitForFunction(({ad,prior})=>[...document.querySelectorAll(ad)].some(v=>
-          v.currentTime>0&&!prior.includes(v.closest("[data-explore-stream]").dataset.exploreStream)),
-          {ad,prior:[...checked]});
-        assert.equal(await page.locator(ad).count(),1);
-        assert.equal(requests,ordinal);
-        const id=await page.locator(ad).evaluate(v=>v.closest("[data-explore-stream]").dataset.exploreStream);
-        checked.add(id);
-        assert.ok(await page.locator(tile(id)+" button video").evaluate(v=>v.muted&&v.paused&&v.currentTime===0));
-        assert.ok(await page.locator(ad).evaluate(v=>v.muted));
-      }
-      const waitForPreviews=ids=>page.waitForFunction(ids=>ids.every(id=>{
-        const v=document.querySelector('[data-explore-stream="'+id+'"] button video');
-        return v&&v.muted&&!v.paused&&v.currentTime>0;
-      }),ids);
-      await waitForPreviews(firstBatch);
-      assert.equal(requests,firstBatch.length);
-      await page.locator(tile(1)+" button video").click();
+      const simultaneous=()=>page.waitForFunction(selector=>Array.from(document.querySelectorAll(selector+" video"))
+        .filter(v=>v.muted&&!v.paused&&v.currentTime>0).length>=2,slot);
+      await simultaneous();
+      assert.equal(scripts,1);
+      assert.ok(await page.locator(slot+" ins").evaluateAll(nodes=>nodes.every(el=>
+        el.matches("ins.eas6a97888e37")&&el.dataset.zoneid==="6152858"&&
+        el.dataset.keywords==="keywords"&&el.dataset.sub==="123450000"&&
+        el.dataset.blockAdTypes==="0"&&el.dataset.exAv==="name")));
+      assert.equal(await page.locator(slot+" ins").count(),await page.evaluate(()=>window.outstreamRequests));
+      assert.ok(await page.locator(slot).count()>await page.locator(slot+" ins").count(),"offscreen slots stay idle");
+      assert.ok(await page.locator(slot).evaluateAll(nodes=>nodes.every(el=>{
+        const b=el.parentElement.querySelector("button").getBoundingClientRect();
+        return el.getBoundingClientRect().top>=b.bottom-1;
+      })));
+      await page.locator(button).first().click();
       assert.deepEqual(await page.evaluate(()=>window.clicked),["1",0]);
+      const first=await page.locator(slot+" video").first().elementHandle();
       await page.evaluate(()=>window.grid(true));
-      await page.waitForSelector("[data-explore-stream]",{state:"detached"});
+      await page.waitForFunction(v=>v.paused,first);
       await page.evaluate(()=>window.grid());
-      await waitForPreviews(firstBatch);
-      assert.equal(requests,firstBatch.length,"no duplicate breaks after closing fullscreen");
-
-      // Cross both 12-video page boundaries, including remounts and revisits.
-      for(let i=0;i<12;i++){
-        await page.evaluate(()=>window.scrollBy(0,window.innerHeight*0.7));
-        await page.waitForTimeout(240);
-        const ids=await visibleIds();
-        assert.ok(ids.length);
-        await waitForPreviews(ids);
-        if(ids.includes("36"))break;
+      await simultaneous();
+      assert.ok(await first.evaluate(v=>v.isConnected));
+      await page.waitForFunction(()=>window.outstreamRequests>=4);
+      await page.waitForFunction(sel=>document.querySelectorAll(sel).length===
+        document.querySelectorAll('button[aria-label^="Play video,"]').length-1,slot);
+      assert.equal(await page.locator(slot+" ins:empty").count(),0,"unfilled ad collapses");
+      for(let i=0;i<22;i++){
+        await page.evaluate(()=>window.scrollBy(0,window.innerHeight*0.65));
+        await page.waitForTimeout(200);
+        if(await page.evaluate(()=>window.outstreamRequests===36))break;
       }
-      assert.equal(requests,36,"one opportunity for every video across three pages");
+      await page.waitForFunction(()=>window.outstreamRequests===36);
+      assert.equal(await page.locator(button).count(),36);
+      assert.ok(await first.evaluate(v=>v.paused));
       await page.evaluate(()=>window.scrollTo(0,0));
-      await waitForPreviews(firstBatch);
-      assert.equal(requests,36);
+      await simultaneous();
+      assert.equal(await page.evaluate(()=>window.outstreamRequests),36);
+      assert.equal(scripts,1);
       await page.evaluate(()=>window.grid(false,true));
-      await page.waitForSelector("[data-explore-stream]",{state:"detached"});
-      await page.waitForTimeout(200);
-      assert.equal(requests,36);
+      await page.waitForSelector(slot,{state:"detached"});
+      assert.equal(await page.locator("ins").count(),0);
       await page.evaluate(()=>window.upload());
       const link=page.getByRole("link",{name:"Import videos from X links"});
       await link.locator("svg").waitFor();
       assert.equal(await link.getAttribute("href"),"/upload/import/x");
       assert.deepEqual(errors,[]);
       await page.close();
-      console.log(width,"px Explore autoplay, no-fill, fullscreen suspension, pagination, ad-free and Upload icon passed");
+      console.log(width,"px simultaneous Explore outstream, no-fill, fullscreen suspension, pagination, ad-free and Upload icon passed");
     }
   } finally {await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});
