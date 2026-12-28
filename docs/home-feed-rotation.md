@@ -1,2 +1,13 @@
-# Home feed diversity
-The For You feed previously drew from a narrow recent/popular pool and applied only 0.6 random score variation to most slots. This favors the same posts despite fresh requests. New candidate pools include under-viewed media and older posts (audience filters unchanged), with larger recent and photo pools. A creator is preferred at most once per batch when alternatives exist, with adjacent and prior-batch creator penalties. Discovery slots have meaningful randomized scoring; recent and interest signals remain positive. First-page IDs from recent loads are held in a short-lived host-only first-party cookie (28 IDs, 30 minutes); the server uses them as a soft rotation signal, never a hard exclusion. No personal preference or account ID is added to the cookie. The existing SSR first page remains, explicitly dynamic. Later pages exclude current-session IDs and carry creator counts; Following stays chronological. Ads, view counts, payouts, upload, and other feeds unchanged. Small inventories inevitably repeat. Tests cover recency, personalization, refresh rotation, dominant-creator diversity, media mix and cookie bounds.
+# Recommendation freshness
+
+Home For You, Reels discovery, and Watch recommendations share a ranker. With sufficient unseen inventory, each 20 organic positions contain 19 uploads from the past seven days and one older post weighted by engagement and relevance. The first three positions are fresh. The position of the older post varies by block and session. Page offsets and a shared seed keep the schedule consistent as viewers scroll.
+
+Recent posts are shuffled with a stronger preference for the newest uploads. Creator diversity and Home's photo and carousel preference apply within the selected age group. If an age group runs out, other unseen posts come first. Following stays chronological.
+
+A host-only cookie holds up to 192 recently served media IDs and expires after 24 hours of inactivity. It contains no account IDs, tags or interest scores. The newest query skips recent IDs before limiting results, keeping unseen posts reachable across refreshes and surfaces. If there are too few unseen posts, the query retries without the cookie exclusions and the ranker fills remaining positions least recently served first. The current feed's exclusions and audience filters stay in place on both queries. Blocked cookies limit repeat protection to the open feed.
+
+Run the regression tests with Node 24.
+
+```sh
+node --test tests/homeRanking.test.mjs tests/homeRotation.test.mjs tests/feedRanking.test.mjs
+```

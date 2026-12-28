@@ -1,3 +1,4 @@
+import { newestUnseen } from "@/lib/feedCandidates";
 import { cookies } from "next/headers";
 import { selectPosts } from "@/lib/feedRanking";
 import { HOME_ROTATION_COOKIE, parseHomeRotation } from "@/lib/homeRotation";
@@ -16,11 +17,15 @@ export async function Topics({tags,skip=""}:{tags:string[];skip?:string}){
 }
 export async function getRelatedVideos(video:PublicMedia) {
  const tags=(video.tags||[]).filter(t=>/^[\p{L}\p{N} _-]{1,80}$/u.test(t)).slice(0,5);
- const q=(await createClient()).from("public_seo_media").select("id,public_video_id,thumbnail_path,username,title,description,tags,duration_seconds,view_count,created_at")
- .eq("media_type","video").neq("id",video.id);
- const {data}=await (tags.length?q.overlaps("tags",tags):q.eq("username",video.owner?.username||""))
-   .order("created_at",{ascending:false}).order("id",{ascending:false}).limit(48);
+ const db=await createClient();
  const recentIds = parseHomeRotation((await cookies()).get(HOME_ROTATION_COOKIE)?.value);
+ const {data}=await newestUnseen(recentIds,6,48,(skip,size)=>{
+   const q=db.from("public_seo_media").select("id,public_video_id,thumbnail_path,username,title,description,tags,duration_seconds,view_count,created_at")
+     .eq("media_type","video").neq("id",video.id);
+   if(skip.length)q.not("id","in","("+skip.join(",")+")");
+   return (tags.length?q.overlaps("tags",tags):q.eq("username",video.owner?.username||""))
+     .order("created_at",{ascending:false}).order("id",{ascending:false}).limit(size);
+ });
  const candidates = (data ?? []).map(post=>({...post,owner_id:post.username}));
  return selectPosts(candidates,6,{recentIds},Math.random,Date.now(),post=>({
    relevance: Math.min(2,tags.filter(tag=>post.tags?.includes(tag)).length * 0.5)

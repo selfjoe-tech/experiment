@@ -3,7 +3,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { homeViewerState } from "@/lib/homeViewerState";
 import { createClient } from "@/lib/supabase/server";
-import { archiveCutoff, loadCandidatePools } from "@/lib/feedCandidates";
+import { archiveCutoff, loadCandidatePools, newestUnseen } from "@/lib/feedCandidates";
 import { rankHome, HOME_CONFIG } from "@/lib/homeRanking";
 import { HOME_ROTATION_COOKIE, parseHomeRotation } from "@/lib/homeRotation";
 import { loadHomeAffinity } from "@/lib/homeAffinityQuery";
@@ -64,7 +64,11 @@ export async function getHomeInitialFeed(): Promise<{
     const affinity=await loadHomeAffinity(db,viewerId);
     const cutoff=new Date(Date.now()-HOME_CONFIG.maxAgeDays*86400000).toISOString();
     const queries=[
-      query().order("created_at",{ascending:false}).order("id",{ascending:false}).limit(HOME_CONFIG.recentPool),
+      newestUnseen(recentIds, PAGE_SIZE, HOME_CONFIG.recentPool, (skip,size) => {
+        const q = query();
+        return (skip.length ? q.not("id","in","("+skip.join(",")+")") : q)
+          .order("created_at",{ascending:false}).order("id",{ascending:false}).limit(size);
+      }),
       query().gte("created_at",cutoff).order("like_count",{ascending:false,nullsFirst:false}).order("id",{ascending:false}).limit(14),
       query().in("media_type",["image","carousel"]).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(18),
       query().order("view_count",{ascending:true,nullsFirst:true}).order("id",{ascending:false}).limit(HOME_CONFIG.discoveryPool),
