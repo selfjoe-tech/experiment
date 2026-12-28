@@ -56,7 +56,7 @@ for(const [name,pageSize,rank] of [
     const batch=rank(pool,pageSize,{offset:seen.size,mixSeed});
     assert.equal(batch.length,pageSize);
     for(const item of batch){
-      assert.equal(item.tags[0],({popular:"hit",fresh:"fresh",archive:"archive"})[feedSlot(seen.size,mixSeed)]);
+      assert.equal(item.tags[0],({popular:"hit",fresh:"fresh"})[feedSlot(seen.size,mixSeed)]);
       assert.ok(!seen.has(item.id));
       seen.add(item.id);
     }
@@ -67,11 +67,18 @@ for(const [name,pageSize,rank] of [
    const rows=rank([...fresh.slice(0,6),...archive.slice(0,3)],7,{mixSeed:0,recentIds:[1,2,3,4,5,6]});
    assert.equal(new Set(rows.map(r=>r.id)).size,7);
    assert.ok(rows.slice(0,3).every(r=>r.id>=401));
-   assert.ok(rows[3].id>=5);
+   assert.deepEqual(rows.slice(3).map(r=>r.id),[6,5,4,3]);
    assert.equal(rank(fresh,20,{mixSeed:0}).length,20);
  });
 }
-test("Home retains photos even with a full supply of unseen fresh videos",()=>{
- const photo={...archive[0],media_type:"image"};
+test("Home retains recent photos alongside fresh videos",()=>{
+ const photo={...fresh[0],id:900,media_type:"image"};
  assert.ok(rankHome([...fresh,photo],7,undefined,now,()=>0.5).slice(0,4).includes(photo));
+});
+
+test("older images and competing creators cannot displace unseen fresh uploads",()=>{
+ const recent=fresh.slice(0,20).map(r=>({...r,owner_id:"same"}));
+ const old={...archive[0],media_type:"image"};
+ const result=rankHome([...recent,old],20,undefined,now,()=>0.5,{mixSeed:0.7});
+ assert.equal(result.indexOf(old),Array.from({length:20},(_,i)=>i).find(i=>feedSlot(i,0.7)==="popular"));
 });

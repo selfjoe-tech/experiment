@@ -93,8 +93,9 @@ function WatchRecommendations({ mediaId, relatedIds }: { mediaId: number; relate
     setCanLoadMore(false);
     setError("");
     setLoading(true);
+    rememberRotation([mediaId,...relatedIds]);
     fetchWatchSuggestions({ relatedIds, mixSeed, excludeMediaId: mediaId, page: 0, limit: INITIAL_SUGGESTIONS })
-      .then(result => { if (!active) return; rememberRotation([mediaId,...relatedIds,...result.map(item=>item.mediaId)]); setVideos(result); setCanLoadMore(result.length === INITIAL_SUGGESTIONS); })
+      .then(result => { if (!active) return; rememberRotation(result.map(item=>item.mediaId)); setVideos(result); setCanLoadMore(result.length === INITIAL_SUGGESTIONS); })
       .catch(err => { if (active) setError(err instanceof Error ? err.message : "Could not load suggestions."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };

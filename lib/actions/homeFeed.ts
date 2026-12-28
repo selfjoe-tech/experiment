@@ -3,7 +3,7 @@
 import { homeViewerState } from "@/lib/homeViewerState";
 import { createClient } from "@/lib/supabase/client";
 import { getUserPreferencesFromCookies } from "@/lib/actions/auth";
-import { archiveCutoff, loadCandidatePools } from "@/lib/feedCandidates";
+import { archiveCutoff, loadCandidatePools, newestUnseen } from "@/lib/feedCandidates";
 import { rankHome, HOME_CONFIG, type HomeRotation } from "@/lib/homeRanking";
 import { loadHomeAffinity } from "@/lib/homeAffinityQuery";
 import { readInterests } from "@/lib/client/homeInterests";
@@ -125,7 +125,12 @@ export async function fetchHomeFeedBatch(options: {
     };
     const affinity = await loadHomeAffinity(supabase,userId,readInterests(userId));
     const cutoff=new Date(Date.now()-HOME_CONFIG.maxAgeDays*86400000).toISOString();
-    const queries=[eligible().order("created_at",{ascending:false}).order("id",{ascending:false}).limit(HOME_CONFIG.recentPool),
+    const queries=[
+      newestUnseen(rotation?.recentIds ?? [], limit, HOME_CONFIG.recentPool, (skip,size) => {
+        const q = eligible();
+        return (skip.length ? q.not("id","in","("+skip.join(",")+")") : q)
+          .order("created_at",{ascending:false}).order("id",{ascending:false}).limit(size);
+      }, excludeIds),
       eligible().gte("created_at",cutoff).order("like_count",{ascending:false,nullsFirst:false}).limit(14),
       eligible().in("media_type",["image","carousel"]).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(18),
       eligible().order("view_count",{ascending:true,nullsFirst:true}).order("id",{ascending:false}).limit(HOME_CONFIG.discoveryPool),
