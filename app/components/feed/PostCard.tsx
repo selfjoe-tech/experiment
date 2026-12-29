@@ -1,6 +1,7 @@
 "use client";
 import {videoPath} from "../../../lib/videoPath";
 import {useHomeVideoAds} from "@/app/components/ads/useHomeVideoAds";
+import { VerifiedBadgeIcon } from "../icons/VerifiedBadgeIcon";
 import {StoryAvatar} from "@/app/components/stories/StoryProvider";
 
 import { memo, useCallback, useEffect, useRef, useState } from "react";
@@ -8,7 +9,7 @@ import { relativePostTime as timeAgo } from "@/lib/postTime";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
-  ArrowUpRight, Bookmark, Check, Download, Ellipsis, Eye, Heart, Loader2, MessageCircle, Pause, Play,
+  ArrowUpRight, Bookmark, Download, Ellipsis, Eye, Heart, Loader2, MessageCircle, Pause, Play,
   Send, Volume2, VolumeX, X
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -297,7 +298,7 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2 text-[13px]">
           <a href={"/" + encodeURIComponent(post.username)} className="truncate font-semibold hover:opacity-80">{post.username}</a>
-          {post.verified && <span aria-label="Verified" className="text-sky-400"><Check size={14}/></span>}
+          {post.verified && <span role="img" aria-label="Verified creator" className="inline-flex shrink-0"><VerifiedBadgeIcon /></span>}
           <span className="text-white/35">·</span><time className="shrink-0 text-white/50" dateTime={post.createdAt}>{timeAgo(post.createdAt)}</time>
         </div>
       </div>
@@ -327,7 +328,7 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
             <div className="min-w-0">
               <div className="flex min-w-0 items-center gap-1.5 text-[12px] font-semibold text-white drop-shadow-md sm:text-[13px]">
                 <a href={`/${encodeURIComponent(post.username)}`} className="truncate hover:underline">{post.username}</a>
-                {post.verified && <span aria-label="Verified creator" className="shrink-0 text-sky-300"><Check size={14}/></span>}
+                {post.verified && <span role="img" aria-label="Verified creator" className="inline-flex shrink-0"><VerifiedBadgeIcon /></span>}
                 {canFollow && <button type="button" onClick={toggleFollow}
                   aria-pressed={following} disabled={followBusy}
                   className="ml-0.5 shrink-0 rounded-md bg-white/15 px-2 py-1 text-[11px] font-semibold text-white backdrop-blur-sm hover:bg-white/25 disabled:opacity-60">
