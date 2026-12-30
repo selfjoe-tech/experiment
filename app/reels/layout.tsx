@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Reels",
-  description: "Explore a fullscreen feed of trending Goon Gram videos.",
+  description: "Explore a fullscreen feed of random Goon Gram videos.",
   alternates: { canonical: "https://www.goongram.com/reels" },
 };
 

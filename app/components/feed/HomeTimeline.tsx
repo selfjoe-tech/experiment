@@ -12,8 +12,7 @@ import {
   fetchHomeFeedBatch,
   type HomeFeedMode, type HomePost,
 } from "@/lib/actions/homeFeed";
-import { readRotation, rememberRotation } from "@/lib/homeRotation";
-import { readInterests } from "@/lib/client/homeInterests";
+import { rememberRotation } from "@/lib/homeRotation";
 import { getUserIdFromCookies } from "@/lib/actions/auth";
 import { useAutoHideHeader } from "@/app/hooks/useAutoHideHeader";
 import HomeDiscovery, { HomeSocials } from "./HomeDiscovery";
@@ -28,9 +27,8 @@ function PostSkeleton() {
   </div>;
 }
 
-export default function HomeTimeline({ initial }: { initial?: { mixSeed?: number; posts: HomePost[]; viewerId: string | null } | null }) {
+export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[]; viewerId: string | null } | null }) {
   const adFree=useAdFree();
-  const [mixSeed] = useState(() => initial?.mixSeed ?? Math.random());
   const [adSession] = useState(createHomeAdSession);
   const hideFeedTabs = useAutoHideHeader();
   const [mode, setMode] = useState<HomeFeedMode>("forYou");
@@ -41,30 +39,14 @@ export default function HomeTimeline({ initial }: { initial?: { mixSeed?: number
   const [more, setMore] = useState(initial ? initial.posts.length === 7 : true);
   const [error, setError] = useState<string | null>(null);
   const sentinel = useRef<HTMLDivElement>(null);
-  const page = useRef(initial ? 1 : 0);
   const seen = useRef(new Set(initial?.posts.map(post => post.id) ?? []));
   const skipFirstLoad = useRef(Boolean(initial));
   const loadingRef = useRef(false);
   const moreRef = useRef(initial ? initial.posts.length === 7 : true);
   const session = useRef(0);
-  const creatorCounts = useRef(new Map<string,number>());
-  const countedPosts = useRef(new Set<number>());
-  const previousCreator = useRef<string | undefined>(undefined);
-  const rememberBatch = useCallback((batch:HomePost[]) => {
-    if (!batch.length) return;
-    for (const post of batch) {
-      if (countedPosts.current.has(post.id)) continue;
-      countedPosts.current.add(post.id);
-      const creator=post.ownerId||post.username;
-      creatorCounts.current.set(creator,(creatorCounts.current.get(creator)||0)+1);
-      previousCreator.current=creator;
-    }
-    rememberRotation(batch.map(p=>p.id));
-  }, []);
-
   useEffect(() => {
-    if (initial) rememberBatch(initial.posts);
-  }, [initial,rememberBatch]);
+    if (initial) rememberRotation(initial.posts.map(p=>p.id));
+  }, [initial]);
 
   useEffect(() => {
     if (initial) return;
@@ -80,15 +62,13 @@ export default function HomeTimeline({ initial }: { initial?: { mixSeed?: number
     loadingRef.current = true;
     setLoading(true);
     setError(null);
-    const currentPage = page.current;
     try {
-      const batch = await fetchHomeFeedBatch({ mode: feedMode, page: currentPage, limit: 7, excludeIds: Array.from(seen.current), rotation: feedMode==="forYou"?{mixSeed,recentIds:readRotation(),creatorCounts:creatorCounts.current,previousCreator:previousCreator.current}:undefined });
+      const batch = await fetchHomeFeedBatch({ mode: feedMode, limit: 7, excludeIds: Array.from(seen.current) });
       if (token !== session.current) return;
       const unique = batch.filter(post => !seen.current.has(post.id));
       unique.forEach(post => seen.current.add(post.id));
-      if(feedMode==="forYou")rememberBatch(unique);
+      if(feedMode==="forYou")rememberRotation(unique.map(p=>p.id));
       setPosts(previous => [...previous, ...unique]);
-      page.current += 1;
       moreRef.current = batch.length === 7;
       setMore(moreRef.current);
     } catch (err) {
@@ -100,23 +80,17 @@ export default function HomeTimeline({ initial }: { initial?: { mixSeed?: number
         setLoading(false);
       }
     }
-  }, [rememberBatch,mixSeed]);
+  }, []);
 
   useEffect(() => {
     if (!viewerLoaded) return;
     if (skipFirstLoad.current && mode === "forYou") {
       skipFirstLoad.current = false;
-      // Keep the SSR batch for new sessions. A returning viewer may have
-      // newer watch/like signals than the server can access from cookies.
-      if(!readInterests(viewerId).length)return;
+      return;
     }
     session.current += 1;
     const token = session.current;
-    page.current = 0;
     seen.current.clear();
-    creatorCounts.current.clear();
-    countedPosts.current.clear();
-    previousCreator.current=undefined;
     loadingRef.current = false;
     moreRef.current = true;
     setMore(true);

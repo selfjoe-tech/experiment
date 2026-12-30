@@ -63,7 +63,7 @@ module.exports = async function homeVast(page, requests, scenario) {
           useNearVideoPoster:()=>({nearby:true}), useRouter:()=>({}),
           registerView:async id=>window.views.push(id),
           isReelsShortcut:key=>["f","m","ArrowDown","ArrowUp","Escape"].includes(key),
-          fetchForYouVideosBatch:async({limit,excludeIds})=>Array.from({length:window.feedSize},(_,i)=>({
+          fetchRandomReels:async(limit,excludeIds)=>Array.from({length:window.feedSize},(_,i)=>({
             id:String(i+1),mediaId:i+1,username:"test",likes:0,likedByMe:false,src:"/creator"+(i+1)+".webm"
           })).filter(v=>!excludeIds.includes(v.mediaId)).slice(0,limit),
           useRecommendationWatchTime:blank, relativePostTime:blank, StoryAvatar:blank,

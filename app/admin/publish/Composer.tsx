@@ -1,7 +1,8 @@
 "use client";
 
+import {publishTextStory} from "./actions";
 import {useEffect,useRef,useState} from "react";
-import {ArrowLeft,ArrowRight,CloudUpload,Layers,Images,Trash2} from "lucide-react";
+import {CircleDashed,ArrowLeft,ArrowRight,CloudUpload,Layers,Images,Trash2} from "lucide-react";
 import {audiences,batchError,tagsFor,type Asset,type Draft,type Publisher} from "@/lib/adminBatch";
 import {MEDIA_MIME,validateSelection} from "@/lib/carousels";
 
@@ -25,7 +26,7 @@ type Job={ticket:string;urls:string[];done:Set<number>;posts:Draft[]};
 const field="mt-1.5 w-full rounded-lg border border-white/15 bg-[#0a0c10] px-3 py-2.5 text-sm text-white outline-none focus:border-blue-400";
 const button="rounded-lg px-3 py-2 text-sm font-medium hover:bg-white/10 disabled:opacity-40";
 
-function Settings({owners,value,change}:{owners:Publisher[];value:Defaults;change:(v:Partial<Defaults>)=>void}){
+function Settings({owners,value,change,story}:{story:boolean;owners:Publisher[];value:Defaults;change:(v:Partial<Defaults>)=>void}){
   const count=tagsFor(value.tags).length;
   return <div className="grid gap-3 text-xs text-white/70 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_2fr]">
     <label>Account
@@ -35,7 +36,7 @@ function Settings({owners,value,change}:{owners:Publisher[];value:Defaults;chang
         {value.owner&&!owners.some(p=>p.id===value.owner)&&<option value={value.owner} disabled>Disabled account</option>}
       </select>
     </label>
-    <label>Audience
+    {!story&&<><label>Audience
       <select className={field+" capitalize"} value={value.audience} onChange={e=>change({audience:e.target.value})}>
         {audiences.map(a=><option key={a}>{a}</option>)}
       </select>
@@ -43,7 +44,7 @@ function Settings({owners,value,change}:{owners:Publisher[];value:Defaults;chang
     <label className="sm:col-span-2 xl:col-span-1">Tags · 3–10 different tags
       <span className={"float-right "+(count>=3&&count<=10?"text-green-400":"")}>{count}/10</span>
       <input className={field} maxLength={1000} placeholder="Separate with commas" value={value.tags} onChange={e=>change({tags:e.target.value})}/>
-    </label>
+    </label></>}
   </div>;
 }
 
@@ -76,9 +77,13 @@ function upload(file:File,url:string,progress:(n:number)=>void){
   });
 }
 
-export default function Composer({owners}:{owners:Publisher[]}){
-  const [defaults,setDefaults]=useState<Defaults>({owner:"",audience:audiences[0],tags:""});
+export default function Composer({owners,defaultOwner=""}:{owners:Publisher[];defaultOwner?:string}){
+  const [defaults,setDefaults]=useState<Defaults>({owner:defaultOwner,audience:audiences[0],tags:""});
   const [posts,setPosts]=useState<Post[]>([]);
+  const [caption,setCaption]=useState("");
+  const [background,setBackground]=useState("#203b67");
+  const textId=useRef("");
+  const [story,setStory]=useState(false);
   const [carousel,setCarousel]=useState(false);
   const [over,setOver]=useState(false);
   const [busy,setBusy]=useState(false);
@@ -106,10 +111,21 @@ export default function Composer({owners}:{owners:Publisher[]}){
     const items=picked.map(blob=>({blob,type:blob.type,size:blob.size,id:crypto.randomUUID(),caption:"",duration:null}));
     const groups=carousel?[items]:items.map(item=>[item]);
     setError("");
-    setPosts(list=>[...list,...groups.map(group=>({...defaults,id:crypto.randomUUID(),files:group,description:""}))]);
+    setPosts(list=>[...list,...groups.map(group=>({...defaults,story,id:crypto.randomUUID(),files:group,description:""}))]);
   }
   function clear(){
     setPosts([]);setLocked(false);job.current=null;setPercent(0);setError("");setStatus("");
+  }
+  async function textStory(){
+    if(busy||posts.length||!caption.trim()||!defaults.owner)return;
+    setBusy(true);setError("");setStatus("");
+    try{
+      textId.current ||= crypto.randomUUID();
+      const result=await publishTextStory(defaults.owner,textId.current,caption,background);
+      if(result.error)return setError(result.error);
+      setCaption("");textId.current="";setStatus("Text story published.");
+    }catch{setError("Could not confirm publication. Retry or check the profile.");}
+    finally{setBusy(false);}
   }
   async function publish(){
     if(busy||problem||!posts.length)return;
@@ -117,7 +133,7 @@ export default function Composer({owners}:{owners:Publisher[]}){
     try{
       if(!job.current){
         // Only send metadata through server actions. File contents go directly to R2.
-        const drafts=posts.map(({owner,audience,tags,description,files})=>({owner,audience,tags,description,
+        const drafts=posts.map(({owner,audience,tags,description,files})=>({story,owner,audience,tags,description,
           files:files.map(({size,type,duration,caption})=>({size,type,duration,caption}))}));
         const next=await sendBatch<{ticket:string;urls:string[]}>("prepare",drafts);
         job.current={ticket:next.ticket,urls:next.urls,posts:drafts,done:new Set()};
@@ -144,7 +160,8 @@ export default function Composer({owners}:{owners:Publisher[]}){
       setStatus("Verifying files and publishing…");
       const result=await sendBatch<{count:number}>("publish",current.posts,current.ticket);
       clear();
-      setStatus(result.count===1?"1 post published.":result.count+" posts published.");
+      const noun=story?(result.count===1?"story":"stories"):(result.count===1?"post":"posts");
+      setStatus(result.count+" "+noun+" published.");
     }catch(e){
       setStatus("");
       setError(e instanceof Error?e.message:"Could not publish. Retry this batch.");
@@ -154,18 +171,31 @@ export default function Composer({owners}:{owners:Publisher[]}){
     <fieldset disabled={locked||busy} className="min-w-0 space-y-4">
       <section className="space-y-4 rounded-2xl border border-white/10 bg-[#13161c] p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-semibold">Defaults for new posts</h2>
+          <h2 className="font-semibold">Defaults for new {story?"stories":"posts"}</h2>
           <button className={button+" text-blue-300"} disabled={!posts.length} onClick={()=>setPosts(list=>list.map(p=>({...p,...defaults})))}>Apply to all</button>
         </div>
-        <Settings owners={owners} value={defaults} change={v=>setDefaults({...defaults,...v})}/>
+        <Settings story={story} owners={owners} value={defaults} change={v=>setDefaults({...defaults,...v})}/>
         <div className="flex flex-wrap gap-1">
           {[false,true].map((group,i)=>{
             const Icon=group?Layers:Images;
-            return <button key={i} aria-pressed={carousel===group} className={button+" flex items-center gap-2 "+(carousel===group?"bg-blue-500/20 text-blue-200":"text-white/60")} onClick={()=>setCarousel(group)}>
+            return <button key={i} disabled={story&&!!posts.length} aria-pressed={!story&&carousel===group} className={button+" flex items-center gap-2 "+(!story&&carousel===group?"bg-blue-500/20 text-blue-200":"text-white/60")} onClick={()=>{setStory(false);setCarousel(group);setError("");}}>
               <Icon size={16}/>{group?"One carousel":"Separate posts"}
             </button>;
           })}
+          <button disabled={!story&&!!posts.length} aria-pressed={story} className={button+" flex items-center gap-2 "+(story?"bg-blue-500/20 text-blue-200":"text-white/60")} onClick={()=>{setStory(true);setCarousel(false);setError("");}}>
+            <CircleDashed size={16}/> Stories
+          </button>
         </div>
+        {story&&<p className="text-xs text-blue-200">Each photo or video becomes a separate 24-hour story. Up to 20 active stories per account.</p>}
+        {story&&!posts.length&&<details className="rounded-xl border border-white/10 p-3 text-sm">
+          <summary className="cursor-pointer">Write a text story</summary>
+          <textarea className={field+" text-center"} style={{backgroundColor:background}} rows={4} maxLength={500} placeholder="Story text" value={caption} onChange={e=>{textId.current="";setCaption(e.target.value);}}/>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <label className="flex items-center gap-2">Background <input type="color" value={background} onChange={e=>{textId.current="";setBackground(e.target.value);}}/></label>
+            <button className={button+" bg-blue-600"} disabled={busy||!defaults.owner||!caption.trim()} onClick={textStory}>Publish text story</button>
+          </div>
+        </details>}
+        {!!posts.length&&<p className="text-xs text-white/60">Publish or clear this batch before switching between posts and stories.</p>}
         <input type="file" multiple hidden ref={picker} accept={Object.keys(MEDIA_MIME).join(",")} onChange={e=>{add(e.target.files);e.target.value="";}}/>
         <button className={"grid w-full place-items-center gap-1 rounded-xl border border-dashed p-6 text-center disabled:opacity-60 "+(over?"border-blue-300 bg-blue-500/20":"border-white/25 bg-black/20 hover:border-blue-400")}
           onDragOver={e=>{e.preventDefault();setOver(true);}} onDragLeave={()=>setOver(false)}
@@ -177,7 +207,7 @@ export default function Composer({owners}:{owners:Publisher[]}){
       </section>
       {posts.map((post,i)=><article key={post.id} className="space-y-4 rounded-2xl border border-white/10 bg-[#121419] p-4 sm:p-5">
         <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold">Post {i+1} · {post.files.length>1?"Carousel ("+post.files.length+")":post.files[0].type.startsWith("video/")?"Video":"Photo"}</h3>
+          <h3 className="text-sm font-semibold">{story?"Story":"Post"} {i+1} · {post.files.length>1?"Carousel ("+post.files.length+")":post.files[0].type.startsWith("video/")?"Video":"Photo"}</h3>
           <button aria-label={"Remove post "+(i+1)} className={button+" text-white/60 hover:text-red-300"} onClick={()=>setPosts(list=>list.filter(p=>p.id!==post.id))}><Trash2 size={16}/></button>
         </div>
         {post.files.map((f,j)=>{
@@ -201,8 +231,8 @@ export default function Composer({owners}:{owners:Publisher[]}){
             </div>
           </div>;
         })}
-        <Settings owners={owners} value={post} change={v=>patch(post.id,v)}/>
-        <textarea className={field} rows={2} maxLength={5000} placeholder="Post details (optional)" value={post.description} onChange={e=>patch(post.id,{description:e.target.value})}/>
+        <Settings story={story} owners={owners} value={post} change={v=>patch(post.id,v)}/>
+        <textarea className={field} rows={2} maxLength={story?500:5000} placeholder={story?"Story caption (optional)":"Post details (optional)"} value={post.description} onChange={e=>patch(post.id,{description:e.target.value})}/>
       </article>)}
     </fieldset>
     <footer className="sticky bottom-12 z-10 space-y-2 rounded-2xl border border-white/15 bg-[#151820] p-4 shadow-xl lg:bottom-3">
@@ -211,7 +241,7 @@ export default function Composer({owners}:{owners:Publisher[]}){
       <p role="status" className="text-sm text-blue-200">{status}</p>
       {busy&&<progress className="h-1.5 w-full accent-blue-500" value={percent} max={100}/>}
       <div className="flex flex-wrap items-center gap-2">
-        <strong className="mr-auto text-sm tabular-nums">{files.length}/20 files · {posts.length} {posts.length===1?"post":"posts"}</strong>
+        <strong className="mr-auto text-sm tabular-nums">{files.length}/20 files · {posts.length} {story?(posts.length===1?"story":"stories"):(posts.length===1?"post":"posts")}</strong>
         <button className={button} disabled={busy||!posts.length} onClick={()=>{if(confirm("Discard this queue? Uploaded files may remain in storage."))clear();}}>Clear</button>
         <button className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold hover:bg-blue-500 disabled:opacity-50" disabled={busy||!!problem||!posts.length} onClick={()=>void publish()}>
           {busy?percent+"%":locked?"Retry":"Publish all"}

@@ -4,7 +4,7 @@ import { togglePublisher } from "./actions";
 import Composer from "./Composer";
 
 export const maxDuration=120;
-export default async function Publish(){
+export default async function Publish({searchParams}:{searchParams:Promise<{owner?:string}>}){
   await requireAdmin();
   const db=getSupabaseAdmin();
   const {data:allowed,error}=await db.from("console_publishers").select("owner_id,enabled");
@@ -12,6 +12,8 @@ export default async function Publish(){
   const profiles=await db.from("profiles").select("id,username").in("id",allowed.map(a=>a.owner_id)).order("username");
   if(profiles.error) throw Error("Could not load profiles.");
   const owners=profiles.data.map(p=>({id:String(p.id),username:String(p.username),enabled:!!allowed.find(a=>a.owner_id===p.id)?.enabled}));
+  const selected=(await searchParams).owner;
+  const defaultOwner=owners.find(p=>p.enabled&&p.id===selected)?.id;
   return <div className="mx-auto max-w-5xl space-y-6">
     <header className="flex flex-wrap items-center justify-between gap-4">
       <h1 className="text-2xl font-semibold tracking-tight">Publish posts</h1>
@@ -23,7 +25,7 @@ export default async function Publish(){
         </form>)}
       </details>
     </header>
-    <Composer owners={owners.filter(p=>p.enabled)}/>
+    <Composer defaultOwner={defaultOwner} owners={owners.filter(p=>p.enabled)}/>
   </div>;
 }
 

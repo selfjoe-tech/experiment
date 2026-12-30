@@ -3,10 +3,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import { homeViewerState } from "@/lib/homeViewerState";
 import { createClient } from "@/lib/supabase/server";
-import { archiveCutoff, loadCandidatePools, newestUnseen } from "@/lib/feedCandidates";
-import { rankHome, HOME_CONFIG } from "@/lib/homeRanking";
-import { HOME_ROTATION_COOKIE, parseHomeRotation } from "@/lib/homeRotation";
-import { loadHomeAffinity } from "@/lib/homeAffinityQuery";
+import { randomFeed } from "@/lib/randomFeed";
 import { parseCarouselItems } from "@/lib/carousels";
 import type { HomePost } from "@/lib/actions/homeFeed";
 
@@ -31,7 +28,6 @@ function cookiePreferences(value: string | undefined): string[] {
  */
 export async function getHomeInitialFeed(): Promise<{
   posts: HomePost[];
-  mixSeed: number;
   viewerId: string | null;
 } | null> {
   try {
@@ -39,7 +35,6 @@ export async function getHomeInitialFeed(): Promise<{
     const { data: { user } } = await db.auth.getUser();
     const viewerId = user?.id ?? null;
     const store = await cookies();
-    const recentIds = parseHomeRotation(store.get(HOME_ROTATION_COOKIE)?.value);
     let preferences: string[] = [];
 
     if (viewerId) {
@@ -52,41 +47,9 @@ export async function getHomeInitialFeed(): Promise<{
     }
     if (!preferences.length) preferences = ["straight"];
 
-    const baseQuery = () => db.from("media").select(
-      "id,media_type,storage_path,thumbnail_path,carousel_items,title,description,created_at,width,height,duration_seconds,like_count,view_count,tags,owner:profiles!media_owner_id_fkey(id,username,avatar_url,verified)"
-    ).in("media_type", ["image", "video", "carousel"])
-      .not("storage_path", "is", null);
-
-    const query = () => preferences.length === 1
-      ? baseQuery().eq("audience", preferences[0])
-      : baseQuery().in("audience", preferences);
-
-    const affinity=await loadHomeAffinity(db,viewerId);
-    const cutoff=new Date(Date.now()-HOME_CONFIG.maxAgeDays*86400000).toISOString();
-    const queries=[
-      newestUnseen(recentIds, PAGE_SIZE, HOME_CONFIG.recentPool, (skip,size) => {
-        const q = query();
-        return (skip.length ? q.not("id","in","("+skip.join(",")+")") : q)
-          .order("created_at",{ascending:false}).order("id",{ascending:false}).limit(size);
-      }),
-      query().gte("created_at",cutoff).order("like_count",{ascending:false,nullsFirst:false}).order("id",{ascending:false}).limit(14),
-      query().in("media_type",["image","carousel"]).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(18),
-      query().order("view_count",{ascending:true,nullsFirst:true}).order("id",{ascending:false}).limit(HOME_CONFIG.discoveryPool),
-      query().lt("created_at",archiveCutoff()).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(HOME_CONFIG.olderPool),
-      query().lt("created_at",archiveCutoff()).order("like_count",{ascending:false,nullsFirst:false}).order("id",{ascending:false}).limit(HOME_CONFIG.olderPool)
-    ];
-    if(affinity.topTags.length)queries.push(query().gte("created_at",cutoff).overlaps("tags",affinity.topTags).order("created_at",{ascending:false}).limit(HOME_CONFIG.affinityPool));
-    if(affinity.topCreators.length)queries.push(query().gte("created_at",cutoff).in("owner_id",affinity.topCreators).order("created_at",{ascending:false}).limit(HOME_CONFIG.affinityPool));
-    const pools = await loadCandidatePools(queries, pivot =>
-      query().lt("created_at",archiveCutoff()).lte("id",pivot)
-        .order("id",{ascending:false}).limit(HOME_CONFIG.olderPool)
-    );
-    if(pools[0].error)throw pools[0].error;
-    const candidates=pools.flatMap(r=>r.error?[]:r.data||[]).filter(r=>r.media_type!=="carousel"||parseCarouselItems(r.carousel_items).length>1);
-    const mixSeed=Math.random();
-    const rows=rankHome(candidates,PAGE_SIZE,affinity,Date.now(),Math.random,{recentIds,mixSeed});
+    const rows = await randomFeed(db, preferences, false, false, [], PAGE_SIZE);
     const flags = await homeViewerState(db, viewerId, rows.map(r => Number(r.id)),
-      rows.map(r => (Array.isArray(r.owner) ? r.owner[0] : r.owner)?.id));
+      rows.map(r => r.owner?.id));
 
     const publicMediaUrl = (path: string) =>
       /^https:\/\//i.test(path)
@@ -94,9 +57,9 @@ export async function getHomeInitialFeed(): Promise<{
         : db.storage.from("media").getPublicUrl(path).data.publicUrl;
 
     return {
-      viewerId, mixSeed,
+      viewerId,
       posts: rows.filter(r => r.storage_path && (r.media_type!=="carousel"||parseCarouselItems(r.carousel_items).length>1)).map(row => {
-        const owner = Array.isArray(row.owner) ? row.owner[0] : row.owner;
+        const owner = row.owner;
         return {
           id: Number(row.id),
           type: row.media_type as HomePost["type"],

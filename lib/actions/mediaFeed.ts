@@ -3,7 +3,7 @@
 
 import { archiveCutoff, loadCandidatePools, newestUnseen } from "@/lib/feedCandidates";
 import { readRotation } from "@/lib/homeRotation";
-import { rankFeed, type Affinity } from "@/lib/feedRanking";
+import { randomFeed } from "@/lib/randomFeed";
 import { rankHome } from "@/lib/homeRanking";
 import { loadHomeAffinity } from "@/lib/homeAffinityQuery";
 import { readInterests } from "@/lib/client/homeInterests";
@@ -101,46 +101,11 @@ export function buildPublicUrl(path: string): string {
   return data.publicUrl;
 }
 
-/**
- * Fetch a batch of "trending" videos.
- * For now: newest first, filtered by media_type=video,
- * and excluding any IDs we've already shown this session.
- */
-export async function fetchTrendingVideosBatch(opts: {
-  limit: number;
-  excludeIds?: number[];
-  affinity?: Affinity;
-  mixSeed?: number;
-}): Promise<Video[]> {
-  const { limit, excludeIds = [], affinity = {} } = opts;
-  const preferences = await getEffectivePreferences();
-  const poolSize = Math.max(28, limit * 10);
-  const baseQuery = () => {
-    let q = supabase.from("media").select(`
-      id, owner_id, storage_path, title, description, like_count, view_count, created_at, tags,
-      owner:profiles!media_owner_id_fkey(id, username, avatar_url, verified)
-    `).eq("media_type", "video").not("storage_path", "is", null);
-    q = preferences.length === 1 ? q.eq("audience", preferences[0]) : q.in("audience", preferences);
-    if (excludeIds.length) q = q.not("id", "in", `(${excludeIds.join(",")})`);
-    return q;
-  };
-  const recentIds = readRotation();
-  const requests = [
-    newestUnseen(recentIds, limit, poolSize, (skip,size) => {
-      const q = baseQuery();
-      return (skip.length ? q.not("id","in","("+skip.join(",")+")") : q)
-        .order("created_at",{ascending:false}).order("id",{ascending:false}).limit(size);
-    }, excludeIds),
-    baseQuery().lt("created_at",archiveCutoff()).order("like_count", { ascending: false, nullsFirst: false }).order("id", { ascending: false }).limit(poolSize),
-  ];
-  if (affinity.tags?.length) requests.push(baseQuery().overlaps("tags", affinity.tags).order("created_at", { ascending: false, nullsFirst: false }).order("id", { ascending: false }).limit(poolSize));
-  if (affinity.creators?.length) requests.push(baseQuery().in("owner_id", affinity.creators).order("created_at", { ascending: false }).limit(poolSize));
-  const results = await loadCandidatePools(requests, pivot =>
-    baseQuery().lt("created_at",archiveCutoff()).lte("id",pivot).order("id",{ascending:false}).limit(poolSize)
-  );
-  for (const result of results.slice(0, 2)) if (result.error) throw new Error(result.error.message);
-  return rankFeed(results.flatMap(result => result.error ? [] : result.data ?? []), limit, affinity, Math.random, Date.now(), {recentIds,offset:excludeIds.length,mixSeed:opts.mixSeed}).map(row => {
-    const owner = Array.isArray(row.owner) ? row.owner[0] : row.owner;
+export async function fetchRandomReels(limit: number, excludeIds: number[], following: boolean): Promise<Video[]> {
+  const preferences = following ? [] : await getEffectivePreferences();
+  const rows = await randomFeed(supabase, preferences, following, true, excludeIds, limit);
+  return rows.map(row => {
+    const owner = row.owner;
     return {
       id: String(row.id), mediaId: Number(row.id), createdAt: row.created_at, src: buildPublicUrl(row.storage_path),
       title: row.title ?? "", description: row.description ?? "", username: owner?.username ?? "unknown",
@@ -520,46 +485,6 @@ export async function fetchImageById(
     verified: data.owner?.verified,
 
   };
-}
-
-type ForYouParams = { mixSeed?: number; limit: number; excludeIds?: number[] };
-
-/** Chronological feed from creators the current user actually follows. */
-export async function fetchFollowingVideosBatch({ limit, excludeIds = [] }: ForYouParams): Promise<Video[]> {
-  const userId = await getCurrentUserId();
-  if (!userId) return [];
-  const follows = await supabase.from("follows").select("followee_id").eq("follower_id", userId);
-  if (follows.error) throw new Error(follows.error.message);
-  const ids = (follows.data ?? []).map(row => row.followee_id).filter(Boolean);
-  if (!ids.length) return [];
-  const size = Math.max(1, Math.min(20, Math.floor(limit)));
-  let query = supabase.from("media").select(`id, owner_id, storage_path, title, description, like_count, view_count, created_at, tags, owner:profiles!media_owner_id_fkey(id,username,avatar_url,verified)`)
-    .eq("media_type","video").not("storage_path","is",null).in("owner_id",ids);
-  const safeIds = excludeIds.filter(id=>Number.isSafeInteger(id)&&id>0);
-  if(safeIds.length) query=query.not("id","in",`(${safeIds.join(",")})`);
-  const { data,error }=await query.order("created_at",{ascending:false}).order("id",{ascending:false}).limit(size);
-  if (error) throw new Error(error.message);
-  const excluded = new Set(excludeIds);
-  return (data ?? []).filter(row => !excluded.has(Number(row.id))).map(row => {
-    const owner = Array.isArray(row.owner) ? row.owner[0] : row.owner;
-    return { id:String(row.id), mediaId:Number(row.id),createdAt:row.created_at,src:buildPublicUrl(row.storage_path),title:row.title??"",description:row.description??"",username:owner?.username??"unknown",avatar:owner?.avatar_url??"/avatar-placeholder.png",likes:Number(row.like_count??0),views:Number(row.view_count??0),hashtags:row.tags??[],verified:Boolean(owner?.verified),ownerId:owner?.id } satisfies Video;
-  });
-}
-
-export async function fetchForYouVideosBatch({ limit, mixSeed, excludeIds = [] }: ForYouParams): Promise<Video[]> {
-  const userId = await getCurrentUserId();
-  if (!userId) return fetchTrendingVideosBatch({ limit, mixSeed, excludeIds });
-  const [profile, follows] = await Promise.all([
-    supabase.from("profiles").select("recs").eq("id", userId).maybeSingle(),
-    supabase.from("follows").select("followee_id").eq("follower_id", userId),
-  ]);
-  return fetchTrendingVideosBatch({
-    limit, mixSeed, excludeIds,
-    affinity: {
-      tags: (profile.data?.recs ?? []).filter(Boolean).slice(0, 30),
-      creators: (follows.data ?? []).map(row => row.followee_id as string).slice(0, 100),
-    },
-  });
 }
 
 // lib/actions/mediaFeed.ts

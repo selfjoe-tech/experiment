@@ -21,15 +21,17 @@ async function canPublish(posts:Draft[]){
   return !error && posts.every(p=>allowed.has(p.owner));
 }
 function manifest(posts:Draft[]){
-  return JSON.stringify(posts.map(p=>[p.owner,p.files.map(f=>[f.type,f.size])]));
+  return JSON.stringify(posts.map(p=>[p.owner,!!p.story,p.files.map(f=>[f.type,f.size])]));
 }
 function objects(posts:Draft[],ids:string[]){
   let index=0;
   return posts.map(p=>p.files.map(file=>{
     const type=file.type.startsWith("video/")?"video":"image";
+    const id=ids[index++];
+    if(p.story)return {file,type,id,key:"stories/"+p.owner+"/"+id+"."+MEDIA_MIME[file.type],src:""};
     const prefix=p.files.length>1?"carousel-":"studio-";
-    const key=type+"s/"+p.owner+"/"+prefix+ids[index++]+"."+MEDIA_MIME[file.type];
-    return {file,type,key,src:r2PublicUrl(key)};
+    const key=type+"s/"+p.owner+"/"+prefix+id+"."+MEDIA_MIME[file.type];
+    return {file,type,id,key,src:r2PublicUrl(key)};
   }));
 }
 async function prepareBatch(posts:Draft[]){
@@ -40,7 +42,7 @@ async function prepareBatch(posts:Draft[]){
   const ids=posts.flatMap(p=>p.files.map(()=>randomUUID()));
   const ticket=await new SignJWT({ids,manifest:manifest(posts)}).setProtectedHeader({alg:"HS256"})
     .setAudience("gg-publish").setSubject(session.sub).setIssuedAt().setExpirationTime("1h").sign(adminKey());
-  const urls=objects(posts,ids).flat().map(({file,key})=>presignR2({key,method:"PUT",contentType:file.type,expires:3600}));
+  const urls=objects(posts,ids).flat().map(({file,key})=>presignR2({key,method:"PUT",contentType:file.type,expires:3600,isPrivate:!!posts[0].story}));
   return {ticket,urls};
 }
 
@@ -55,6 +57,28 @@ async function publishBatch(posts:Draft[],ticket:string){
   if(!await canPublish(posts)) return {error:"One of these accounts is disabled."};
   const db=getSupabaseAdmin();
   const groups=objects(posts,ids);
+  // Verify on the storage origin in small groups before one atomic media insert.
+  const files=groups.flat();
+  for(let start=0;start<files.length;start+=4){
+    const valid=await Promise.all(files.slice(start,start+4).map(async({file,key})=>{
+      const r=await fetch(presignR2({key,method:"HEAD",isPrivate:!!posts[0].story}),{method:"HEAD",redirect:"error",
+        cache:"no-store",signal:AbortSignal.timeout(6000)}).catch(()=>null);
+      return r?.ok && Number(r.headers.get("content-length"))===file.size &&
+        r.headers.get("content-type")?.split(";")[0]===file.type;
+    }));
+    if(valid.some(ok=>!ok)) return {error:"An upload could not be verified. Retry before publishing."};
+  }
+
+  if(posts[0].story){
+    const batch=groups.map(([{id,file,type,key}],i)=>({
+      id,owner_id:posts[i].owner,kind:type,body:posts[i].description.trim()||null,
+      object_key:key,content_type:file.type,size_bytes:file.size,
+    }));
+    const {data,error}=await db.rpc("console_stories",{batch});
+    if(error)return {error:error.code==="P0020"?"Each account can have up to 20 active stories.":"Could not publish stories. Retry this batch."};
+    return {count:data};
+  }
+
   const covers=groups.map(g=>g[0].src);
   const prior=await db.from("media").select("id,owner_id,storage_path").in("storage_path",covers);
   if(prior.error) return {error:"Could not check previous uploads. Retry."};
@@ -62,18 +86,6 @@ async function publishBatch(posts:Draft[],ticket:string){
     if(prior.data.length===posts.length && prior.data.every(r=>posts[covers.indexOf(r.storage_path)]?.owner===r.owner_id))
       return {count:prior.data.length};
     return {error:"Some files were already published. Check the profiles before retrying."};
-  }
-
-  // Verify on the storage origin in small groups before one atomic media insert.
-  const files=groups.flat();
-  for(let start=0;start<files.length;start+=4){
-    const valid=await Promise.all(files.slice(start,start+4).map(async({file,key})=>{
-      const r=await fetch(presignR2({key,method:"HEAD"}),{method:"HEAD",redirect:"error",
-        cache:"no-store",signal:AbortSignal.timeout(6000)}).catch(()=>null);
-      return r?.ok && Number(r.headers.get("content-length"))===file.size &&
-        r.headers.get("content-type")?.split(";")[0]===file.type;
-    }));
-    if(valid.some(ok=>!ok)) return {error:"An upload could not be verified. Retry before publishing."};
   }
 
   const labels=new Map<string,string>();
