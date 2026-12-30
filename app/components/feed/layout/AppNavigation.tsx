@@ -11,6 +11,7 @@ import { getUserProfileFromCookies } from "@/lib/actions/auth";
 
 import {CountBadge,countLabel} from "@/app/components/activity/MessageAlerts";
 import { ActivityButton, useActivity } from "@/app/components/activity/ActivityProvider";
+import {submitSearch} from "@/app/components/search/SearchForm";
 import SearchOverlay from "@/app/components/search/SearchOverlay";
 import PolicyLinks from "@/app/components/PolicyLinks";
 import ProfileMenuContent from "@/app/components/profile/ProfileMenuContent";
@@ -120,6 +121,7 @@ export function DesktopNavigation() {
             <input autoFocus aria-label="Search videos, images, creators and niches"
               placeholder="Search videos, images, creators, niches"
               className="h-11 w-full min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/40"
+              maxLength={90} onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing){e.preventDefault();submitSearch(searchQuery);}}}
               value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
             {searchQuery && <button type="button" aria-label="Clear search"
               onClick={() => setSearchQuery("")} className="rounded-full p-1 text-white/55 hover:bg-white/10"><X size={15}/></button>}
@@ -201,6 +203,7 @@ export function MobileNavigation({ hidden = false }: { hidden?: boolean }) {
         <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl bg-white/[.09] px-3">
           <Search size={18} className="shrink-0 text-white/50"/>
           <input autoFocus aria-label="Search videos, images, creators and niches"
+            maxLength={90} onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing){e.preventDefault();submitSearch(query);}}}
             value={query} onChange={e => setQuery(e.target.value)}
             placeholder="Search videos, creators, niches"
             className="h-11 w-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-white/40"/>

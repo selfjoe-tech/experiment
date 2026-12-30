@@ -23,6 +23,7 @@ const pages = {
     intro: "This page explains what information Goongram uses, what other people can see and how to contact us about your data.",
     sections: [
       ["Account and activity", "We use account details such as email and username for sign-in, account recovery and profiles. We use uploads, follows, likes, bookmarks, viewing activity and preferences to deliver posts, rank recommendations, show notifications and calculate eligible creator activity. Payout requests may include a payment address."],
+      ["Search", "The search box can keep recent searches on your device. Full searches appear in the page URL and may be included in browser history and hosting logs. We use 30 days of daily search and no-match counts to improve discovery. These totals use existing public topics or a general category, without raw queries, account IDs or IP addresses. Repeated topic combinations may appear as public collections."],
       ["Google account information", "When you choose Google, Google sends a signed identity token to your browser and our sign-in service. It can include an account identifier, email address, verification status, name, profile photo and Workspace domain. We check the token, use the verified email and store a coded identifier to recognize that Google account. Supabase stores the email and coded identifier for Goongram and manages your session. We do not copy your Google name or photo into your public profile. We never ask for your Google password, Gmail messages, contacts, calendar or Drive files."],
       ["Limits on Google data use", "We use Google account information only to authenticate you, link or create your account and protect access. We do not sell it, share it with advertisers for targeting, use it to train AI models or use it to personalize the feed. We share it only with service providers needed to run these account features, at your direction or as required by law. Your chosen Goongram username and any photo you add yourself are public."],
       ["Google access and deletion", "You can remove Goongram from your Google Account’s third-party connections. This stops future access through that connection. It does not end an active Goongram session. Sign out on shared devices. It does not delete your Goongram account, previously saved details or public posts. Before disconnecting, make sure you have another way to sign in. To remove saved Google account information or close your account, email contact@goongram.com with your username and the subject Unlink Google or Account deletion. Never send a password or verification code."],
@@ -71,7 +72,7 @@ export default function PolicyPage({name}:{name:keyof typeof policies}){
       </header>
       <article className="py-10">
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{page.title}</h1>
-        <p className="mt-2 text-xs text-white/55">Last updated 18 December 2026</p>
+        <p className="mt-2 text-xs text-white/55">Last updated {name==="privacy"?"30":"18"} December 2026</p>
         <p className="mt-5 text-lg leading-8 text-white/80">{page.intro}</p>
         {page.sections.map(([heading,body])=><section key={heading} className="mt-8">
           <h2 className="text-xl font-semibold">{heading}</h2>

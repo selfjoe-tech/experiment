@@ -10,7 +10,7 @@ export async function GET(){
   if(process.env.VERCEL_ENV==="production")after(async()=>{
    try{await dispatchDiscovery();}catch{console.warn("[seo] Discovery deferred");}
   });
-  const urls=[SITE+"/sitemap/static.xml"];
+  const urls=[SITE+"/sitemap/static.xml",SITE+"/sitemap/searches.xml"];
   for(const kind of SITEMAP_KINDS)
     for(let i=0;i<Math.ceil(counts[kind]/CHUNK_SIZE);i++)
       urls.push(`${SITE}/sitemap/${kind}-${i}.xml`);

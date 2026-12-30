@@ -1,5 +1,6 @@
 "use client";
 
+import {recordSearch,searchHref} from "./SearchForm";
 import {videoPath} from "@/lib/videoPath";
 import React, { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
@@ -232,6 +233,11 @@ export default function SearchOverlay({ query, onQueryChange, onItemSelected }: 
       </div>
     </section>}
 
+    {cleaned.length>=2&&<a data-skip-ad-break="true" href={searchHref(cleaned)}
+       className="flex items-center gap-2 px-3 pt-4 text-sm font-semibold text-blue-300"
+       onClick={()=>{recordSearch(cleaned);selected();}}>
+       <Search size={15} className="shrink-0"/><span className="truncate">Search all videos for “{cleaned}”</span>
+    </a>}
     <div className="shrink-0 border-b border-white/10">
       <div role="tablist" aria-label="Search categories"
         className="flex w-full items-center gap-5 overflow-x-auto px-3 pt-4 [scrollbar-width:none]">
@@ -257,8 +263,8 @@ export default function SearchOverlay({ query, onQueryChange, onItemSelected }: 
         </div> :
         !hasResults ? <div className="flex flex-col items-center gap-2 px-4 py-14 text-center">
           <Search size={26} className="text-white/30"/>
-          <p className="text-sm font-semibold">{hasInput ? "No results found" : "Nothing to suggest yet"}</p>
-          <p className="max-w-[240px] text-xs leading-5 text-white/50">Try a creator name, part of a description, or a niche hashtag.</p>
+          <p className="text-sm font-semibold">{hasInput ? "No quick matches" : "Nothing to suggest yet"}</p>
+          <p className="max-w-[240px] text-xs leading-5 text-white/50">Use the full video search above to find related topics and creators.</p>
         </div> :
         tab === "top" ? <div className="pb-4">
           {heading(sectionTitle)}
