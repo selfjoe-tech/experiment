@@ -5,7 +5,7 @@ import {mediaCopy} from "@/lib/seo/metadata";
 export function BrowseLinks(){
  return <nav aria-label="Browse Goongram" className="flex flex-wrap gap-4 py-4 text-sm text-blue-300">
   <a href="/trending">Trending</a><a href="/videos">Videos</a><a href="/images">Photos</a><a href="/creators">Creators</a>
-  <a href="/explore/niches">Niches</a><a href="/reels">Reels</a><a href="/about">About</a>
+  <a href="/search">Search</a><a href="/explore/niches">Niches</a><a href="/reels">Reels</a><a href="/about">About</a>
  </nav>;
 }
 

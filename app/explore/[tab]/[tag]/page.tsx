@@ -1,3 +1,4 @@
+import SearchForm from "@/app/components/search/SearchForm";
 import {videoPath} from "@/lib/videoPath";
 import {Topics} from "@/app/components/seo/Connections";
 import {PostLinks} from "@/app/components/seo/Discovery";
@@ -55,6 +56,7 @@ export default async function ExploreNicheTagPage({params}:Props){
   <Interactive><ExploreNicheTagClient/></Interactive>
   {topic.posts.length>0&&<section className="mx-auto max-w-[1000px] px-4 pb-28 pt-8 text-white lg:pl-[100px]">
    <h1 className="mb-4 text-lg font-semibold">{topic.tag.label} posts</h1>
+   <SearchForm value={topic.tag.label}/>
    <Topics tags={topic.posts.flatMap(p=>p.tags||[])} skip={tag}/>
    <h2 className="mt-5 font-semibold">Latest uploads</h2>
    <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">

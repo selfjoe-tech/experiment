@@ -1,3 +1,4 @@
+import SearchDemand from "./SearchDemand";
 import {requireAdmin} from "@/lib/server/requireAdmin";
 import {getSupabaseAdmin} from "@/lib/supabaseAdmin";
 import {runRewards} from "@/lib/server/rewards";
@@ -35,6 +36,7 @@ export default async function Growth({searchParams}:{searchParams:Promise<{page?
  const queue:Held[]=await runRewards("queue",null);
  return <main className="mx-auto max-w-5xl space-y-5 p-5">
  <h1 className="text-2xl font-bold">SEO and rewards</h1>
+ <SearchDemand/>
  <h2 className="font-semibold">Referral review</h2>
  {!queue.length&&<p>No held awards.</p>}
  {queue.map(e=><form key={e.id} action={review} className="flex flex-wrap gap-4 rounded-lg border p-3">
