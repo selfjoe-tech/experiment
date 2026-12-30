@@ -30,7 +30,7 @@ const fs = require("node:fs");
       window.grid();
     `},
     plugins:[{name:"fixtures",setup(build){
-      build.onResolve({filter:/explore\/data$|ExoDisplayAd$|FullscreenImageOverlay$|^next\/navigation$|^@\/app\/components\/(stories|upload)\/|^@\/lib\//},({path})=>({namespace:"fixture",path}));
+      build.onResolve({filter:/explore\/data$|FullscreenImageOverlay$|^next\/navigation$|^@\/app\/components\/(stories|upload)\/|^@\/lib\//},({path})=>({namespace:"fixture",path}));
       build.onLoad({filter:/.*/,namespace:"fixture"},()=>({contents:`
         export default function Stub(){return null}
         export const cn=(...args)=>args.join(" "),FullscreenImageOverlay=Stub,getItemsForTab=Stub,useRouter=Stub,
@@ -46,56 +46,99 @@ const fs = require("node:fs");
       page.setDefaultTimeout(6500);
       const errors=[];
       page.on("pageerror", e=>errors.push(e.message));
-      let requests=0;
+      let scripts=0;
       const headers={"Access-Control-Allow-Origin":"*"};
+      // Simulate independent, provider-managed muted players. Do not send any
+      // real ad requests, impressions or clicks.
       await page.route("**/*",route=>{
         const url=route.request().url();
-        if(url.includes("vast.php")){
-          requests++;
-          if(requests!==1) return route.fulfill({status:204,headers});
-          return route.fulfill({headers,contentType:"application/xml",body:`
-            <VAST version="3.0"><Ad><InLine><Creatives><Creative><Linear>
-              <MediaFiles><MediaFile type="video/webm">https://mock.invalid/ad.webm</MediaFile></MediaFiles>
-            </Linear></Creative></Creatives></InLine></Ad></VAST>`});
+        if(url==="https://a.magsrv.com/ad-provider.js"){
+          scripts++;
+          return route.fulfill({contentType:"application/javascript",body:`
+            window.outstreamRequests=0;
+            window.AdProvider={push(){
+              document.querySelectorAll("ins[data-zoneid]:not([data-served])").forEach(slot=>{
+                slot.dataset.served="1";
+                if(slot.dataset.zoneid!=="6152858"){
+                  slot.innerHTML='<div style="height:65px">Banner</div>';
+                  return;
+                }
+                if(++window.outstreamRequests===4)return; // no fill
+                const v=document.createElement("video");
+                v.muted=true; v.playsInline=true; v.loop=true;
+                v.style.cssText="display:block;width:100%;aspect-ratio:16/9";
+                v.src="https://mock.invalid/outstream.webm";
+                slot.appendChild(v);
+                new IntersectionObserver(([entry])=>{
+                  if(entry.isIntersecting && entry.intersectionRatio>=0.5) v.play().catch(()=>{});
+                  else v.pause();
+                },{threshold:0.5}).observe(v);
+              });
+            }};
+          `});
         }
         if(url.endsWith(".webm"))return route.fulfill({headers,body:video,contentType:"video/webm"});
+        if(url.includes("vast.php"))errors.push("unexpected pre-roll");
         return route.abort();
       });
       await page.setContent('<div id="root" data-age-confirmed="false"></div>');
       await page.addStyleTag({content:css.css});
       await page.addScriptTag({content:outputFiles[0].text});
-      const tile=id=>'[data-explore-stream="'+id+'"]';
-      await page.waitForSelector(tile(5));
+      const slot='[data-outstream-zone="6152858"]';
+      const button='button[aria-label^="Play video,"]';
+      await page.waitForSelector(slot);
       await page.waitForTimeout(210);
-      assert.equal(requests,0);
+      assert.equal(scripts,0);
+      assert.equal(await page.locator(slot).count(),await page.locator(button).count());
       await page.evaluate(()=>document.querySelector("#root").setAttribute("data-age-confirmed","true"));
-      await page.waitForFunction(selector=>document.querySelector(selector+" [role=group] video")?.currentTime>0,tile(5));
-      const creator=tile(5)+" button video";
-      assert.ok(await page.locator(creator).evaluate(v=>v.muted&&v.paused&&v.currentTime===0));
-      assert.ok(await page.locator(tile(5)+" [role=group] video").evaluate(v=>v.muted));
-      await page.waitForFunction(selector=>document.querySelector(selector)?.currentTime>0,creator);
-      assert.ok(await page.locator(creator).evaluate(v=>v.muted&&!v.paused));
-      await page.locator(creator).click();
-      assert.deepEqual(await page.evaluate(()=>window.clicked),["5",4]);
+      const simultaneous=()=>page.waitForFunction(selector=>Array.from(document.querySelectorAll(selector+" video"))
+        .filter(v=>v.muted&&!v.paused&&v.currentTime>0).length>=2,slot);
+      await simultaneous();
+      assert.equal(scripts,1);
+      assert.ok(await page.locator(slot+" ins").evaluateAll(nodes=>nodes.every(el=>
+        el.matches("ins.eas6a97888e37")&&el.dataset.zoneid==="6152858"&&
+        el.dataset.keywords==="keywords"&&el.dataset.sub==="123450000"&&
+        el.dataset.blockAdTypes==="0"&&el.dataset.exAv==="name")));
+      assert.equal(await page.locator(slot+" ins").count(),await page.evaluate(()=>window.outstreamRequests));
+      assert.ok(await page.locator(slot).count()>await page.locator(slot+" ins").count(),"offscreen slots stay idle");
+      assert.ok(await page.locator(slot).evaluateAll(nodes=>nodes.every(el=>{
+        const b=el.parentElement.querySelector("button").getBoundingClientRect();
+        return el.getBoundingClientRect().top>=b.bottom-1;
+      })));
+      await page.locator(button).first().click();
+      assert.deepEqual(await page.evaluate(()=>window.clicked),["1",0]);
+      const first=await page.locator(slot+" video").first().elementHandle();
       await page.evaluate(()=>window.grid(true));
-      await page.waitForSelector(tile(5),{state:"detached"});
+      await page.waitForFunction(v=>v.paused,first);
       await page.evaluate(()=>window.grid());
-      await page.waitForFunction(selector=>document.querySelector(selector)?.currentTime>0,creator);
-      await page.locator(tile(10)).scrollIntoViewIfNeeded();
-      await page.waitForFunction(selector=>document.querySelector(selector+" button video")?.currentTime>0,tile(10));
-      assert.equal(requests,2);
-      await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
-      await page.waitForSelector(tile(15),{state:"attached"});
-      assert.ok(await page.locator("[data-explore-stream]").evaluateAll(tiles=>tiles.every(t=>Number(t.dataset.exploreStream)%5===0)));
+      await simultaneous();
+      assert.ok(await first.evaluate(v=>v.isConnected));
+      await page.waitForFunction(()=>window.outstreamRequests>=4);
+      await page.waitForFunction(sel=>document.querySelectorAll(sel).length===
+        document.querySelectorAll('button[aria-label^="Play video,"]').length-1,slot);
+      assert.equal(await page.locator(slot+" ins:empty").count(),0,"unfilled ad collapses");
+      for(let i=0;i<22;i++){
+        await page.evaluate(()=>window.scrollBy(0,window.innerHeight*0.65));
+        await page.waitForTimeout(200);
+        if(await page.evaluate(()=>window.outstreamRequests===36))break;
+      }
+      await page.waitForFunction(()=>window.outstreamRequests===36);
+      assert.equal(await page.locator(button).count(),36);
+      assert.ok(await first.evaluate(v=>v.paused));
+      await page.evaluate(()=>window.scrollTo(0,0));
+      await simultaneous();
+      assert.equal(await page.evaluate(()=>window.outstreamRequests),36);
+      assert.equal(scripts,1);
       await page.evaluate(()=>window.grid(false,true));
-      await page.waitForSelector("[data-explore-stream]",{state:"detached"});
+      await page.waitForSelector(slot,{state:"detached"});
+      assert.equal(await page.locator("ins").count(),0);
       await page.evaluate(()=>window.upload());
       const link=page.getByRole("link",{name:"Import videos from X links"});
       await link.locator("svg").waitFor();
       assert.equal(await link.getAttribute("href"),"/upload/import/x");
       assert.deepEqual(errors,[]);
       await page.close();
-      console.log(width,"px Explore autoplay, no-fill, fullscreen suspension, pagination, ad-free and Upload icon passed");
+      console.log(width,"px simultaneous Explore outstream, no-fill, fullscreen suspension, pagination, ad-free and Upload icon passed");
     }
   } finally {await browser.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});
