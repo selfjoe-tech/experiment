@@ -2,7 +2,7 @@
 
 /**
  * Direct-to-R2 upload; never send the file through Vercel.
- * Signed URL is scoped to a single path and MIME type for thirty minutes for videos, five for images.
+ * Signed URL is scoped to a single path and MIME type for one hour for videos, five minutes for images.
  */
 export async function uploadFileToR2(
   file: File,
