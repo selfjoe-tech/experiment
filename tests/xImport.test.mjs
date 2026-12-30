@@ -54,20 +54,33 @@ test("rejects off-site downloads and relay redirects",async t=>{
   assert.equal(mock.mock.callCount(),1);
 });
 
-test("refuses oversized files, incomplete transfers and non-video payloads",async()=>{
-  await assert.rejects(readMp4(new Response("0000ftyp",{headers:{"content-length":"104857601"}})),/100 MB/);
+test("refuses incomplete transfers and non-video payloads",async()=>{
+  await assert.rejects(readMp4(new Response("0000ftyp",{headers:{"content-length":"104857601"}})),/interrupted/);
   await assert.rejects(readMp4(new Response("0000ftyp",{headers:{"content-length":"90"}})),/interrupted/);
   await assert.rejects(readMp4(new Response("<html>")),/MP4/);
 });
 
-test("selects the next lower resolution if the highest exceeds 100 MB",async t=>{
+test("keeps the best resolution even above 100 MiB",async t=>{
   const requested=[];
   t.mock.method(globalThis,"fetch",async(input,opts)=>{
     if(input.startsWith("/api/")){
       requested.push(JSON.parse(opts.body).quality);
       return Response.json({downloadUrl:"https://video.twimg.com/b.mp4"});
     }
-    return requested.length===1?new Response("0000ftyp",{headers:{"content-length":"104857601"}}):mp4();
+    return mp4();
+  });
+  await fetchClip({...clip,qualityOptions:[{quality:1080,size:104857601},{quality:720}]},signal);
+  assert.deepEqual(requested,[1080]);
+});
+
+test("selects the next lower resolution when the source returns HTTP 413",async t=>{
+  const requested=[];
+  t.mock.method(globalThis,"fetch",async(input,opts)=>{
+    if(input.startsWith("/api/")){
+      requested.push(JSON.parse(opts.body).quality);
+      return Response.json({downloadUrl:"https://video.twimg.com/b.mp4"});
+    }
+    return requested.length===1?new Response(null,{status:413}):mp4();
   });
   await fetchClip({...clip,qualityOptions:[{quality:"best"},{quality:1080},{quality:720}]},signal);
   assert.deepEqual(requested,[1080,720]);

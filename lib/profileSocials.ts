@@ -29,3 +29,24 @@ export function socialUrl(key:string,input:string):string {
     return url.href;
   }catch{return "";}
 }
+
+// Website links are independent of the social and verification provider lists.
+// Validate on display too, since a profile can have older or directly stored data.
+export function websiteUrl(value: unknown): string {
+  if (typeof value !== "string") return "";
+  const raw = value.trim();
+  if (!raw || raw.length > 2048 || /[\s\\\p{Cc}]/u.test(raw)) return "";
+  const address = raw.replace(/^https?:\/\//i, "");
+  if (!address || /^[/?#]/.test(address) || address.split(/[/?#]/, 1)[0].includes("@")) return "";
+  try {
+    const url = new URL(/^https?:\/\//i.test(raw) ? raw : "https://" + raw);
+    const labels = url.hostname.split(".");
+    if (url.username || url.password || url.href.length > 2048 || url.hostname.length > 253 ||
+        labels.length < 2 || labels.some(label => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label))) {
+      return "";
+    }
+    return url.href;
+  } catch {
+    return "";
+  }
+}

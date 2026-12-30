@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Camera, Mail, Plus, Upload, UserRound } from "lucide-react";
+import { WebsiteField } from "@/app/components/ProfileWebsite";
 import { profileProviders } from "@/app/components/ProfileLinks";
 import { createAccount, saveAccount, inbox, messages, reply } from "./actions";
 
@@ -125,6 +126,9 @@ function ProfileEditor({ profile: p }: { profile: Profile }) {
         <summary className="cursor-pointer text-sm font-medium">
           Profile links ({Object.keys(p.links).length})
         </summary>
+        <div className="mt-4">
+          <WebsiteField value={p.links.website} />
+        </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {profileProviders.map((site) => (
             <label key={site.key} className="text-xs text-white/70">

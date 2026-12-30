@@ -32,9 +32,6 @@ import {
 
 const ACCENT = "pink";
 
-const MAX_VIDEO_SIZE_BYTES = 100 * 1024 * 1024;
-const MAX_VIDEO_SIZE_MB = 100;
-
 type PostFlow =
   | { kind: "video"; clip: ClipSelection }
   | { kind: "images"; images: ImageSelection }
@@ -190,14 +187,6 @@ export default function UploadPage() {
   setVideoFile(null);
   setVideoUrl(null);
   setPrepError(null);
-
-  if (f.size > MAX_VIDEO_SIZE_BYTES) {
-    setPrepError(
-      `Videos larger than ${MAX_VIDEO_SIZE_MB} MB aren't allowed. Please choose a video that is ${MAX_VIDEO_SIZE_MB} MB or smaller.`
-    );
-
-    return;
-  }
 
   preparingVideoRef.current = true;
   setIsPreparing(true);
@@ -410,7 +399,6 @@ export default function UploadPage() {
           <MediaDropzone
             kind="media"
             disabled={isPreparing || processing}
-            maxVideoSize={MAX_VIDEO_SIZE_MB}
             onAccept={handleMediaSelection}
             onReject={setPrepError}
           />

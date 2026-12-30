@@ -7,7 +7,7 @@ create table if not exists public.stories (
  background text not null default '#202124' check(background ~ '^#[0-9a-fA-F]{6}$'),
  object_key text unique,
  content_type text,
- size_bytes bigint check(size_bytes between 1 and 104857600),
+ size_bytes bigint constraint stories_size_bytes_check check(size_bytes >= 1 and (kind = 'video' or size_bytes <= 20971520)),
  published boolean not null default false,
  created_at timestamptz not null default now(),
  expires_at timestamptz not null default now()+interval '24 hours',

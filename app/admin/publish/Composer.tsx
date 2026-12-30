@@ -68,7 +68,7 @@ function upload(file:File,url:string,progress:(n:number)=>void){
     const xhr=new XMLHttpRequest();
     const fail=()=>reject(Error("Upload failed for "+file.name+". Check your connection and retry."));
     xhr.open("PUT",url);
-    xhr.timeout=600000;
+    xhr.timeout=file.type.startsWith("video/")?3600000:600000;
     xhr.setRequestHeader("Content-Type",file.type);
     xhr.upload.onprogress=e=>progress(e.loaded);
     xhr.onerror=xhr.onabort=xhr.ontimeout=fail;
@@ -202,7 +202,7 @@ export default function Composer({owners,defaultOwner=""}:{owners:Publisher[];de
           onDrop={e=>{e.preventDefault();setOver(false);add(e.dataTransfer.files);}} onClick={()=>picker.current?.click()}>
           <CloudUpload size={26} className="mb-2 text-blue-400"/>
           <span className="text-sm font-semibold">{carousel?"Drop 2–10 files together":"Drop photos or videos"} or browse</span>
-          <span className="text-xs text-white/55">20 MB per photo · 100 MB per video · 20 files total</span>
+          <span className="text-xs text-white/55">20 MB per photo · 20 files total</span>
         </button>
       </section>
       {posts.map((post,i)=><article key={post.id} className="space-y-4 rounded-2xl border border-white/10 bg-[#121419] p-4 sm:p-5">

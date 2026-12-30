@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 import { profileProviders as PROVIDERS, type ProfileKey as ProviderKey } from "@/app/components/ProfileLinks";
-import { socialUrl, socials } from "@/lib/profileSocials";
+import { WebsiteField } from "@/app/components/ProfileWebsite";
+import { socialUrl, socials, websiteUrl } from "@/lib/profileSocials";
 import type {ProfileLinks as LinkState} from "@/app/components/ProfileLinks";
 import { updateProfileLinks } from "@/lib/actions/settingsLinks";
 
@@ -17,10 +18,11 @@ function pickActiveProviders(links: Partial<LinkState>): ProviderKey[] {
 }
 
 export default function VerifiedLinksEditor(props: {
-  initialLinks?: Partial<LinkState> | null;
+  initialLinks?: Partial<LinkState> & { website?: string } | null;
 }) {
   const { initialLinks } = props;
 
+  const [website, setWebsite] = useState(initialLinks?.website ?? "");
   const [links, setLinks] = useState<LinkState>(() => {
     const base: any = {};
     for (const p of PROVIDERS) base[p.key] = "";
@@ -82,7 +84,7 @@ export default function VerifiedLinksEditor(props: {
           </div>
 
           <p className="mt-3 text-sm text-white/80">
-            Click a logo to add a link field. Add as many platforms as you want.
+            Add your website or choose a platform below to link a profile.
           </p>
           <p className="mt-3 text-xs text-white/60">
             Use a handle or profile URL for social networks. For Discord, paste your invite link.
@@ -91,6 +93,11 @@ export default function VerifiedLinksEditor(props: {
 
         {/* Right side – icons + active link fields */}
         <div className="space-y-3">
+          <WebsiteField value={website} onChange={(value) => {
+            setWebsite(value);
+            setError(null);
+            setSuccess(null);
+          }} />
           {["Social media","Creator platforms"].map((group,index)=><div key={group}>
             <h3 className="mb-2 text-xs font-semibold text-white/70">{group}</h3>
             <div className="flex flex-wrap gap-2">
@@ -162,7 +169,7 @@ export default function VerifiedLinksEditor(props: {
             </div>
           ) : (
             <p className="text-[11px] text-white/45">
-              No links selected yet. Click any logo above to add your first link.
+              Select a platform above to add a social or creator link.
             </p>
           )}
 
@@ -175,11 +182,16 @@ export default function VerifiedLinksEditor(props: {
                 setError(null);
                 setSuccess(null);
 
+                const url = websiteUrl(website);
+                if (website.trim() && !url) {
+                  setError("Enter a valid website address, such as example.com.");
+                  return;
+                }
                 const invalid=socials.find(s=>cleanedPayload[s.key]&&!socialUrl(s.key,cleanedPayload[s.key]));
                 if(invalid){setError("Check your "+invalid.label+" link.");return;}
                 startTransition(async () => {
                   try {
-                    await updateProfileLinks(cleanedPayload);
+                    await updateProfileLinks({ ...cleanedPayload, website: url });
                     setSuccess("Links saved!");
                   } catch (e: any) {
                     setError(e?.message ?? "Failed to save links.");

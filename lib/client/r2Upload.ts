@@ -30,7 +30,7 @@ export async function uploadFileToR2(
   await new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("PUT", payload.signedUrl!, true);
-    xhr.timeout = file.type.startsWith("video/") ? 1800000 : 300000;
+    xhr.timeout = file.type.startsWith("video/") ? 3600000 : 300000;
     xhr.setRequestHeader("Content-Type", payload.contentType!);
     xhr.upload.onprogress = event => {
       if (event.lengthComputable && event.total > 0) {

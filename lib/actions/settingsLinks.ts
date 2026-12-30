@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { socials, socialUrl } from "@/lib/profileSocials";
+import { socials, socialUrl, websiteUrl } from "@/lib/profileSocials";
 import { PROVIDER_KEYS } from "@/app/components/verify/providers";
 
 function isValidHttpUrl(value: string) {
@@ -36,6 +36,13 @@ export async function updateProfileLinks(input: Record<string, string>) {
   }
 
   const cleaned: Record<string, string> = {};
+
+  const website = String(input.website ?? "").trim();
+  if (website) {
+    const url = websiteUrl(website);
+    if (!url) throw new Error("Enter a valid website address.");
+    cleaned.website = url;
+  }
 
   for (const key of PROVIDER_KEYS) {
     const raw = String(input[key] ?? "").trim();

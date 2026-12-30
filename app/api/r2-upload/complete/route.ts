@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { presignR2, r2PublicUrl } from "@/lib/server/r2";
+import { validateSelection } from "@/lib/carousels";
 
 export const runtime = "nodejs";
 
@@ -17,13 +18,9 @@ export async function POST(request: NextRequest) {
     const contentType = body.contentType ?? "";
     const mediaFolder = key.startsWith("videos/" + user.id + "/") ? "videos" :
       key.startsWith("images/" + user.id + "/") ? "images" : null;
-    const allowedVideo = ["video/mp4", "video/webm", "video/quicktime"];
-    const allowedImage = ["image/jpeg", "image/png", "image/gif", "image/webp", "image/avif"];
-    const validType = mediaFolder === "videos"
-      ? allowedVideo.includes(contentType)
-      : mediaFolder === "images" && allowedImage.includes(contentType);
-    const maxSize = mediaFolder === "videos" ? 100 * 1024 * 1024 : 20 * 1024 * 1024;
-    if (!mediaFolder || !validType || !Number.isSafeInteger(size) || size < 1 || size > maxSize ||
+    if (!mediaFolder || typeof contentType !== "string" ||
+        !contentType.startsWith(mediaFolder === "videos" ? "video/" : "image/") ||
+        validateSelection([{ type: contentType, size }]) ||
         !/^[a-z0-9-]+\/[0-9a-f-]+\/(?:carousel-)?[0-9a-f-]+\.(mp4|webm|mov|jpg|png|gif|webp|avif)$/i.test(key)) {
       return NextResponse.json({ error: "Invalid object." }, { status: 400 });
     }

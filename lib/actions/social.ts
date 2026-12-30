@@ -332,14 +332,14 @@ export async function toggleMediaLike(mediaId: number): Promise<{
 export async function getMyFollowCounts(): Promise<FollowCounts> {
   const userId = await getCurrentUserId();
   if (!userId) {
-    return { followers: 0, following: 0, views: 0 };
+    return { posts: 0, followers: 0, following: 0, views: 0 };
   }
 
   try {
     const [
       { count: followersCount, error: followersError },
       { count: followingCount, error: followingError },
-      { data: mediaRows, error: mediaError },
+      { data: mediaRows, count: postsCount, error: mediaError },
     ] = await Promise.all([
       supabase
         .from("follows")
@@ -351,8 +351,9 @@ export async function getMyFollowCounts(): Promise<FollowCounts> {
         .eq("follower_id", userId),
       supabase
         .from("media")
-        .select("view_count")
-        .eq("owner_id", userId),
+        .select("view_count", { count: "exact" })
+        .eq("owner_id", userId)
+        .in("media_type", ["video", "image", "carousel"]),
     ]);
 
     if (followersError) {
@@ -373,11 +374,12 @@ export async function getMyFollowCounts(): Promise<FollowCounts> {
     return {
       followers: followersCount ?? 0,
       following: followingCount ?? 0,
+      posts: postsCount ?? 0,
       views: viewsTotal,
     };
   } catch (err) {
     console.error("getMyFollowCounts thrown error", err);
-    return { followers: 0, following: 0, views: 0 };
+    return { posts: 0, followers: 0, following: 0, views: 0 };
   }
 }
 
@@ -540,6 +542,7 @@ export async function getUserProfileByUsername(username: string): Promise<{
 
 
 export type FollowCounts = {
+  posts: number;
   followers: number;
   following: number;
   views: number;
@@ -555,7 +558,7 @@ export async function getFollowCountsByUsername(
     .maybeSingle();
 
   if (profileError || !profile?.id) {
-    return { followers: 0, following: 0, views: 0 };
+    return { posts: 0, followers: 0, following: 0, views: 0 };
   }
 
   const userId = profile.id;
@@ -564,7 +567,7 @@ export async function getFollowCountsByUsername(
     const [
       { count: followersCount, error: followersError },
       { count: followingCount, error: followingError },
-      { data: mediaRows, error: mediaError },
+      { data: mediaRows, count: postsCount, error: mediaError },
     ] = await Promise.all([
       supabase
         .from("follows")
@@ -576,8 +579,9 @@ export async function getFollowCountsByUsername(
         .eq("follower_id", userId),
       supabase
         .from("media")
-        .select("view_count")
-        .eq("owner_id", userId),
+        .select("view_count", { count: "exact" })
+        .eq("owner_id", userId)
+        .in("media_type", ["video", "image", "carousel"]),
     ]);
 
     if (followersError) {
@@ -598,10 +602,11 @@ export async function getFollowCountsByUsername(
     return {
       followers: followersCount ?? 0,
       following: followingCount ?? 0,
+      posts: postsCount ?? 0,
       views: viewsTotal,
     };
   } catch (err) {
     console.error("getFollowCountsByUsername thrown error", err);
-    return { followers: 0, following: 0, views: 0 };
+    return { posts: 0, followers: 0, following: 0, views: 0 };
   }
 }

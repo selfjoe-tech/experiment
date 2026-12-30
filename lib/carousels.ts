@@ -1,3 +1,4 @@
+export const MAX_IMAGE_BYTES=20*1024*1024;
 export const MAX_CAROUSEL_ITEMS=10;
 export const MEDIA_MIME:Record<string,string>={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif","image/avif":"avif","video/mp4":"mp4","video/webm":"webm","video/quicktime":"mov"};
 export type CarouselItem={type:"image"|"video";src:string};
@@ -15,6 +16,6 @@ export function parseCarouselItems(value:unknown):CarouselItem[]{
 export function validateSelection(files:readonly {size:number;type:string}[]):string|null{
  if(!files.length||files.length>MAX_CAROUSEL_ITEMS)return "Select 1–10 photos or videos.";
  if(files.some(f=>!Object.prototype.hasOwnProperty.call(MEDIA_MIME,f.type)||!Number.isSafeInteger(f.size)||f.size<1))return "Choose supported photos or videos only.";
- if(files.some(f=>f.size>(f.type.startsWith("video/")?100:20)*1024*1024))return "Videos must be at most 100 MB and photos at most 20 MB.";
+ if(files.some(f=>f.type.startsWith("image/")&&f.size>MAX_IMAGE_BYTES))return "Photos at most 20 MB.";
  return null;
 }
