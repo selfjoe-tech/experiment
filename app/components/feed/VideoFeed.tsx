@@ -18,10 +18,8 @@ import {AdFullscreenButton} from "../ads/AdFullscreenButton";
 import { isReelsShortcut } from "@/lib/reelsShortcuts";
 import type { FeedTab, Video } from "./types";
 import {
-  fetchTrendingVideosBatch,
+  fetchRandomReels,
   registerView,
-  fetchForYouVideosBatch,
-  fetchFollowingVideosBatch,
 } from "@/lib/actions/mediaFeed";
 import { Loader2, LucideLoader } from "lucide-react";
 
@@ -57,7 +55,6 @@ export default function VideoFeed({
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const lastScrollTop = useRef(0);
 
-  const [mixSeed] = useState(Math.random);
   const reelAds = useContext(ReelAdContext);
   const [videos, setVideos] = useState<FeedItem[]>([]);
 
@@ -206,11 +203,7 @@ export default function VideoFeed({
       const excludeIds = Array.from(seenIdsRef.current);
 
       const limit = BATCH_SIZE;
-      const batch = activeTab === "following"
-        ? await fetchFollowingVideosBatch({ limit, excludeIds })
-        : activeTab === "forYou"
-          ? await fetchForYouVideosBatch({ limit, excludeIds, mixSeed })
-          : await fetchTrendingVideosBatch({ limit, excludeIds, mixSeed });
+      const batch = await fetchRandomReels(limit, excludeIds, activeTab === "following");
 
       if (generation !== feedGeneration.current) return;
       if (!batch || batch.length === 0) {
@@ -243,7 +236,7 @@ export default function VideoFeed({
         loadingRef.current = false;
       }
     }
-  }, [activeTab, reelAds, mixSeed]);
+  }, [activeTab, reelAds]);
 
   const handleScroll = (e: UIEvent<HTMLDivElement>) => {
     const el = e.currentTarget;

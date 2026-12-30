@@ -1,13 +1,7 @@
-# Recommendation freshness
+# Random Home and Reels feeds
 
-Home For You, Reels discovery, and Watch recommendations share a ranker. With sufficient unseen inventory, each 20 organic positions contain 19 uploads from the past seven days and one older post weighted by engagement and relevance. The first three positions are fresh. The position of the older post varies by block and session. Page offsets and a shared seed keep the schedule consistent as viewers scroll.
+The initial Home render, subsequent pages and Reels call `random_feed_v1`. Each query draws a new sample from all eligible posts using PostgreSQL random ordering. The caller's media and profile access rules still apply. Reels only includes videos. Following samples creators the viewer follows. For You uses the selected audiences.
 
-Recent posts are shuffled with a stronger preference for the newest uploads. Creator diversity and Home's photo and carousel preference apply within the selected age group. If an age group runs out, other unseen posts come first. Following stays chronological.
+Each surface sends the IDs already displayed in its current scroll. Refreshing or switching tabs starts a new draw, so a previously seen post can reappear. Upload date, engagement, prior visits, tags and creator popularity do not affect the draw. The Watch page retains its own recommendation logic. Ad placement is unchanged.
 
-A host-only cookie holds up to 192 recently served media IDs and expires after 24 hours of inactivity. It contains no account IDs, tags or interest scores. The newest query skips recent IDs before limiting results, keeping unseen posts reachable across refreshes and surfaces. If there are too few unseen posts, the query retries without the cookie exclusions and the ranker fills remaining positions least recently served first. The current feed's exclusions and audience filters stay in place on both queries. Blocked cookies limit repeat protection to the open feed.
-
-Run the regression tests with Node 24.
-
-```sh
-node --test tests/homeRanking.test.mjs tests/homeRotation.test.mjs tests/feedRanking.test.mjs
-```
+Apply the random feed migration before deploying the app. Run `tests/randomFeed.sql` on a disposable database with the console migrations and an empty media table.
