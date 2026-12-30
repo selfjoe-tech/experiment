@@ -2,9 +2,9 @@ import {NextRequest,NextResponse} from "next/server";
 import {createClient} from "@/lib/supabase/server";
 import {getSupabaseAdmin} from "@/lib/supabaseAdmin";
 import {presignR2,deleteR2Object} from "@/lib/server/r2";
+import {MEDIA_MIME,validateSelection} from "@/lib/carousels";
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
-const validTypes:Record<string,string>={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif","image/avif":"avif","video/mp4":"mp4","video/webm":"webm","video/quicktime":"mov"};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const response=(v:unknown,status=200)=>NextResponse.json(v,{status,headers:{"Cache-Control":"private, no-store"}});
 type Row={id:string;owner_id:string;kind:string;body:string|null;background:string;object_key:string|null;content_type:string|null;size_bytes:number|null;created_at:string;expires_at:string;published:boolean};
@@ -74,9 +74,9 @@ export async function POST(req:NextRequest){
   const {count,error:countError}=await admin.from("stories").select("id",{count:"exact",head:true}).eq("owner_id",user.id).gt("expires_at",new Date().toISOString());if(countError)throw countError;if((count||0)>=20)return response({error:"You can add up to 20 stories in 24 hours."},429);
   const body=typeof b.body==="string"?b.body.trim().slice(0,500):null,background=typeof b.background==="string"&&/^#[0-9a-f]{6}$/i.test(b.background)?b.background:"#202124";
   if(b.action==="text"){if(!body)return response({error:"Enter story text."},400);const {error}=await admin.from("stories").insert({owner_id:user.id,kind:"text",body,background,published:true});if(error)throw error;return response({ok:true});}
-  const type=typeof b.contentType==="string"?b.contentType:"",size=Number(b.size),ext=validTypes[type];const kind=type.startsWith("video/")?"video":"image";if(!ext||!Number.isSafeInteger(size)||size<1||size>(kind==="video"?100:20)*1024*1024)return response({error:"Unsupported file or size."},400);
+  const type=typeof b.contentType==="string"?b.contentType:"",size=Number(b.size),ext=MEDIA_MIME[type];const kind=type.startsWith("video/")?"video":"image";if(validateSelection([{type,size}]))return response({error:"Unsupported file or size."},400);
   const id=crypto.randomUUID(),key="stories/"+user.id+"/"+id+"."+ext;
-  const signedUrl=presignR2({key,method:"PUT",contentType:type,expires:600,isPrivate:true});
+  const signedUrl=presignR2({key,method:"PUT",contentType:type,expires:kind==="video"?3600:600,isPrivate:true});
   const {error}=await admin.from("stories").insert({id,owner_id:user.id,kind,body,background,object_key:key,content_type:type,size_bytes:size});if(error)throw error;return response({id,signedUrl,contentType:type});
  }
  if(typeof b.id!=="string"||!uuid.test(b.id))return response({error:"Invalid story."},400);

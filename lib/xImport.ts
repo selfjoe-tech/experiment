@@ -1,7 +1,6 @@
 import type { ExternalVideoInfo, VideoQuality } from "./external-download";
 
 export const BATCH_LIMIT = 20;
-const MAX_BYTES = 100 * 1024 * 1024;
 
 export function parsePostLinks(input: string) {
   const posts = new Map<string, string>();
@@ -48,30 +47,15 @@ export async function inspectPost(url: string, signal: AbortSignal): Promise<Cli
 }
 
 class TooLarge extends Error {
-  constructor() { super("This video exceeds 100 MB at every available resolution."); }
+  constructor() { super("The source or relay rejected every available resolution for size."); }
 }
 
 export async function readMp4(response: Response): Promise<File> {
+  if (response.status === 413) throw new TooLarge();
   if (!response.ok || !response.body) throw Error("Could not retrieve the video from X.");
   const size = Number(response.headers.get("content-length"));
-  const reader = response.body.getReader();
-  const parts: ArrayBuffer[] = [];
-  let received = 0;
-  try {
-    if (size > MAX_BYTES) throw new TooLarge();
-    while (true) {
-      const {done, value} = await reader.read();
-      if (done) break;
-      received += value.byteLength;
-      if (received > MAX_BYTES) throw new TooLarge();
-      parts.push(value.slice().buffer);
-    }
-  } finally {
-    await reader.cancel().catch(() => {});
-    reader.releaseLock();
-  }
-  const file = new File(parts, "x-video.mp4", {type:"video/mp4"});
-  if (size > 0 && !response.headers.get("content-encoding") && received !== size) {
+  const file = new File([await response.blob()], "x-video.mp4", {type:"video/mp4"});
+  if (size > 0 && !response.headers.get("content-encoding") && file.size !== size) {
     throw Error("The video transfer was interrupted. Try again.");
   }
   if (await file.slice(4, 8).text() !== "ftyp") throw Error("X did not return an MP4 video.");
@@ -87,7 +71,7 @@ async function transfer(clip: Clip, quality: VideoQuality, signal: AbortSignal) 
   }
   const options = {
     credentials: "omit", referrerPolicy: "no-referrer", redirect: "error",
-    signal: AbortSignal.any([signal, AbortSignal.timeout(180000)]),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(1800000)]),
   } as const;
   try {
     return await readMp4(await fetch(downloadUrl, options));
@@ -96,7 +80,6 @@ async function transfer(clip: Clip, quality: VideoQuality, signal: AbortSignal) 
     if (error instanceof TooLarge || options.signal.aborted ||
         !fallbackUrl?.startsWith("/api/external-download/file?")) throw error;
     const response = await fetch(fallbackUrl, options);
-    if (response.status === 413) throw new TooLarge();
     return readMp4(response);
   }
 }
@@ -106,7 +89,6 @@ export async function fetchClip(clip: Clip, signal: AbortSignal) {
   const known = clip.qualityOptions.filter(o => typeof o.quality === "number");
   const choices = known.length ? known : [{quality:"best" as const, size:clip.qualityOptions[0]?.size}];
   for (const option of choices) {
-    if (option.size && option.size > MAX_BYTES) continue;
     try {
       return await transfer(clip, option.quality, signal);
     } catch (error) {

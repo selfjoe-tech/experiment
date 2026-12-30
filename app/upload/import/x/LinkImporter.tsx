@@ -270,7 +270,7 @@ export default function LinkImporter({viewerId}: {viewerId:string}) {
         <section className={panel}>
           <h2 className="font-semibold">Publishing settings</h2>
           <p className="text-sm leading-relaxed text-white/65">
-            Each video becomes a separate public post. Only your caption appears in the description. Goongram picks the highest available resolution up to 100 MB.
+            Each video becomes a separate public post. Only your caption appears in the description. Goongram picks the highest available resolution.
           </p>
           <label className="block space-y-2 text-sm">
             <span>Audience</span>

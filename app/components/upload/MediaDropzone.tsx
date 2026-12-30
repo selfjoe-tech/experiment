@@ -7,12 +7,11 @@ import { FileUpload, FileUploadDropzone, FileUploadTrigger } from "@/components/
 type Props = {
   kind: "media" | "bulk";
   disabled: boolean;
-  maxVideoSize: number;
   onAccept: (files: File[]) => void;
   onReject: (message: string) => void;
 };
 
-export default function MediaDropzone({ kind, disabled, maxVideoSize, onAccept, onReject }: Props) {
+export default function MediaDropzone({ kind, disabled, onAccept, onReject }: Props) {
   const bulk = kind === "bulk";
   const [emptySelection, setEmptySelection] = useState<File[]>([]);
   const rejected = useRef(false);
@@ -48,7 +47,7 @@ export default function MediaDropzone({ kind, disabled, maxVideoSize, onAccept, 
         </div>
         <div>
           <p className="text-sm font-semibold text-white sm:text-base">{bulk ? "Drag and drop your photos" : "Drag and drop photos and videos"}</p>
-          <p className="mt-1 text-xs leading-5 text-white/50">{bulk ? "Up to 50 photos per bulk upload" : "Select up to 10 files. Multiple files create a carousel. Videos up to " + maxVideoSize + " MB each."}</p>
+          <p className="mt-1 text-xs leading-5 text-white/50">{bulk ? "Up to 50 photos per bulk upload" : "Select up to 10 files. Multiple files create a carousel. Photos up to 20 MB each."}</p>
         </div>
         <FileUploadTrigger
           onKeyDown={(event) => event.stopPropagation()}

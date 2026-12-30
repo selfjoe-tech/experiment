@@ -430,7 +430,7 @@ export default function SettingsClient({ initialProfile }: Props) {
       </Section>
 
       {/* CREATOR LINKS SECTION */}
-      <Section title="Social and creator links" defaultOpen={false}>
+      <Section title="Website, social and creator links" defaultOpen={false}>
         <VerifiedLinksEditor initialLinks={initialProfile.links} />
         
       </Section>

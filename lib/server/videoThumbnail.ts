@@ -13,7 +13,8 @@ import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { presignR2, putR2Object, deleteR2Object, r2KeyFromPublicUrl, r2PublicUrl } from "@/lib/server/r2";
 
 const run = promisify(execFile);
-const MAX_BYTES = 100 * 1024 * 1024;
+const SAMPLE_BYTES = 32 * 1024 * 1024;
+const TAIL_BYTES = 8 * 1024 * 1024;
 const MAX_JPEG = 512 * 1024;
 type Row = { id:number; owner_id:string; storage_path:string; thumbnail_path:string|null; duration_seconds:number|null };
 export function thumbnailKey(row:Pick<Row,"id"|"owner_id"|"storage_path">) {
@@ -25,6 +26,41 @@ function ownedVideoKey(row:Row) {
   if (!key || !key.startsWith("videos/" + row.owner_id + "/") || !/\.(mp4|webm|mov)$/i.test(key)) throw new Error("Unsupported storage source");
   return key;
 }
+// Keep the beginning and trailing MP4 index at their original offsets.
+// FFmpeg reads a local sparse file, never a user URL or a multi-GB download.
+async function sampleVideo(key: string, input: string) {
+  const url = presignR2({key, method: "GET"});
+  const signal = AbortSignal.timeout(18000);
+  async function readRange(start: number, end: number, expected?: number, etag?: string | null) {
+    const headers = new Headers({Range: "bytes=" + start + "-" + end});
+    if (etag) headers.set("If-Match", etag);
+    const response = await fetch(url, {headers, signal, redirect: "error", cache: "no-store"});
+    const range = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get("content-range") ?? "");
+    const total = Number(range?.[3]);
+    const last = Math.min(end, total - 1);
+    if (response.status !== 206 || !response.body || !range || !Number.isSafeInteger(total) ||
+        total < 1 || Number(range[1]) !== start || Number(range[2]) !== last ||
+        (expected !== undefined && total !== expected)) {
+      await response.body?.cancel();
+      throw new Error("Invalid video range");
+    }
+    let remaining = last - start + 1;
+    const limiter = new Transform({transform(chunk, _encoding, callback) {
+      remaining -= chunk.length;
+      if (remaining < 0) callback(new Error("Invalid sample size"));
+      else callback(null, chunk);
+    }});
+    await pipeline(Readable.fromWeb(response.body as Parameters<typeof Readable.fromWeb>[0]),
+      limiter, createWriteStream(input, {flags: start ? "r+" : "w", start}));
+    if (remaining !== 0) throw new Error("Incomplete video sample");
+    return {total, etag: response.headers.get("etag")};
+  }
+  const {total, etag} = await readRange(0, SAMPLE_BYTES - 1);
+  if (total > SAMPLE_BYTES) {
+    await readRange(Math.max(SAMPLE_BYTES, total - TAIL_BYTES), total - 1, total, etag);
+  }
+}
+
 export async function createVideoThumbnail(id:number, ownerId?:string):Promise<"created"|"skipped"> {
   const db=getSupabaseAdmin();
   let query=db.from("public_seo_media").select("id,owner_id,storage_path,thumbnail_path,duration_seconds").eq("id",id).eq("media_type","video");
@@ -40,13 +76,7 @@ export async function createVideoThumbnail(id:number, ownerId?:string):Promise<"
   const dir=await mkdtemp(join(tmpdir(),"goongram-thumb-"));
   try {
     const input=join(dir,"input"), output=join(dir,"frame.jpg");
-    const response=await fetch(presignR2({key:source,method:"GET"}),{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(12000)});
-    if(!response.ok||!response.body)throw new Error("Video unavailable");
-    const declared=Number(response.headers.get("content-length")||0);
-    if(declared>MAX_BYTES) { await response.body.cancel(); throw new Error("Video too large"); }
-    let bytes=0;
-    const limiter=new Transform({transform(chunk,_encoding,callback){bytes+=chunk.length;if(bytes>MAX_BYTES)callback(new Error("Video too large"));else callback(null,chunk);}});
-    await pipeline(Readable.fromWeb(response.body as Parameters<typeof Readable.fromWeb>[0]),limiter,createWriteStream(input));
+    await sampleVideo(source, input);
     const at=Math.min(1,Math.max(0,Number(row.duration_seconds||1)-0.05));
     const extract=async(seconds:number,timeout:number)=>{
       await run(binary,["-hide_banner","-loglevel","error","-nostdin","-y","-threads","1","-protocol_whitelist","file,pipe",

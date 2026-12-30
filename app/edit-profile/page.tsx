@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { getUserIdFromCookies } from "@/lib/actions/auth";
 import SettingsClient from "@/app/components/settings/SettingsClient";
 import { getSettingsProfile } from "@/lib/actions/settings";
 import DesktopShell from "@/app/components/feed/layout/DesktopShell";
@@ -6,6 +8,7 @@ import { ArrowLeft, Settings } from "lucide-react";
 
 export default async function SettingsPage(){
  const profile=await getSettingsProfile();
+ if (!profile && !(await getUserIdFromCookies())) redirect("/auth/login?redirect=/edit-profile");
  return <div className="min-h-dvh bg-[#0b0d10] text-white">
   <DesktopShell/><MobileChrome/>
   <main className="min-h-dvh pb-[calc(90px+env(safe-area-inset-bottom,0px))] pt-[58px] lg:pl-[76px] lg:pt-0">
@@ -15,7 +18,11 @@ export default async function SettingsPage(){
      <h1 className="text-lg font-semibold">Edit profile & settings</h1>
      <Settings size={22} className="text-white/65"/>
     </header>
-    <div className="social-account-panel py-6"><SettingsClient initialProfile={profile}/></div>
+    <div className="social-account-panel py-6">
+      {profile ? <SettingsClient initialProfile={profile}/> : (
+        <p role="alert">We couldn’t load your profile. <a href="/edit-profile" className="underline">Try again</a></p>
+      )}
+    </div>
    </div>
   </main>
  </div>;

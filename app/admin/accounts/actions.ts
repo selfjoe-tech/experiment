@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/server/requireAdmin";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { putR2Object, r2PublicUrl } from "@/lib/server/r2";
-import { socials, socialUrl } from "@/lib/profileSocials";
+import { socials, socialUrl, websiteUrl } from "@/lib/profileSocials";
 import { PROVIDER_KEYS } from "@/app/components/verify/providers";
 import { consoleThread, openThread } from "@/lib/server/consoleThread";
 import { encryptAccountMessage } from "@/services/private-messaging/crypto.mjs";
@@ -39,6 +39,12 @@ export async function saveAccount(owner: string, form: FormData) {
   const { data } = await db.from("console_accounts").select("owner_id").eq("owner_id", owner).single();
   if (!data) return { error: "Managed account unavailable." };
   const links: Record<string, string> = {};
+  const website = String(form.get("website") ?? "").trim();
+  if (website) {
+    const url = websiteUrl(website);
+    if (!url) return { error: "Enter a valid website address, such as example.com." };
+    links.website = url;
+  }
   for (const key of [...PROVIDER_KEYS, ...socials.map((s) => s.key)]) {
     const raw = String(form.get(key) ?? "").trim();
     if (!raw) continue;

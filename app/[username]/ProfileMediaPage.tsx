@@ -36,9 +36,9 @@ import { getDMAccess } from "@/lib/actions/dmAccess";
 import { FollowCounts, getFollowCountsByUsername, getMyFollowCounts, getUserProfileByUsername, checkIsFollowing, toggleFollowUser } from "@/lib/actions/social";
 import { Skeleton } from "@/components/ui/skeleton";
 import Image from "next/image";
-import { ExternalLink } from "lucide-react";
-import { profileProviders as PROVIDERS, type ProfileKey as ProviderKey } from "@/app/components/ProfileLinks";
-import { socialUrl, socials } from "@/lib/profileSocials";
+import { ProfileWebsite } from "@/app/components/ProfileWebsite";
+import { profileProviders as PROVIDERS } from "@/app/components/ProfileLinks";
+import { socialUrl, socials, websiteUrl } from "@/lib/profileSocials";
 import { getUserMedia } from "@/app/components/explore/data";
 
 
@@ -52,9 +52,6 @@ export default function ProfileMediaPage() {
   const username = (params?.username).toString();
   const tagParam = (search?.get("tag") || "video").toLowerCase();
   const tab: MediaTab = tagParam === "image" ? "images" : tagParam==="carousel"?"carousel":"gifs";
-
-  // Fake stats for now; wire these to your API later
-  const stats = { posts: 3, followers: 0, views: 5 };
 
   const [sortBy, setSortBy] = useState<SortKey>("trending");
   const [actionsOpen, setActionsOpen] = useState(false);
@@ -86,7 +83,7 @@ const overlayPageRef = useRef(0);
 const overlaySeenRef = useRef(new Set<string>());
 const overlaySessionRef = useRef(0);
 const isLoadingMoreRef = useRef(false);
-const [links, setLinks] = useState({});
+const [links, setLinks] = useState<Record<string, string>>({});
 const [initialOverlayIndex, setInitialOverlayIndex] = useState<number | null>(null);
 
 
@@ -316,13 +313,12 @@ function isSafeExternalUrl(url: string) {
                 </div>
                 
                 {followCountsLoading ? (
-                <div className="mt-4 flex gap-4">
-                  <Skeleton className="h-3 w-20 bg-white/10" />
-                  <Skeleton className="h-3 w-20 bg-white/10" />
-                  <Skeleton className="h-3 w-20 bg-white/10" />
+                <div className="mt-4 flex flex-wrap gap-3">
+                  {[0,1,2,3].map(index => <Skeleton key={index} className="h-3 w-16 bg-white/10" />)}
                 </div>
               ) : (
-                <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/75">
+                <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm text-white/75 sm:gap-x-6">
+                  <span className="whitespace-nowrap"><strong className="text-white">{(followCounts?.posts ?? 0).toLocaleString("en-US")}</strong> {followCounts?.posts === 1 ? "post" : "posts"}</span>
                   <button type="button" disabled={!profileId} onClick={()=>setConnectionsTab("followers")} className="rounded text-left hover:text-white hover:underline disabled:opacity-60"><strong className="text-white">{formatCount(followCounts?.followers)}</strong> followers</button>
                   <button type="button" disabled={!profileId} onClick={()=>setConnectionsTab("following")} className="rounded text-left hover:text-white hover:underline disabled:opacity-60"><strong className="text-white">{formatCount(followCounts?.following)}</strong> following</button>
                   <span><strong className="text-white">{formatCount(followCounts?.views)}</strong> views</span>
@@ -347,26 +343,21 @@ function isSafeExternalUrl(url: string) {
 
             
 
-            {/* Tag chips row under helper text */}
-
-            {/* Tag chips row under helper text */}
           {(() => {
-            // linksJsonb is your jsonb object from DB, e.g. { onlyfans: "https://...", pornhub: "..."}
-            const linksJsonb = (links ?? {}) as Partial<Record<ProviderKey, string>>;
-
+            const website = websiteUrl(links.website);
             const items = PROVIDERS
               .map((p) => {
-                const raw=String(linksJsonb[p.key]??"");
+                const raw=String(links[p.key]??"");
                 const url=socials.some(s=>s.key===p.key)?socialUrl(p.key,raw):normalizeUrl(raw);
                 return { ...p, url };
               })
               .filter((p) => p.url && isSafeExternalUrl(p.url));
 
-            if (items.length === 0) return null;
+            if (!website && items.length === 0) return null;
 
             return (
               <div className="mt-3 flex flex-wrap gap-2">
-                
+                <ProfileWebsite value={website} />
                 {items.map((p) => (
                   <a
                     key={p.key}
