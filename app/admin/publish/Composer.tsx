@@ -1,5 +1,6 @@
 "use client";
 
+import XImport from "./XImport";
 import ProfileHighlights from "@/app/components/profile/ProfileHighlights";
 import {publishTextStory} from "./actions";
 import {useEffect,useRef,useState} from "react";
@@ -88,6 +89,7 @@ export default function Composer({owners,defaultOwner=""}:{owners:Publisher[];de
   const [carousel,setCarousel]=useState(false);
   const [over,setOver]=useState(false);
   const [busy,setBusy]=useState(false);
+  const [importing,setImporting]=useState(false);
   const [locked,setLocked]=useState(false);
   const [error,setError]=useState("");
   const [status,setStatus]=useState("");
@@ -99,8 +101,8 @@ export default function Composer({owners,defaultOwner=""}:{owners:Publisher[];de
   function patch(id:string,change:Partial<Post>){
     setPosts(list=>list.map(p=>p.id===id?{...p,...change}:p));
   }
-  function add(selection:FileList|null){
-    if(!selection?.length||busy||locked)return;
+  function add(selection:FileList|File[]|null){
+    if(!selection?.length||busy||locked||(importing&&!Array.isArray(selection)))return;
     setStatus("");
     const picked=Array.from(selection);
     if(files.length+picked.length>20)return setError("You can add "+(20-files.length)+" more files in this batch.");
@@ -173,7 +175,7 @@ export default function Composer({owners,defaultOwner=""}:{owners:Publisher[];de
       <h2 className="font-semibold">Highlights for @{o.username}</h2>
       <ProfileHighlights username={o.username} admin />
     </section>)}
-    <fieldset disabled={locked||busy} className="min-w-0 space-y-4">
+    <fieldset disabled={locked||busy||importing} className="min-w-0 space-y-4">
       <section className="space-y-4 rounded-2xl border border-white/10 bg-[#13161c] p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-semibold">Defaults for new {story?"stories":"posts"}</h2>
@@ -210,6 +212,10 @@ export default function Composer({owners,defaultOwner=""}:{owners:Publisher[];de
           <span className="text-xs text-white/55">20 MB per photo · 20 files total</span>
         </button>
       </section>
+    </fieldset>
+    <XImport disabled={busy||locked} remaining={20-files.length} carousel={carousel}
+      onBusy={setImporting} onAdd={add}/>
+    <fieldset disabled={locked||busy||importing} className="min-w-0 space-y-4">
       {posts.map((post,i)=><article key={post.id} className="space-y-4 rounded-2xl border border-white/10 bg-[#121419] p-4 sm:p-5">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-semibold">{story?"Story":"Post"} {i+1} · {post.files.length>1?"Carousel ("+post.files.length+")":post.files[0].type.startsWith("video/")?"Video":"Photo"}</h3>
@@ -247,8 +253,8 @@ export default function Composer({owners,defaultOwner=""}:{owners:Publisher[];de
       {busy&&<progress className="h-1.5 w-full accent-blue-500" value={percent} max={100}/>}
       <div className="flex flex-wrap items-center gap-2">
         <strong className="mr-auto text-sm tabular-nums">{files.length}/20 files · {posts.length} {story?(posts.length===1?"story":"stories"):(posts.length===1?"post":"posts")}</strong>
-        <button className={button} disabled={busy||!posts.length} onClick={()=>{if(confirm("Discard this queue? Uploaded files may remain in storage."))clear();}}>Clear</button>
-        <button className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold hover:bg-blue-500 disabled:opacity-50" disabled={busy||!!problem||!posts.length} onClick={()=>void publish()}>
+        <button className={button} disabled={importing||busy||!posts.length} onClick={()=>{if(confirm("Discard this queue? Uploaded files may remain in storage."))clear();}}>Clear</button>
+        <button className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold hover:bg-blue-500 disabled:opacity-50" disabled={importing||busy||!!problem||!posts.length} onClick={()=>void publish()}>
           {busy?percent+"%":locked?"Retry":"Publish all"}
         </button>
       </div>

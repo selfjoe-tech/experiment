@@ -40,7 +40,11 @@ test("keeps per-item ticket and falls back to a signed same-origin relay on CORS
       assert.deepEqual(JSON.parse(options.body),{url,quality:"best",ticket:"test",itemId:"clip-b"});
       return Response.json({downloadUrl:"https://video.twimg.com/b.mp4",fallbackUrl:"/api/external-download/file?signature=test"});
     }
-    if (calls.length === 2) throw TypeError("Failed to fetch");
+    if (calls.length === 2) {
+      assert.equal(options.credentials,"omit");
+      throw TypeError("Failed to fetch");
+    }
+    assert.equal(options.credentials,"same-origin");
     return mp4();
   });
   const file=await fetchClip(clip, signal);
