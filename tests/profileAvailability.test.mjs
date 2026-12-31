@@ -10,6 +10,6 @@ test("profile existence does not depend on SEO eligibility",()=>{
  assert.match(page,/robots:\{index:eligible,follow:true/);
  const render=page.slice(page.indexOf("export default async function ProfilePage("));
  assert.doesNotMatch(render,/seoEligibleProfile\(/);
- assert.match(render,/<ProfileMediaPage\/>/);
+ assert.match(render,/<ProfileMediaPage\b[^>]*\bprofile=\{profile\}[^>]*\/>/);
  assert.match(readFileSync("lib/seo/sitemaps.ts","utf8"),/from\("public_seo_profiles"\)/);
 });

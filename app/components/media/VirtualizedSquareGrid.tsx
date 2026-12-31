@@ -12,6 +12,7 @@ type Props<T> = {
   cols: number; // 3 mobile, 4 desktop
   gapPx: number; // 4 for gap-1, 8 for gap-2
   overscanRows?: number;
+  aspectRatio?: number;
   gridClassName?: string;
   renderItem: (item: T, index: number) => React.ReactNode;
 
@@ -24,6 +25,7 @@ export default function VirtualizedSquareGrid<T>({
   cols,
   gapPx,
   overscanRows = 2,
+  aspectRatio = 1,
   gridClassName = "",
   renderItem,
   getKey,
@@ -36,12 +38,12 @@ export default function VirtualizedSquareGrid<T>({
 
   const totalRows = useMemo(() => Math.ceil(items.length / cols), [items.length, cols]);
 
-  // Compute tile size (square)
+  // Row height includes the requested width-to-height ratio
   const tileSize = useMemo(() => {
     if (!hostWidth) return 0;
     const totalGap = gapPx * (cols - 1);
-    return Math.max(0, (hostWidth - totalGap) / cols);
-  }, [hostWidth, cols, gapPx]);
+    return Math.max(0, (hostWidth - totalGap) / cols / aspectRatio);
+  }, [hostWidth, cols, gapPx, aspectRatio]);
 
   const rowStride = useMemo(() => (tileSize ? tileSize + gapPx : 0), [tileSize, gapPx]);
 
@@ -129,7 +131,7 @@ export default function VirtualizedSquareGrid<T>({
           <div
             key={i}
             className="rounded-xl border border-white/10 bg-white/5 animate-pulse"
-            style={{ aspectRatio: "1 / 1" }}
+            style={{ aspectRatio }}
           />
         ))}
       </div>
@@ -155,7 +157,6 @@ export default function VirtualizedSquareGrid<T>({
             display: "grid",
             gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
             gap: `${gapPx}px`,
-            // ✅ bonus: forces true square cells even if child forgets aspect-square
             gridAutoRows: `${tileSize}px`,
           }}
         >

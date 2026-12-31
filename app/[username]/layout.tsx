@@ -15,7 +15,7 @@ export default function ExploreLayout({ children }: { children: React.ReactNode 
   const [query, setQuery] = useState("");
 
   return (
-    <div className="relative min-h-screen bg-black text-white">
+    <div className="relative min-h-screen bg-[#0d1013] text-white">
       <DesktopShell navHidden={navHidden} />
       <MobileChrome
         activeTab={activeTab}
@@ -26,7 +26,7 @@ export default function ExploreLayout({ children }: { children: React.ReactNode 
         searchQuery={query}
         setSearchQuery={setQuery}
       />
-      <div className="pt-[58px] lg:pt-4 lg:ml-[76px] lg:mr-[340px]">{children}</div>
+      <div className="pt-[58px] lg:pt-0 lg:ml-[76px] min-[1440px]:mr-[340px]">{children}</div>
     </div>
   );
 }

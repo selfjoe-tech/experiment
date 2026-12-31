@@ -48,9 +48,10 @@ export async function GET(req:NextRequest){
  try{const {db,user}=await auth();if(!user)return response({error:"Sign in to view stories."},401);
  const mode=req.nextUrl.searchParams.get("mode");
  if(mode==="rings"){await removeExpired();const {data,error}=await db.rpc("story_rings_v1");if(error)throw error;return response({rings:data||[],viewer:user.id});}
- const username=req.nextUrl.searchParams.get("username");const {data:follows,error:fe}=await db.from("follows").select("followee_id").eq("follower_id",user.id).limit(500);if(fe)throw fe;
+ const username=req.nextUrl.searchParams.get("username");const {data:follows,error:fe}=mode==="profile"?{data:[],error:null}:await db.from("follows").select("followee_id").eq("follower_id",user.id).limit(500);if(fe)throw fe;
  const ids=new Set<string>([user.id,...(follows||[]).map(f=>String(f.followee_id))]);
  let selectedId:string|null=null;if(username&&username.length<=100){const {data}=await db.from("profiles").select("id").eq("username",username).maybeSingle();if(data){selectedId=data.id;ids.add(data.id);}}
+ if(mode==="profile"){ids.clear();if(!selectedId)return response({stories:[]});ids.add(selectedId);}
  const {data:rows,error}=await db.from("stories").select("id,owner_id,kind,body,background,object_key,content_type,size_bytes,created_at,expires_at,published").in("owner_id",[...ids]).eq("published",true).gt("expires_at",new Date().toISOString()).order("created_at",{ascending:true}).limit(200);
  if(error)throw error;const active=(rows||[]) as Row[];const owners=[...new Set(active.map(r=>r.owner_id))];const storyIds=active.map(r=>r.id);
  const [people,views,likes]=await Promise.all([owners.length?db.from("profiles").select("id,username,avatar_url,verified").in("id",owners):Promise.resolve({data:[]}),storyIds.length?db.from("story_views").select("story_id").eq("user_id",user.id).in("story_id",storyIds):Promise.resolve({data:[]}),storyIds.length?db.from("story_likes").select("story_id").eq("user_id",user.id).in("story_id",storyIds):Promise.resolve({data:[]})]);
