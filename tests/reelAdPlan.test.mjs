@@ -19,5 +19,5 @@ test("Reels banners across pages leave every in-stream reservation intact", () =
     }
   }
   assert.deepEqual(banners, [5,10,15,20,25,30,35]);
-  assert.deepEqual(prerolls, Array.from({length:17}, (_,i) => 3 + 2*i));
+  assert.deepEqual(prerolls, Array.from({length:11}, (_,i) => 4 + 3*i));
 });

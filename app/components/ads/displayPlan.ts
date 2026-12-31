@@ -18,9 +18,9 @@ export function withFeedCards<T>(items: T[], isVideo: (item: T) => boolean, prev
   }));
 }
 
-// Pre-roll before the third distinct active video, then the fifth, seventh...
+// Pre-roll after each three distinct active videos, before videos 4, 7, 10, ...
 export function homeBreakDue(videoNumber: number) {
-  return videoNumber > 1 && videoNumber % 2 === 1;
+  return videoNumber > 1 && (videoNumber - 1) % 3 === 0;
 }
 
 type ExploreCell<T> =

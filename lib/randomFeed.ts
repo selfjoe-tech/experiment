@@ -1,8 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+export type PostStats = {comments:number; reposts:number; reposted:boolean; shares:number};
 type FeedRows = Array<{
   id: number;
   media_type: string;
+  stats?: PostStats;
+  reposted_by?: string | null;
   carousel_items: unknown;
   storage_path: string;
   thumbnail_path: string | null;

@@ -1,170 +1,132 @@
 "use client";
-import { useState, useEffect, useRef } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useStories } from "@/app/components/stories/StoryProvider";
-import GridVideoPreview from "@/app/components/media/GridVideoPreview";
-import type { ProfileTopic } from "@/lib/profileTopics";
+import { useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { listHighlights } from "@/lib/actions/highlights";
+import HighlightCover from "./HighlightCover";
+import HighlightEditor from "./HighlightEditor";
+import HighlightViewer from "./HighlightViewer";
 
-type Story = {
-  id: string;
-  owner_id: string;
-  kind: "text" | "video" | "image";
-  body: string | null;
-  background: string;
-  src: string | null;
-  expires_at: string;
-  seen: boolean;
-};
-type Props = {
-  username: string;
-  owner: string;
-  topics: ProfileTopic[];
-  active: string;
-  select: (tag: string) => void;
-};
-
+type Data = Awaited<ReturnType<typeof listHighlights>>;
 export default function ProfileHighlights({
   username,
-  owner,
-  topics,
-  active,
-  select,
-}: Props) {
-  const { rings } = useStories();
-  const latest = rings.find((r) => r.owner_id === owner)?.latest;
-  const [stories, setStories] = useState<Story[]>([]);
+  admin = false,
+}: {
+  username: string;
+  admin?: boolean;
+}) {
+  const [data, setData] = useState<Data | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [version, reload] = useState(0);
+  const [view, setView] = useState("");
+  const [edit, setEdit] = useState("");
   const rail = useRef<HTMLDivElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
   const [edges, setEdges] = useState({ left: false, right: false });
+  const open = !!view || !!edit;
   useEffect(() => {
-    if (!latest) {
-      setStories([]);
-      return;
-    }
-    const controller = new AbortController();
-    fetch(
-      "/api/stories?mode=profile&username=" + encodeURIComponent(username),
-      { cache: "no-store", signal: controller.signal },
-    )
-      .then(async (r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (!controller.signal.aborted)
-          setStories(
-            (d?.stories || []).filter(
-              (s: Story) =>
-                s.owner_id === owner && Date.parse(s.expires_at) > Date.now(),
-            ),
-          );
+    let live = true;
+    setFailed(false);
+    listHighlights(username, admin)
+      .then((result) => {
+        if (!live) return;
+        setData(result);
+        const id = new URLSearchParams(location.search).get("highlight");
+        if (!admin && id && result.groups.some((g) => g.id === id)) setView(id);
       })
-      .catch(() => {});
-    return () => controller.abort();
-  }, [latest, owner, username]);
-  useEffect(() => {
-    if (!stories.length) return;
-    const delay =
-      Math.min(...stories.map((s) => Date.parse(s.expires_at))) - Date.now();
-    const timer = setTimeout(
-      () =>
-        setStories((prev) =>
-          prev.filter((s) => Date.parse(s.expires_at) > Date.now()),
-        ),
-      Math.max(0, delay) + 50,
-    );
-    return () => clearTimeout(timer);
-  }, [stories]);
-  useEffect(() => {
-    const el = rail.current;
-    if (!el) return;
-    function measure() {
-      if (!el) return;
-      setEdges({
-        left: el.scrollLeft > 1,
-        right: el.scrollWidth - el.clientWidth - el.scrollLeft > 1,
+      .catch(() => {
+        if (live) setFailed(true);
       });
-    }
-    const resize = new ResizeObserver(measure);
-    resize.observe(el);
-    el.addEventListener("scroll", measure, { passive: true });
+    return () => {
+      live = false;
+    };
+  }, [username, admin, version]);
+  useEffect(() => {
+    const node = rail.current;
+    if (!node) return;
+    const measure = () =>
+      setEdges({
+        left: node.scrollLeft > 1,
+        right: node.scrollWidth - node.clientWidth - node.scrollLeft > 1,
+      });
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    node.addEventListener("scroll", measure, { passive: true });
     measure();
     return () => {
-      resize.disconnect();
-      el.removeEventListener("scroll", measure);
+      observer.disconnect();
+      node.removeEventListener("scroll", measure);
     };
-  }, [stories.length, topics.length]);
-  if (!stories.length && !topics.length) return null;
+  }, [data]);
+  useEffect(() => {
+    const node = dialog.current;
+    if (!open || !node) return;
+    node.showModal();
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      node.close();
+      document.body.style.overflow = previous;
+    };
+  }, [open]);
+  function close() {
+    setEdit("");
+    setView("");
+    const url = new URL(location.href);
+    if (url.searchParams.has("highlight")) {
+      url.searchParams.delete("highlight");
+      history.replaceState(null, "", url);
+    }
+  }
+  if (failed)
+    return (
+      <button
+        onClick={() => reload((n) => n + 1)}
+        className="mt-4 text-sm text-blue-300"
+      >
+        Retry loading highlights
+      </button>
+    );
+  if (!data || (!data.groups.length && !data.canEdit)) return null;
   const tile =
     "flex w-[68px] shrink-0 snap-start flex-col items-center gap-2 text-xs font-semibold sm:w-[84px]";
   const ring =
-    "block aspect-square w-full overflow-hidden rounded-full border-[3px] p-[3px] transition-colors hover:border-white/60 ";
-  const picture = "h-full w-full rounded-full object-cover";
+    "block aspect-square w-full overflow-hidden rounded-full border-[3px] border-[#292d32] p-[3px] hover:border-white/60";
   return (
-    <div className="relative mt-7 sm:mt-12 sm:ml-4">
+    <div className={"relative " + (admin ? "mt-4" : "mt-7 sm:mt-12 sm:ml-4")}>
       <div
         ref={rail}
-        className="flex snap-x gap-3.5 sm:gap-[12.5px] overflow-x-auto overscroll-x-contain [scrollbar-width:none]"
-        aria-label="Stories and topics"
+        aria-label="Highlights"
+        className="flex snap-x gap-3.5 overflow-x-auto overscroll-x-contain [scrollbar-width:none] sm:gap-[12.5px]"
       >
-        {stories.map((s, i) => {
-          const label = s.body?.trim() || "Story " + (i + 1);
-          return (
-            <a
-              href={
-                "/stories/" +
-                encodeURIComponent(username) +
-                "?story=" +
-                encodeURIComponent(s.id)
-              }
-              key={s.id}
-              className={tile}
-              title={label}
-            >
-              <span
-                className={
-                  ring + (s.seen ? "border-[#292d32]" : "border-[#5968fa]")
-                }
-              >
-                {s.kind === "video" && s.src ? (
-                  <span className="block h-full overflow-hidden rounded-full">
-                    <GridVideoPreview
-                      src={s.src}
-                      cacheKey={"profile-story-" + s.id}
-                      hoverPlay={false}
-                    />
-                  </span>
-                ) : s.src ? (
-                  <img src={s.src} className={picture} alt="" />
-                ) : (
-                  <span
-                    className="grid h-full place-items-center overflow-hidden rounded-full p-2 text-[10px]"
-                    style={{ backgroundColor: s.background }}
-                  >
-                    <span className="line-clamp-2 break-all">{label}</span>
-                  </span>
-                )}
-              </span>
-              <span className="w-full truncate text-center">{label}</span>
-            </a>
-          );
-        })}
-        {topics.map(({ tag, cover }) => (
+        {data.canEdit && (
           <button
             type="button"
+            aria-label="New highlight"
+            onClick={() => setEdit("new")}
             className={tile}
-            key={tag}
-            title={tag}
-            aria-pressed={active === tag}
-            onClick={() => select(active === tag ? "" : tag)}
           >
-            <span
-              className={
-                ring +
-                (active === tag ? "border-[#5865fa]" : "border-[#292d32]")
-              }
-            >
-              <img loading="lazy" alt="" src={cover} className={picture} />
+            <span className={ring}>
+              <span className="grid h-full w-full place-items-center rounded-full bg-[#24272b] text-white/40">
+                <Plus size={48} strokeWidth={1.4} />
+              </span>
             </span>
-            <span className="w-full truncate text-center">
-              {tag.replace(/^#/, "")}
+            New
+          </button>
+        )}
+        {data.groups.map((g) => (
+          <button
+            type="button"
+            key={g.id}
+            className={tile}
+            onClick={() => setView(g.id)}
+            title={g.title}
+          >
+            <span aria-hidden className={ring}>
+              <span className="block h-full overflow-hidden rounded-full">
+                <HighlightCover slide={g.items[0]} />
+              </span>
             </span>
+            <span className="w-full truncate">{g.title}</span>
           </button>
         ))}
       </div>
@@ -177,6 +139,10 @@ export default function ProfileHighlights({
               aria-label={
                 side === "left" ? "Previous highlights" : "Next highlights"
               }
+              className={
+                "absolute top-[34px] grid size-6 -translate-y-1/2 place-items-center rounded-full bg-white/95 text-zinc-800 sm:top-[42px] " +
+                (side === "left" ? "left-1" : "right-1")
+              }
               onClick={() =>
                 rail.current?.scrollBy({
                   left:
@@ -186,10 +152,6 @@ export default function ProfileHighlights({
                   behavior: "smooth",
                 })
               }
-              className={
-                "absolute top-[34px] grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full bg-white/95 text-zinc-700 shadow sm:top-[42px] " +
-                (side === "left" ? "left-1" : "right-1")
-              }
             >
               {side === "left" ? (
                 <ChevronLeft size={17} />
@@ -198,6 +160,56 @@ export default function ProfileHighlights({
               )}
             </button>
           ),
+      )}
+      {open && (
+        <dialog
+          ref={dialog}
+          aria-label={edit ? "Manage highlight" : "View highlights"}
+          onCancel={(e) => {
+            e.preventDefault();
+            close();
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) close();
+          }}
+          className="fixed inset-0 m-auto h-dvh max-h-none w-screen max-w-none overflow-hidden bg-transparent p-0 text-white backdrop:bg-black/80"
+        >
+          {edit ? (
+            <HighlightEditor
+              username={username}
+              admin={admin}
+              group={data.groups.find((g) => g.id === edit)}
+              close={close}
+              saved={() => {
+                close();
+                reload((n) => n + 1);
+              }}
+            />
+          ) : (
+            <HighlightViewer
+              groups={data.groups}
+              owner={data.owner}
+              initial={view}
+              admin={admin}
+              close={close}
+              edit={data.canEdit ? setEdit : undefined}
+              liked={(id, value) =>
+                setData(
+                  (prev) =>
+                    prev && {
+                      ...prev,
+                      groups: prev.groups.map((g) => ({
+                        ...g,
+                        items: g.items.map((s) =>
+                          s.id === id ? { ...s, liked: value } : s,
+                        ),
+                      })),
+                    },
+                )
+              }
+            />
+          )}
+        </dialog>
       )}
     </div>
   );

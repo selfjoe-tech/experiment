@@ -9,10 +9,10 @@ import {
   Gift,
   Images,
   Layers,
+  Repeat2,
   Share2,
   SquarePlay,
   UserRoundPlus,
-  X,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -45,11 +45,7 @@ import {
 import { socialUrl, socials, websiteUrl } from "@/lib/profileSocials";
 import type { SortKey } from "@/app/components/explore/SortDropdown";
 import type { PublicProfile } from "@/lib/seo/public";
-import {
-  profileCount,
-  profileTab,
-  type ProfileTopic,
-} from "@/lib/profileTopics";
+import { profileCount, profileTab } from "@/lib/profileTopics";
 
 function PostsIcon({ size }: { size: number }) {
   return (
@@ -77,6 +73,7 @@ function PostsIcon({ size }: { size: number }) {
 const tabs = [
   { type: "all", icon: PostsIcon, label: "All posts" },
   { type: "video", icon: SquarePlay, label: "Videos" },
+  { type: "repost", icon: Repeat2, label: "Reposts" },
   { type: "carousel", icon: Layers, label: "Carousels" },
   { type: "image", icon: Images, label: "Photos" },
 ] as const;
@@ -131,18 +128,12 @@ function ProfileLinks({ links }: { links: Record<string, string> }) {
 
 export default function ProfileMediaPage({
   profile,
-  topics,
 }: {
   profile: PublicProfile;
-  topics: ProfileTopic[];
 }) {
   const { username, id, avatar_url, bio, verified } = profile;
   const search = useSearchParams();
   const tab = profileTab(search.get("tag"));
-  const topic =
-    tab === "all"
-      ? topics.find((t) => t.tag === search.get("topic"))?.tag || ""
-      : "";
   const [sort, setSort] = useState<SortKey>("newest");
   const [counts, setCounts] = useState<FollowCounts | null>(null);
   const [connections, setConnections] = useState<ConnectionTab | null>(null);
@@ -227,13 +218,6 @@ export default function ProfileMediaPage({
       if ((error as Error).name !== "AbortError")
         setNotice("Couldn’t share this profile.");
     }
-  }
-  function chooseTopic(tag: string) {
-    window.history.pushState(
-      null,
-      "",
-      tag ? path + "?topic=" + encodeURIComponent(tag) : path,
-    );
   }
   const stats = (
     <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-white/95 max-sm:justify-between max-sm:gap-x-2 max-sm:text-[13px]">
@@ -448,19 +432,28 @@ export default function ProfileMediaPage({
             {notice}
           </p>
         )}
-        <ProfileHighlights
-          username={username}
-          owner={id}
-          topics={topics}
-          active={topic}
-          select={chooseTopic}
-        />
+        {viewer && <ProfileHighlights username={username} />}
+        {viewer === null && search.has("highlight") && (
+          <a
+            className="mt-4 block text-sm text-blue-300"
+            href={
+              "/auth/login?redirect=" +
+              encodeURIComponent(
+                path +
+                  "?highlight=" +
+                  encodeURIComponent(search.get("highlight") || ""),
+              )
+            }
+          >
+            Log in to view this highlight
+          </a>
+        )}
       </header>
       <nav
         aria-label="Profile posts"
         className="sticky top-[58px] z-20 mt-5 border-b border-white/10 bg-[#0d1013] lg:top-0 sm:mt-8"
       >
-        <div className="mx-auto grid max-w-[784px] grid-cols-4">
+        <div className="mx-auto grid max-w-[850px] grid-cols-5">
           {tabs.map(({ type, label, icon: Icon }) => (
             <Link
               key={type}
@@ -476,7 +469,7 @@ export default function ProfileMediaPage({
             >
               <span
                 className={
-                  "grid h-full w-16 place-items-center border-b-2 " +
+                  "grid h-full w-12 sm:w-16 place-items-center border-b-2 " +
                   (tab === type ? "border-white" : "border-transparent")
                 }
               >
@@ -486,25 +479,12 @@ export default function ProfileMediaPage({
           ))}
         </div>
       </nav>
-      {topic && (
-        <div className="flex items-center justify-center py-2">
-          <button
-            type="button"
-            onClick={() => chooseTopic("")}
-            aria-label={"Clear filter " + topic}
-            className="flex max-w-full items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm"
-          >
-            <span className="truncate">{topic}</span>
-            <X size={15} />
-          </button>
-        </div>
-      )}
       <UserGrid
-        key={JSON.stringify([id, tab, sort, topic])}
+        key={JSON.stringify([id, tab, sort])}
         profile={profile}
         tab={tab}
         sortBy={sort}
-        topic={topic}
+        own={own}
       />
       <aside
         aria-label="Profile advertisements"

@@ -21,8 +21,7 @@ import PwaInstallBanner from "@/app/components/pwa/PwaInstallBanner";
 
 function PostSkeleton() {
   return <div className="animate-pulse space-y-3 border-b border-white/10 py-4">
-    <div className="flex items-center gap-3"><div className="h-10 w-10 rounded-full bg-white/10"/><div className="h-3 w-28 rounded bg-white/10"/></div>
-    <div className="aspect-[4/5] w-full rounded-sm bg-white/[0.06]"/>
+    <div className="aspect-[4/3] w-full rounded-sm bg-white/[0.06]"/>
     <div className="h-4 w-44 rounded bg-white/10"/>
   </div>;
 }
@@ -133,8 +132,8 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
           </div>
 
           <PwaInstallBanner/>
-          <div className="space-y-0 px-3 sm:px-0">
-            <StoryTray/>
+          <div className="space-y-0">
+            <div className="px-3 sm:px-0"><StoryTray/></div>
             {mode==="following" && !viewerId && viewerLoaded ? <div className="py-24 text-center">
               <h2 className="text-lg font-semibold">See posts from people you follow</h2><p className="mt-2 text-sm text-white/50">Log in to view your following feed.</p>
               <a href="/auth/login" className="mt-6 inline-block rounded-lg bg-[#8ea4ff] px-5 py-2.5 text-sm font-semibold text-black">Log in</a>

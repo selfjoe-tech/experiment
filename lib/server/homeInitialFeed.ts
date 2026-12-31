@@ -74,7 +74,7 @@ export async function getHomeInitialFeed(): Promise<{
           verified: Boolean(owner?.verified),
           likes: Number(row.like_count ?? 0),
           views: Number(row.view_count ?? 0),
-          ...flags(Number(row.id), owner?.id),
+          stats:row.stats, repostedBy:row.reposted_by, ...flags(Number(row.id), owner?.id),
           createdAt: row.created_at,
           durationSeconds: row.duration_seconds === null ? null : Number(row.duration_seconds),
           hashtags: row.tags ?? [],

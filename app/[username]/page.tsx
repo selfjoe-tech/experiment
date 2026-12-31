@@ -1,4 +1,3 @@
-import {profileTopics} from "@/lib/profileTopics";
 import {Interactive} from "@/app/components/seo/PublicMode";
 import {BrowseLinks, PostLinks} from "@/app/components/seo/Discovery";
 import type { Metadata } from "next";
@@ -6,7 +5,7 @@ import { Suspense } from "react";
 import { notFound, permanentRedirect } from "next/navigation";
 import ProfileMediaPage from "./ProfileMediaPage";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
-import { absolute, encodeUsername, getPublicProfile, getPublicCreatorMedia, seoEligibleProfile, publicMediaUrl, publicHttps, safeJsonLd, BRAND, DEFAULT_IMAGE } from "@/lib/seo/public";
+import { absolute, encodeUsername, getPublicProfile, getPublicCreatorMedia, seoEligibleProfile, publicHttps, safeJsonLd, BRAND, DEFAULT_IMAGE } from "@/lib/seo/public";
 
 export const revalidate = 300;
 type Props = { params: Promise<{username:string}> };
@@ -71,7 +70,7 @@ export default async function ProfilePage({params}:Props){
     <PostLinks posts={posts}/><BrowseLinks/>
    </main>}>
    <Suspense fallback={<div className="mx-auto min-h-96 max-w-4xl animate-pulse rounded bg-white/[.02]"/>}>
-    <ProfileMediaPage key={profile.id} profile={profile} topics={profileTopics(posts, publicMediaUrl)}/>
+    <ProfileMediaPage key={profile.id} profile={profile}/>
    </Suspense></Interactive>
  </>;
 }

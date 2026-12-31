@@ -37,7 +37,11 @@ function publicUrl(path: string | null) {
     : createClient().storage.from("media").getPublicUrl(path).data.publicUrl;
 }
 
-function toPost(row: Row, profile: PublicProfile): ProfilePost | null {
+type Creator = Pick<
+  PublicProfile,
+  "id" | "username" | "avatar_url" | "verified"
+>;
+function toPost(row: Row, profile: Creator): ProfilePost | null {
   const id = String(row.id);
   if (row.media_type === "carousel") {
     const items = parseCarouselItems(row.carousel_items);
@@ -85,10 +89,36 @@ export async function profileBatch(
   profile: PublicProfile,
   tab: ProfileTab,
   sort: SortKey,
-  topic: string,
   offset: number,
 ) {
   const size = 18;
+  if (tab === "repost") {
+    let reposts = createClient()
+      .from("media_reposts")
+      .select(
+        "media:media!inner(id,media_type,storage_path,thumbnail_path,carousel_items,title,description,duration_seconds,tags,like_count,view_count,created_at,owner:profiles!media_owner_id_fkey(id,username,avatar_url,verified))",
+      )
+      .eq("user_id", profile.id);
+    if (sort !== "newest")
+      reposts = reposts.order(
+        sort === "views" ? "media(view_count)" : "media(like_count)",
+        { ascending: false, nullsFirst: false },
+      );
+    const { data, error } = await reposts
+      .order("created_at", { ascending: false })
+      .order("media_id", { ascending: false })
+      .range(offset, offset + size);
+    if (error) throw error;
+    const rows = (data ?? []) as unknown as {
+      media: Row & { owner: Creator | null };
+    }[];
+    const items = rows.slice(0, size).flatMap(({ media }) => {
+      if (!media?.owner) return [];
+      const item = toPost(media, media.owner);
+      return item ? [{ ...item, original: media.owner.username }] : [];
+    });
+    return { items, more: rows.length > size, offset: offset + size };
+  }
   let query = createClient()
     .from("media")
     .select(
@@ -99,7 +129,6 @@ export async function profileBatch(
     tab === "all"
       ? query.in("media_type", ["image", "video", "carousel"])
       : query.eq("media_type", tab);
-  if (topic) query = query.contains("tags", [topic]);
   if (sort !== "newest")
     query = query.order(sort === "views" ? "view_count" : "like_count", {
       ascending: false,

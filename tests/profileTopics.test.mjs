@@ -1,51 +1,34 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  profileTopics,
-  profileCount,
-  profileTab,
-} from "../lib/profileTopics.ts";
+import { profileCount, profileTab } from "../lib/profileTopics.ts";
+import { validDraft } from "../lib/highlights.ts";
 
-const photo = {
-  media_type: "image",
-  storage_path: "https://example.org/one.jpg",
-  tags: ["Beach"],
-};
-const clip = {
-  media_type: "video",
-  storage_path: "https://example.org/two.mp4",
-  thumbnail_path: "https://example.org/two.jpg",
-  tags: [" beach ", "Travel"],
-};
-
-test("topic circles choose one unused tag per cover and preserve the actual filter value", () => {
-  assert.deepEqual(profileTopics([photo, clip, photo]), [
-    { tag: "Beach", cover: photo.storage_path },
-    { tag: "Travel", cover: clip.thumbnail_path },
-  ]);
-  assert.deepEqual(
-    profileTopics([
-      { ...clip, thumbnail_path: null },
-      { ...photo, tags: null },
-      { ...photo, storage_path: "http://example.org/a.jpg" },
-    ]),
-    [],
+test("highlight selections are ordered, nonempty and contain distinct valid IDs", () => {
+  const items = Array.from({ length: 20 }, () => ({ id: crypto.randomUUID() }));
+  const draft = { title: "My trip", items };
+  assert.ok(validDraft(draft));
+  for (const patch of [
+    { title: " " },
+    { title: "a".repeat(41) },
+    { items: [] },
+    { items: [items[0], items[0]] },
+    { items: [{ id: "other" }] },
+    { items: [...items, { id: crypto.randomUUID() }] },
+    { id: crypto.randomUUID() },
+  ]) {
+    assert.equal(validDraft({ ...draft, ...patch }), false);
+  }
+  assert.ok(
+    validDraft({
+      ...draft,
+      id: crypto.randomUUID(),
+      revision: crypto.randomUUID(),
+    }),
   );
 });
 
-test("storage paths can be resolved and only ten topic shortcuts are shown", () => {
-  const posts = Array.from({ length: 14 }, (_, i) => ({
-    ...photo,
-    tags: ["topic" + i],
-    storage_path: i + ".jpg",
-  }));
-  const topics = profileTopics(posts, (path) => "https://example.org/" + path);
-  assert.equal(topics.length, 10);
-  assert.equal(topics[9].cover, "https://example.org/9.jpg");
-});
-
 test("profile defaults to all posts and accepts existing media links", () => {
-  for (const tab of ["image", "video", "carousel"])
+  for (const tab of ["image", "video", "carousel", "repost"])
     assert.equal(profileTab(tab), tab);
   assert.equal(profileTab("VIDEO"), "video");
   assert.equal(profileTab(null), "all");
