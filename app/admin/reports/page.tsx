@@ -1,6 +1,7 @@
 // app/admin/reports/page.tsx
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { requireAdmin } from "@/lib/server/requireAdmin";
+import {retryRemoval} from "./actions";
 import ReportsClient from "./ReportsClient";
 
 const PAGE_SIZE = 20;
@@ -32,11 +33,12 @@ export type ReportRow = {
 };
 
 export default async function AdminReportsPage({
-  searchParams,
+  searchParams:params,
 }: {
-  searchParams: SearchParams;
+  searchParams: Promise<SearchParams>;
 }) {
   await requireAdmin();
+  const searchParams=await params;
   const supabase = getSupabaseAdmin();
   // --- pagination / filters ---
   const rawPage = getParam(searchParams, "page") ?? "1";
@@ -142,7 +144,14 @@ export default async function AdminReportsPage({
 
   const errorMessage = reportsError?.message ?? null;
 
-  return (
+  const pending=await supabase.from("media_removal_notices").select("media_id").neq("pending_paths","{}").limit(20);
+  return (<>
+    {pending.error&&<p role="alert">Could not check pending file cleanup.</p>}
+    {pending.data?.map(row=><form key={row.media_id} action={retryRemoval} className="mb-3 flex flex-wrap items-center gap-3 rounded-xl bg-amber-400/10 p-3 text-sm text-amber-100">
+      Post #{row.media_id} removed. File cleanup pending.
+      <input type="hidden" name="id" value={row.media_id}/>
+      <button className="rounded-lg bg-white/10 px-3 py-2">Retry cleanup</button>
+    </form>)}
     <ReportsClient
       reports={reports}
       page={page}
@@ -151,5 +160,5 @@ export default async function AdminReportsPage({
       q={q}
       errorMessage={errorMessage}
     />
-  );
+  </>);
 }
