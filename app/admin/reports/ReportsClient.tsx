@@ -67,15 +67,8 @@ export default function ReportsClient({
       ? buildPublicUrl(activeReport.media.storage_path)
       : null;
 
-  if (activeReport?.media) {
-    console.log("[ReportsClient] Active report media:", {
-      reportId: activeReport.id,
-      mediaId: activeReport.media.id,
-      storage_path: activeReport.media.storage_path,
-      media_type: activeReport.media.media_type,
-      mediaUrl,
-    });
-  }
+  const [feedback,setFeedback]=useState("");
+  const [removeError,setRemoveError]=useState("");
 
   const handleRemoveSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -84,11 +77,13 @@ export default function ReportsClient({
     try {
       setRemoveLoading(true);
       const formData = new FormData(e.currentTarget);
-      await removeMediaFromReport(formData);
-      // If it didn't throw, assume success and close modal
+      setRemoveError("");
+      const result=await removeMediaFromReport(formData);
+      if(result.error){setRemoveError(result.error);return;}
+      setFeedback(result.clean?"Post removed and uploader notified.":"Post removed and uploader notified. File cleanup needs a retry.");
       setActiveReportId(null);
     } catch (err) {
-      console.error("Failed to remove media from report", err);
+      setRemoveError("Could not confirm removal. Refresh the report before retrying.");
     } finally {
       setRemoveLoading(false);
     }
@@ -115,7 +110,7 @@ export default function ReportsClient({
 
   return (
     <div className="space-y-4">
-      {/* Header + filters */}
+      {feedback&&<p role="status" className="text-sm text-blue-200">{feedback}</p>}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <h1 className="text-xl font-semibold">Reports</h1>
 
@@ -185,10 +180,10 @@ export default function ReportsClient({
                   </span>
                 </td>
                 <td className="px-3 py-2 text-right">
-                  {r.status !== "media removed" && (
+                  {r.media && (
                     <button
                       type="button"
-                      onClick={() => setActiveReportId(r.id)}
+                      onClick={() => {setRemoveError("");setFeedback("");setActiveReportId(r.id);}}
                       className="text-xs px-3 py-1 rounded-full bg-white/10 hover:bg-white/20"
                     >
                       View
@@ -240,7 +235,7 @@ export default function ReportsClient({
       {/* Modal, controlled fully in client state (no URL changes) */}
       {activeReport && activeReport.media && (
         <div className="fixed inset-0 z-[80] bg-black/70 backdrop-blur flex items-center justify-center px-4" onClick={event=>{if(event.target===event.currentTarget) setActiveReportId(null);}}>
-          <div className="w-full max-w-3xl rounded-2xl bg-[#111] border border-white/10 p-4 space-y-4">
+          <div className="max-h-[92dvh] overflow-y-auto w-full max-w-3xl rounded-2xl bg-[#111] border border-white/10 p-4 space-y-4">
             <div className="flex items-center justify-between">
               <div className="text-sm font-semibold">
                 Report #{activeReport.id}
@@ -282,7 +277,7 @@ export default function ReportsClient({
                 )}
               </div>
 
-              <div className="md:w-56 space-y-3 text-xs">
+              <div className="md:w-64 space-y-3 text-xs">
                 <div>
                   <div className="font-semibold mb-1">Reporter</div>
                   <div>{activeReport.reporter_id}</div>
@@ -303,6 +298,13 @@ export default function ReportsClient({
                     name="mediaId"
                     value={activeReport.media.id}
                   />
+                  <label className="block font-semibold">Reason shown to the uploader
+                    <textarea name="reason" required maxLength={500} rows={4} disabled={buttonsBusy}
+                      placeholder="Explain which rule the post violated."
+                      className="mt-2 w-full rounded-lg border border-white/20 bg-black/40 p-2 text-sm font-normal"/>
+                  </label>
+                  <p className="text-white/65">This removes the entire post. Keep the reporter’s identity private.</p>
+                  {removeError&&<p role="alert" className="text-red-300">{removeError}</p>}
                   <button
                     type="submit"
                     disabled={buttonsBusy}
@@ -312,7 +314,7 @@ export default function ReportsClient({
                         : "bg-red-500 hover:bg-red-400"
                     }`}
                   >
-                    {removeLoading ? "Removing..." : "Remove media"}
+                    {removeLoading ? "Removing..." : "Remove and notify"}
                   </button>
                 </form>
 
