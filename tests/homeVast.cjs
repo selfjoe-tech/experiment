@@ -112,6 +112,40 @@ module.exports = async function homeVast(page, requests, scenario) {
   const click=name=>page.getByRole("button",{name,exact:true}).first().evaluate(button=>button.click());
   const playing=id=>page.waitForFunction(id=>[...document.querySelectorAll("video")].some(
     v=>v.src.endsWith("creator"+id+".webm")&&!v.paused&&v.currentTime>0),id);
+  // A real long clip checks both the playback deadline and the resume links.
+  const clip = require("node:child_process").execFileSync("ffmpeg",[
+    "-v","error","-f","lavfi","-i","color=c=blue:s=160x90:r=10:d=45",
+    "-c:v","libvpx","-b:v","40k","-f","webm","pipe:1"
+  ]);
+  const longVideo = route => route.fulfill({contentType:"video/webm",body:clip});
+  await page.route("**/creator*.webm",longVideo);
+  const preview = page.locator("article video").first();
+  const watch = page.locator("article > a").filter({hasText:"Watch full video"});
+  await render([30], false);
+  await playing(30);
+  assert.match(await watch.getAttribute("href"), /^\/watch\/video-30(?:\?s=\d+)?$/);
+  await preview.evaluate(v=>{v.currentTime=29.5;});
+  await page.getByText("Keep watching").waitFor();
+  assert.equal(await watch.getAttribute("href"),"/watch/video-30?s=30");
+  assert.ok(await preview.evaluate(v=>v.paused&&Math.abs(v.currentTime-30)<.05));
+  await preview.evaluate(v=>{v.currentTime=35;void v.play().catch(()=>{});});
+  await page.waitForFunction(()=>{const v=document.querySelector("article video");return v.paused&&Math.abs(v.currentTime-30)<.05});
+  await render([3],false);
+  await page.waitForSelector('img[alt^="Photo"]');
+  assert.equal(await watch.count(),0);
+  await click("Next item");
+  await playing(1);
+  await preview.evaluate(v=>{v.currentTime=31;});
+  await page.getByText("Keep watching").waitFor();
+  await page.waitForFunction(()=>document.querySelector("article > a")?.getAttribute("href")==="/carousel/3?item=1&s=30");
+  assert.ok(await preview.evaluate(v=>v.paused&&Math.abs(v.currentTime-30)<.05));
+  await click("Next item");
+  await playing(2);
+  assert.equal(await page.getByText("Keep watching").count(),0);
+  await render([]);
+  await page.waitForSelector("article",{state:"detached"});
+  await page.unroute("**/creator*.webm",longVideo);
+  console.log("Home button, 30-second limit, seek guard and carousel resume links passed");
   requests.length=0;
   scenario("linear");
   await render([4]);

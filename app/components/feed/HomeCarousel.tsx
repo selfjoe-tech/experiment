@@ -1,9 +1,10 @@
 "use client";
+import {useHomePreviewLimit} from "./useHomePreviewLimit";
 import {useHomeVideoAds} from "@/app/components/ads/useHomeVideoAds";
 import {useEffect,useRef,useState} from "react";
 import {ChevronLeft,ChevronRight,Volume2,VolumeX,Play,Pause,Maximize,Download,X,ArrowUpRight} from "lucide-react";
 import {Dialog,DialogContent,DialogTitle} from "@/components/ui/dialog";
-import {clampSeek,formatPlaybackTime,carouselStartIndex,carouselWatchHref,shouldStopCarouselPreview,CAROUSEL_PREVIEW_SECONDS} from "@/lib/carouselDownloads";
+import {clampSeek,formatPlaybackTime,carouselStartIndex,carouselWatchHref,HOME_PREVIEW_SECONDS} from "@/lib/carouselDownloads";
 import type {CarouselItem} from "@/lib/carousels";
 import {noteInterest} from "@/lib/client/homeInterests";
 import {useRecommendationWatchTime} from "@/app/hooks/useRecommendationWatchTime";
@@ -11,23 +12,24 @@ export default function HomeCarousel({onVideoPlaying,items,visible,viewerId,id,o
  const [index,setIndex]=useState(()=>carouselStartIndex(initialIndex,items.length)),[muted,setMuted]=useState(true),[playing,setPlaying]=useState(false);
  const [duration,setDuration]=useState(0),[current,setCurrent]=useState(0),[fullscreen,setFullscreen]=useState(false);
  const [previewEnded,setPreviewEnded]=useState(false);
- const stopped=useRef(false),resume=useRef(detail&&carouselStartIndex(initialIndex,items.length)===initialIndex?initialSeconds:0);
+ const resume=useRef(detail&&carouselStartIndex(initialIndex,items.length)===initialIndex?initialSeconds:0);
  const fullVideo=useRef<HTMLVideoElement>(null),fullState=useRef({time:0,playing:false,muted:true});
  const videoRef=useRef<HTMLVideoElement>(null),start=useRef<{x:number;y:number}|null>(null),lastTap=useRef(0),swipeAt=useRef(0),timer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const item=items[index]||items[0];
  const videoAd=useHomeVideoAds(id,visible&&!detail&&!previewEnded&&item?.type==="video");
  const showVideo=visible&&!videoAd.preroll;
+ useHomePreviewLimit(videoRef,showVideo&&!detail&&item?.type==="video",index,previewEnded,setPreviewEnded);
  const clear=()=>{if(timer.current)clearTimeout(timer.current);timer.current=null;lastTap.current=0;};
  useEffect(()=>{clear();return clear;},[index]);
  useRecommendationWatchTime(videoRef,viewerId,id,showVideo&&!fullscreen&&!previewEnded&&item?.type==="video",false,item?.src);
  useEffect(()=>{if(detail&&!visible&&!fullscreen)videoRef.current?.pause();},[detail,visible,fullscreen]);
- const change=(next:number)=>{const target=Math.max(0,Math.min(items.length-1,next));if(target===index)return;clear();stopped.current=false;resume.current=0;setPreviewEnded(false);setPlaying(false);setDuration(0);setCurrent(0);setIndex(target);onIndexChange?.(target);onPlaybackChange?.(target,0);};
- const updateTime=(v:HTMLVideoElement)=>{if(shouldStopCarouselPreview(detail,v.currentTime,v.duration)){stopped.current=true;v.pause();if(v.currentTime!==CAROUSEL_PREVIEW_SECONDS)v.currentTime=CAROUSEL_PREVIEW_SECONDS;setPreviewEnded(true);}const time=Number.isFinite(v.currentTime)?v.currentTime:0;setDuration(Number.isFinite(v.duration)&&v.duration>0?v.duration:0);setCurrent(time);onPlaybackChange?.(index,time);};
- const loaded=(v:HTMLVideoElement)=>{if(detail&&resume.current>0){v.currentTime=clampSeek(resume.current,v.duration);resume.current=0;}if(stopped.current&&!detail){v.currentTime=CAROUSEL_PREVIEW_SECONDS;v.pause();}updateTime(v);};
+ const change=(next:number)=>{const target=Math.max(0,Math.min(items.length-1,next));if(target===index)return;clear();resume.current=0;setPreviewEnded(false);setPlaying(false);setDuration(0);setCurrent(0);setIndex(target);onIndexChange?.(target);onPlaybackChange?.(target,0);};
+ const updateTime=(v:HTMLVideoElement)=>{const time=Number.isFinite(v.currentTime)?v.currentTime:0;setDuration(Number.isFinite(v.duration)&&v.duration>0?v.duration:0);setCurrent(time);onPlaybackChange?.(index,time);};
+ const loaded=(v:HTMLVideoElement)=>{if(detail&&resume.current>0){v.currentTime=clampSeek(resume.current,v.duration);resume.current=0;}if(previewEnded&&!detail){v.currentTime=HOME_PREVIEW_SECONDS;v.pause();}updateTime(v);};
  const openFullscreen=()=>{clear();const v=videoRef.current;fullState.current={time:v?.currentTime||0,playing:!!v&&!v.paused,muted:v?.muted??muted};v?.pause();setFullscreen(true);};
  const closeFullscreen=()=>{const v=fullVideo.current,state=fullState.current,base=videoRef.current;const position=v?.currentTime??state.time,wasPlaying=v?!v.paused:state.playing,isMuted=v?.muted??state.muted;v?.pause();setMuted(isMuted);setFullscreen(false);if(base){base.currentTime=clampSeek(position,base.duration);base.muted=isMuted;updateTime(base);if(wasPlaying&&visible)void base.play().catch(()=>{});}};
  const toggle=()=>{
-   if(videoAd.preroll || (stopped.current&&!detail))return;
+   if(videoAd.preroll || (previewEnded&&!detail))return;
    const v=videoRef.current;
    if(!v)return;
    if(v.paused)void v.play().catch(()=>{});
@@ -39,7 +41,7 @@ export default function HomeCarousel({onVideoPlaying,items,visible,viewerId,id,o
  <div className={detail?"absolute inset-x-0 top-0 bottom-8 overflow-hidden touch-pan-y":"absolute inset-0 overflow-hidden touch-pan-y"} aria-label={"Carousel item "+(index+1)+" of "+items.length} tabIndex={detail?0:undefined} onKeyDown={e=>{if(e.target instanceof HTMLInputElement||fullscreen)return;if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();change(index+(e.key==="ArrowLeft"?-1:1));}}}
  onTouchStart={e=>{if((e.target as HTMLElement).closest("[data-player-control]")){start.current=null;return;}start.current={x:e.touches[0].clientX,y:e.touches[0].clientY};}}
  onTouchEnd={e=>{const s=start.current;start.current=null;if(!s)return;const dx=e.changedTouches[0].clientX-s.x,dy=e.changedTouches[0].clientY-s.y;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.3){swipeAt.current=Date.now();clear();change(index+(dx<0?1:-1));}}}>
-  {item.type==="image"?<img key={item.src} src={item.src} loading="lazy" alt={"Photo "+(index+1)+" of "+items.length} className="h-full w-full object-contain"/>:(showVideo||detail)?<video key={item.src} ref={videoRef} src={item.src} muted={muted} playsInline autoPlay={visible&&!fullscreen&&!previewEnded} loop={detail||duration<=CAROUSEL_PREVIEW_SECONDS} preload="metadata" onLoadedMetadata={e=>loaded(e.currentTarget)} onTimeUpdate={e=>updateTime(e.currentTarget)} onDurationChange={e=>updateTime(e.currentTarget)} onPlaying={onVideoPlaying} onPlay={e=>{if(stopped.current&&!detail)e.currentTarget.pause();else setPlaying(true);}} onPause={()=>setPlaying(false)} className="h-full w-full object-contain"/>:<div className="h-full w-full bg-neutral-900"/>}
+  {item.type==="image"?<img key={item.src} src={item.src} loading="lazy" alt={"Photo "+(index+1)+" of "+items.length} className="h-full w-full object-contain"/>:(showVideo||detail)?<video key={item.src} ref={videoRef} src={item.src} muted={muted} playsInline autoPlay={visible&&!fullscreen&&!previewEnded} loop={detail||(duration>0&&duration<=HOME_PREVIEW_SECONDS)} preload="metadata" onLoadedMetadata={e=>loaded(e.currentTarget)} onTimeUpdate={e=>updateTime(e.currentTarget)} onDurationChange={e=>updateTime(e.currentTarget)} onPlaying={onVideoPlaying} onPlay={e=>{if(previewEnded&&!detail)e.currentTarget.pause();else setPlaying(true);}} onPause={()=>setPlaying(false)} className="h-full w-full object-contain"/>:<div className="h-full w-full bg-neutral-900"/>}
   {videoAd.overlay}
   <button type="button" disabled={videoAd.preroll} aria-label={item.type==="video"?(playing?"Pause video; double tap to like":"Play video; double tap to like"):"Double tap to like"} onClick={tap} className="absolute inset-0 touch-pan-y"/>
   <span className={"pointer-events-none absolute right-3 rounded-full bg-black/65 px-2.5 py-1 text-xs "+(detail?"top-3":"top-16")}>{index+1}/{items.length}</span>
@@ -54,7 +56,7 @@ export default function HomeCarousel({onVideoPlaying,items,visible,viewerId,id,o
   </div>}
   {!detail&&previewEnded&&item.type==="video"&&<div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-black/75 px-14 text-center backdrop-blur-sm" data-player-control>
    <h3 className="text-xl font-semibold text-white">Keep watching</h3>
-   <a href={carouselWatchHref(id,index,CAROUSEL_PREVIEW_SECONDS)} onClick={()=>noteInterest(viewerId,id,"open")} className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-3 text-sm font-semibold text-black hover:bg-white/90">Watch full video <ArrowUpRight size={15}/></a>
+   <a href={carouselWatchHref(id,index,HOME_PREVIEW_SECONDS)} onClick={()=>noteInterest(viewerId,id,"open")} className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-3 text-sm font-semibold text-black hover:bg-white/90">Watch full video <ArrowUpRight size={15}/></a>
   </div>}
   {!detail&&<div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center gap-1.5">{items.map((_,i)=><span key={i} className={"h-1.5 w-1.5 rounded-full "+(i===index?"bg-white":"bg-white/40")}/>)}</div>}
  </div>
