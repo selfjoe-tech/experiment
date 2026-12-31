@@ -13,17 +13,14 @@ export async function proxy(request: NextRequest) {
   if (path==="/manifest.webmanifest" && ["GET","HEAD"].includes(request.method)) return NextResponse.next();
   if (privateHost) {
     if (path==="/") return NextResponse.redirect(new URL("/admin/dashboard",request.url));
-    // Only the X importer endpoints may share the authenticated console host.
-    const importRequest = (request.method==="POST" &&
-      ["/api/external-download/inspect","/api/external-download/link"].includes(path)) ||
-      (request.method==="GET" && path==="/api/external-download/file");
+    const importRequest = request.method==="POST" && path==="/api/external-download/inspect";
     if (!isConsole && !importRequest) return deny();
     if (!["GET","HEAD"].includes(request.method) &&
         request.headers.get("origin")!=="https://"+process.env.ADMIN_HOST) return deny();
     if(!["/admin/login","/admin/setup"].includes(path)) {
       try { await verifyAdminJwt(request.cookies.get(ADMIN_COOKIE)?.value || ""); }
       catch {
-        if (importRequest || (path==="/api/admin/publish" && request.method==="POST"))
+        if (importRequest || path==="/api/admin/import-video" || (path==="/api/admin/publish" && request.method==="POST"))
           return NextResponse.json({error:"Session expired"},{status:401,headers:{"Cache-Control":"no-store"}});
         if (path.startsWith("/api/") || request.method!=="GET") return deny();
         return NextResponse.redirect(new URL("/admin/login",request.url));

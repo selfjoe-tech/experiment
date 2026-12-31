@@ -1,8 +1,9 @@
 "use client";
 
 import {useEffect,useRef,useState} from "react";
-import {BATCH_LIMIT,fetchClip,inspectPost,parsePostLinks,type Clip} from "@/lib/xImport";
+import {BATCH_LIMIT,inspectPost,parsePostLinks,type Clip} from "@/lib/xImport";
 import {validateSelection} from "@/lib/carousels";
+import {fetchAdminClip} from "@/lib/adminXImport";
 
 type Props={
   disabled:boolean; remaining:number; carousel:boolean;
@@ -52,7 +53,7 @@ export default function XImport({disabled,remaining,carousel,onBusy,onAdd}:Props
         const files:File[]=[];
         for(const {clip,label} of selected){
           setProgress(`Importing video ${files.length+1} of ${selected.length}…`);
-          const file=await fetchClip(clip,signal);
+          const file=await fetchAdminClip(clip,signal);
           if(signal.aborted)return;
           const issue=validateSelection([file]);
           if(issue)throw Error(label+" · "+issue);

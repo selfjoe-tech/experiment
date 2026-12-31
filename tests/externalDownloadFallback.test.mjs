@@ -1,4 +1,5 @@
 // Run with Node 22.13+ using node --test tests/externalDownloadFallback.test.mjs.
+import {createHash} from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -17,7 +18,7 @@ const js=stripTypeScriptTypes(code,{mode:"transform"});
 async function resolve(...responses){
  const calls=[];
  const fetch=async input=>{calls.push(new URL(input));return Response.json(responses.shift()??{});};
- const fn=new Function("fetch","process",js.replace(/^export /gm,"")+"\nreturn resolveExternalVideo;")(fetch,{env:{}});
+ const fn=new Function("fetch","process","createHash",js.replace(/^export /gm,"")+"\nreturn resolveExternalVideo;")(fetch,{env:{}},createHash);
  const result=await fn(url);
  return {calls,result};
 }
