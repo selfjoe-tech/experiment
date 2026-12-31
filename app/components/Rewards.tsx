@@ -36,7 +36,7 @@ export function RewardsProvider({session,children}:{session:Session;children:Rea
   return ()=>clearTimeout(timer);
  },[until]);
  useEffect(()=>{
-  if(!session.code)return;
+  if(!session.code||path.startsWith("/admin"))return;
   try{document.cookie="gg_owner="+session.code+"; Secure; SameSite=Lax; Path=/; Max-Age=2592000"}catch{}
   const sync=()=>{if(!document.hidden&&!location.pathname.startsWith("/upload")&&!document.querySelector("dialog[open]"))reward("session").then(data=>{
    const next=Date.parse(data.until)>Date.now()?data.until:undefined;
@@ -47,7 +47,7 @@ export function RewardsProvider({session,children}:{session:Session;children:Rea
   const changed=(e:StorageEvent)=>{if(e.key==="gg:session")sync()};
   window.addEventListener("storage",changed);
   return ()=>{clearInterval(timer);window.removeEventListener("focus",sync);window.removeEventListener("storage",changed)};
- },[session.code,session.unopened,until]);
+ },[session.code,session.unopened,until,path]);
  return <Context.Provider value={{...session,until}}>
   {children}
   {!!gifts&&path!=="/inventory"&&!path.startsWith("/admin")&&!path.startsWith("/auth")&&<a data-skip-ad-break="true" className="fixed right-3 bottom-24 z-40 rounded-full bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-xl" href="/inventory">Open gifts ({gifts})</a>}
@@ -120,7 +120,7 @@ function requestStyle(name:string){
 export function useStyle(name:string){
  const [,change]=useState(0);
  useEffect(()=>{
-  if(!name)return;
+  if(!name||location.pathname.startsWith("/admin"))return;
   const update=()=>change(n=>n+1);
   if(!known.has(name))requestStyle(name);else update();
   window.addEventListener("gg:styles",update);
