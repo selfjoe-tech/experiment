@@ -79,7 +79,7 @@ async function transfer(clip: Clip, quality: VideoQuality, signal: AbortSignal) 
     // Use only the existing signed same-origin relay when direct access fails.
     if (error instanceof TooLarge || options.signal.aborted ||
         !fallbackUrl?.startsWith("/api/external-download/file?")) throw error;
-    const response = await fetch(fallbackUrl, options);
+    const response = await fetch(fallbackUrl, {...options, credentials:"same-origin"});
     return readMp4(response);
   }
 }
