@@ -90,7 +90,7 @@ export default function StoriesViewer({username}:{username:string}){
    key={current.id} ref={replyFrame}
    title={"Message "+current.owner.username}
    referrerPolicy="no-referrer"
-   className="h-11 min-w-0 flex-1 border-0"
+   className="h-11 min-w-0 flex-1 rounded-full border-0 bg-transparent [color-scheme:normal]"
    src={"https://messages.goongram.com/story-reply.html#"+new URLSearchParams({id:current.id,owner:current.owner_id,viewer:data?.viewer||"",name:current.owner.username}).toString()}
  />:<span className="flex-1 text-xs">Your story</span>}<button disabled={busy} aria-label={liked?"Unlike story":"Like story"} onClick={()=>void like()}><Heart className={liked?"fill-red-500 text-red-500":""}/></button><button aria-label="Share story" onClick={()=>void share()}><Send/></button></div>{notice&&<p role="status" className="pointer-events-none absolute inset-x-4 bottom-[calc(76px+env(safe-area-inset-bottom))] rounded-xl bg-black/85 p-2 text-center text-sm">{notice}</p>}{error&&<p role="alert" className="absolute inset-x-4 bottom-20 rounded bg-black/80 p-2 text-xs">{error}</p>}
  </main><button aria-label="Next story" onClick={next} className="hidden rounded-full bg-white/10 p-1 lg:block"><ChevronRight/></button>{preview(group+1)}</div>;

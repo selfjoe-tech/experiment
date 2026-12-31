@@ -1,10 +1,8 @@
 "use client";
 
-import {createContext, useContext, useEffect, useState, type RefObject} from "react";
+import {useEffect, useState, type RefObject} from "react";
 import type {FeedAdSchedule} from "./feedAdSchedule";
 import {mountWatchAd} from "./watchAdSlot";
-
-export const FeedVideoPosition = createContext(0);
 
 // Keep the creator player stopped until the slot is released, including when
 // a parent re-renders during an ad. Only the effect may advance the schedule.
@@ -14,7 +12,6 @@ export function useFeedPreroll(
   slot: RefObject<HTMLDivElement | null>,
   placement: "homePreroll" | "reelPreroll",
 ) {
-  const ordinal = useContext(FeedVideoPosition);
   const enter = () => ({key, pending: !!key && !!schedule && schedule.needsCheck(key)});
   const [visit, setVisit] = useState(enter);
   if (visit.key !== key) setVisit(enter());
@@ -43,17 +40,17 @@ export function useFeedPreroll(
       timer = window.setTimeout(() => {
         if (!eligible()) return;
         stop();
-        const playback = schedule.reserve(key, undefined, ordinal);
+        const playback = schedule.reserve(key);
         if (!playback) return finish();
         // Preserve interrupted playback only if the ad actually started.
         let shown = !!playback.started;
         const cancel = schedule.enqueue(() => mountWatchAd(target, placement, () => {
-          schedule.complete(key, shown);
+          schedule.complete(key);
           finish();
         }, playback, () => { shown = playback.started = true; }));
         release = () => {
           cancel();
-          if (!shown) schedule.complete(key, false);
+          if (!shown) schedule.complete(key);
         };
       }, 50);
     };
@@ -67,7 +64,7 @@ export function useFeedPreroll(
     document.addEventListener("visibilitychange", check);
     check();
     return () => { stop(); release?.(); };
-  }, [key, visit.pending, schedule, slot, placement, ordinal]);
+  }, [key, visit.pending, schedule, slot, placement]);
 
   return visit.pending;
 }

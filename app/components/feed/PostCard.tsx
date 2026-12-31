@@ -1,7 +1,7 @@
 "use client";
 import {videoPath} from "../../../lib/videoPath";
 import {useHomeVideoAds} from "@/app/components/ads/useHomeVideoAds";
-import { VerifiedBadgeIcon } from "../icons/VerifiedBadgeIcon";
+import {postStats,recordPostShare,setRepost} from "@/lib/actions/reposts";
 import {StoryAvatar} from "@/app/components/stories/StoryProvider";
 
 import { memo, useCallback, useEffect, useRef, useState } from "react";
@@ -10,7 +10,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   ArrowUpRight, Bookmark, Download, Ellipsis, Eye, Heart, Loader2, MessageCircle, Pause, Play,
-  Send, Volume2, VolumeX, X
+  Repeat2, Send, Volume2, VolumeX, X
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import type { HomePost } from "@/lib/actions/homeFeed";
@@ -27,16 +27,13 @@ import HomeCarousel from "@/app/components/feed/HomeCarousel";
 import VideoOptionsModal from "@/app/components/feed/VideoOptionsModal";
 
 function compact(num: number) {
-  return new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(num);
+  return num < 10000 ? num.toLocaleString("en-US") : new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(num);
 }
 
-function remainingTime(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) return "—:—";
-  const total = Math.ceil(seconds);
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const sec = String(total % 60).padStart(2, "0");
-  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+function FeedBadge({caption=false}:{caption?:boolean}) {
+  return <svg role="img" aria-label="Verified creator" className="inline-block size-[14px] shrink-0 align-[-2px]" viewBox="0 0 24 24">
+    <path fill={caption?"#249cff":"#fff"} fillRule="evenodd" d="M12 .8 14.7 3l3.5-.3 1.3 3.2 3 1.7-.8 3.4 1.4 3.1-2.5 2.5-.5 3.3-3.5.6-2.2 2.6-3.1-1.3-3.4.9-1.7-3-3.2-1.2.2-3.5L.8 12l2.1-2.7-.2-3.5 3.2-1.3 1.7-3 2.6.8Z M6.7 12.1 10.4 15.8 17.6 8.7 16.1 7.2 10.4 12.8 8.2 10.6Z"/>
+  </svg>
 }
 
 function commentTotal(comments: CommentNode[]): number {
@@ -55,7 +52,36 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
   const [muted, setMuted] = useState(true);
   const [playing, setPlaying] = useState(false);
   const [videoDuration, setVideoDuration] = useState(post.durationSeconds ?? 0);
-  const [playedSeconds, setPlayedSeconds] = useState(0);
+  const [stats,setStats]=useState(post.stats);
+  const [reposting,setReposting]=useState(false);
+  const [notice,setNotice]=useState("");
+  useEffect(()=>{
+    let live=true;
+    setStats(post.stats);
+    if(!post.stats)void postStats(post.id).then(s=>{if(live&&s)setStats(s)}).catch(()=>{});
+    return ()=>{live=false};
+  },[post.id,post.stats]);
+  useEffect(()=>{
+    if(!notice)return;
+    const timer=setTimeout(()=>setNotice(""),3000);
+    return ()=>clearTimeout(timer);
+  },[notice]);
+  async function repost(){
+    if(!viewerId){router.push("/auth/login");return;}
+    if(reposting)return;
+    setReposting(true);
+    const enabled=!stats?.reposted;
+    try{
+      await setRepost(post.id,viewerId,enabled);
+      setStats(old=>({...old,comments:old?.comments??0,shares:old?.shares??0,reposted:enabled,reposts:Math.max(0,(old?.reposts??0)+(enabled?1:-1))}));
+      setNotice(enabled?"Reposted to your profile.":"Repost removed.");
+    }catch{setNotice("Couldn’t update repost. Please try again.");}
+    finally{setReposting(false);}
+  }
+  async function shared(){
+    if(!viewerId)return;
+    if(await recordPostShare(post.id,viewerId).catch(()=>false))setStats(old=>old&&({...old,shares:old.shares+1}));
+  }
   const [previewEnded, setPreviewEnded] = useState(false);
   const videoAd = useHomeVideoAds(post.id, visible && post.type === "video" && !previewEnded);
   const showVideo = visible && !videoAd.preroll;
@@ -212,8 +238,6 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
     const duration = Number.isFinite(video.duration) && video.duration > 0
       ? video.duration
       : post.durationSeconds ?? 0;
-    // Count down the ORIGINAL video time, even though the Home preview ends at 30s.
-    setPlayedSeconds(Math.min(30, Math.floor(current)));
     if (duration > 30 && current >= 30) {
       video.currentTime = 30;
       video.pause();
@@ -271,6 +295,7 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
     try {
       const result = await addCommentForMedia({ mediaId: post.id, text: commentDraft.trim(), parentId: replyTo?.id ?? null });
       setComments(result);
+      setStats(old=>old&&({...old,comments:commentTotal(result)}));
       noteInterest(viewerId,post.id,"comment");
       setCommentDraft("");
       setReplyTo(null);
@@ -288,25 +313,29 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
     }
   };
 
-  const originalRemaining = videoDuration > 0
-    ? remainingTime(Math.max(0, videoDuration - playedSeconds))
-    : "—:—";
-
-  return <article className={detail?"carousel-detail-post mx-auto w-full max-w-[1050px] text-white":"w-full border-b border-white/10 pb-5 pt-3 text-white sm:pb-6 [content-visibility:auto] [contain-intrinsic-size:auto_720px]"}>
-    {post.type !== "video" && <header className={detail?"carousel-detail-creator flex min-h-[72px] items-center gap-3 px-4":"flex h-[57px] items-center gap-3 px-1"}>
-      <StoryAvatar username={post.username} src={post.avatar} ownerId={post.ownerId} size={44}/>
-      <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 items-center gap-2 text-[13px]">
-          <a href={"/" + encodeURIComponent(post.username)} className="truncate font-semibold hover:opacity-80">{post.username}</a>
-          {post.verified && <span role="img" aria-label="Verified creator" className="inline-flex shrink-0"><VerifiedBadgeIcon /></span>}
-          <span className="text-white/35">·</span><time className="shrink-0 text-white/50" dateTime={post.createdAt}>{timeAgo(post.createdAt)}</time>
-        </div>
+  const ratio=post.width&&post.height?Math.max(.8,Math.min(1.91,post.width/post.height)):post.type==="video"?.8:4/3;
+  const profile="/"+encodeURIComponent(post.username);
+  const fullPath=post.type==="video"?videoPath(post.id,post):post.type==="carousel"?carouselWatchHref(post.id,carouselIndex,carouselSeconds):"/image/"+post.id;
+  const action="inline-flex h-10 shrink-0 items-center gap-1 text-[12px] font-semibold tabular-nums transition-transform hover:opacity-80 active:scale-95 min-[400px]:gap-1.5 min-[400px]:text-[13px] [&>svg]:size-5 min-[400px]:[&>svg]:size-[23px]";
+  const caption=post.description||post.title||"";
+  const creator=<header className={detail?"carousel-detail-creator flex min-h-[72px] items-center gap-3 px-4":"absolute inset-x-0 top-0 z-10 flex items-center gap-2 bg-gradient-to-b from-black/60 via-black/25 to-transparent px-3 pb-7 pt-2.5 text-white sm:px-4"}>
+    <StoryAvatar username={post.username} src={post.avatar} ownerId={post.ownerId} size={detail?44:32}/>
+    <div className="min-w-0 flex-1 text-[13px] leading-4 drop-shadow">
+      <div className="flex items-center gap-1">
+       <a href={profile} className="truncate font-bold">{post.username}</a>
+       {post.verified&&<FeedBadge/>}
+       {post.createdAt&&<><span aria-hidden>·</span><time className="shrink-0" dateTime={post.createdAt}>{timeAgo(post.createdAt)}</time></>}
       </div>
-      {canFollow && (detail||!following) && <button type="button" onClick={toggleFollow} disabled={followBusy} aria-pressed={following} className={detail?"shrink-0 rounded-md border border-white/20 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-50":"pr-2 text-xs font-semibold text-[#8ea4ff] hover:text-white"}>{followBusy ? "..." : following?"Following":"Follow"}</button>}
-      {<button type="button" aria-label="Post options" onClick={()=>{setOptionsMode("options");setOptionsOpen(true);}} className="grid h-10 w-10 shrink-0 place-items-center rounded-full hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"><Ellipsis size={23}/></button>}
-    </header>}
+      {post.repostedBy&&<a className="block truncate text-xs" href={"/"+encodeURIComponent(post.repostedBy)}>Reposted by {post.repostedBy}</a>}
+    </div>
+    {!isMe&&post.ownerId&&<button type="button" onClick={toggleFollow} disabled={followBusy} aria-pressed={following} className="h-9 shrink-0 px-1 text-[13px] font-bold drop-shadow">{followBusy?"…":following?"Following":"Follow"}</button>}
+    <button type="button" aria-label="Post options" onClick={()=>{setOptionsMode("options");setOptionsOpen(true)}} className="grid size-8 place-items-center"><Ellipsis size={20}/></button>
+  </header>;
 
-    <div ref={mediaRef} className={detail?"carousel-detail-media relative flex w-full items-center justify-center overflow-hidden bg-black":`relative flex aspect-[4/5] max-h-[650px] w-full items-center justify-center overflow-hidden rounded-md ${post.type === "image" ? "mt-2 bg-[#090a0c]" : "bg-black"}`} onDoubleClick={post.type === "image" ? doubleClickVideo : undefined}>
+  return <article className={detail?"carousel-detail-post mx-auto w-full max-w-[1050px] text-white":"w-full border-b border-white/10 bg-[#0d1013] pb-3 pt-2 text-white"}>
+    {detail&&creator}
+    <div ref={mediaRef} className={detail?"carousel-detail-media relative flex w-full items-center justify-center overflow-hidden bg-black":"relative flex max-h-[650px] w-full items-center justify-center overflow-hidden bg-black sm:rounded-t-md"} style={detail?undefined:{aspectRatio:ratio}} onDoubleClick={post.type==="image"?doubleClickVideo:undefined}>
+      {!detail&&!videoAd.preroll&&creator}
       {post.type === "carousel" ? <HomeCarousel onVideoPlaying={recordView} items={post.carouselItems||[]} visible={visible} viewerId={viewerId} id={post.id} onLike={()=>void toggleLike(true)} detail={detail} initialIndex={initialCarouselIndex} initialSeconds={initialCarouselSeconds} onIndexChange={setCarouselIndex} onPlaybackChange={detail?undefined:(index,seconds)=>{setCarouselIndex(index);setCarouselSeconds(seconds);}} onDownload={detail?setDownloadIndex:undefined}/> : post.type === "video" ?
         ((nearby || visible) ? <video ref={videoRef} src={showVideo ? post.src : undefined} poster={poster} loop playsInline muted={muted} preload={showVideo ? "metadata" : "none"}
           onLoadedMetadata={event => {
@@ -316,42 +345,17 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
           onTimeUpdate={timeUpdate}
           onPlay={() => { setPlaying(true); }} onPlaying={recordView} onPause={() => setPlaying(false)}
           className="absolute inset-0 h-full w-full cursor-pointer object-cover" aria-label={post.title || "Video post"} /> : <div aria-hidden="true" className="absolute inset-0 bg-[#101114]"/>) :
-        <Image src={post.src} alt={post.title || "Image post"} fill sizes="(max-width: 640px) 100vw, 520px" priority={prioritizeImage} className="object-contain" />}
+        <Image src={post.src} alt={post.title || "Image post"} fill sizes="(max-width: 640px) 100vw, 520px" priority={prioritizeImage} className="object-cover" />}
       {videoAd.overlay}
       {post.type === "video" && !videoAd.preroll && <>
         <button type="button" onClick={clickVideo} aria-label={playing ? "Pause video; double click to like" : "Play video; double click to like"} className="absolute inset-0 z-[5] touch-manipulation cursor-pointer bg-transparent focus-visible:outline-2 focus-visible:outline-white"/>
-        {/* Creator information and original runtime sit ON the video, not outside it. */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-28 bg-gradient-to-b from-black/65 via-black/20 to-transparent" aria-hidden="true" />
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-1 px-2 pt-3 sm:px-4 sm:pt-4">
-          <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2.5">
-            <StoryAvatar username={post.username} src={post.avatar} ownerId={post.ownerId} size={40}/>
-            <div className="min-w-0">
-              <div className="flex min-w-0 items-center gap-1.5 text-[12px] font-semibold text-white drop-shadow-md sm:text-[13px]">
-                <a href={`/${encodeURIComponent(post.username)}`} className="truncate hover:underline">{post.username}</a>
-                {post.verified && <span role="img" aria-label="Verified creator" className="inline-flex shrink-0"><VerifiedBadgeIcon /></span>}
-                {canFollow && <button type="button" onClick={toggleFollow}
-                  aria-pressed={following} disabled={followBusy}
-                  className="ml-0.5 shrink-0 rounded-md bg-white/15 px-2 py-1 text-[11px] font-semibold text-white backdrop-blur-sm hover:bg-white/25 disabled:opacity-60">
-                  {followBusy ? "..." : following?"Following":"Follow"}
-                </button>}
-              </div>
-              <time dateTime={post.createdAt} className="text-[11px] text-white/80 drop-shadow-md">{timeAgo(post.createdAt)}</time>
-            </div>
-          </div>
-          <div className="shrink-0 rounded-md bg-black/45 px-1.5 sm:px-2.5 py-1.5 text-[12px] font-semibold tabular-nums text-white backdrop-blur-sm"
-            aria-label={`Original video time remaining: ${originalRemaining}`}
-            title="Time remaining in original video">
-            {originalRemaining}
-          </div>
-          <button type="button" aria-label="Post options" onClick={()=>{setOptionsMode("options");setOptionsOpen(true);}} className="pointer-events-auto shrink-0 p-1"><Ellipsis size={23}/></button>
-        </div>
         {!previewEnded && <button type="button" onClick={toggleVideoPlayback}
-          className="absolute bottom-4 left-4 z-20 rounded-full bg-black/55 p-2.5 text-white/90 backdrop-blur-sm transition hover:scale-105"
+          className="absolute bottom-3 left-3 z-10 rounded-full bg-black/60 p-2"
           aria-label={playing ? "Pause video" : "Play video"}>
-          {playing ? <Pause size={17} fill="currentColor"/> : <Play size={17} fill="currentColor"/>}
+          {playing ? <Pause size={14} fill="currentColor"/> : <Play size={14} fill="currentColor"/>}
         </button>}
-        <button type="button" onClick={() => setMuted(value => !value)} className="absolute bottom-4 right-4 z-20 rounded-full bg-black/65 p-2.5 text-white backdrop-blur-sm" aria-label={muted ? "Unmute" : "Mute"}>
-          {muted ? <VolumeX size={17}/> : <Volume2 size={17}/>}
+        <button type="button" onClick={() => setMuted(value => !value)} className="absolute bottom-3 right-3 z-10 rounded-full bg-black/60 p-2" aria-label={muted ? "Unmute" : "Mute"}>
+          {muted ? <VolumeX size={14}/> : <Volume2 size={14}/>}
         </button>
       </>}
       {previewEnded && post.type === "video" && videoDuration > 30 && <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 bg-black/75 px-5 text-center backdrop-blur-sm">
@@ -374,39 +378,36 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
     </div>
 
     <div className={detail?"carousel-detail-info min-w-0 px-4 pb-5":"contents"}>
-    <div className={detail?"flex min-h-14 items-center gap-4 border-b border-white/10 py-2":"flex flex-wrap items-center gap-3 px-1 pt-3 sm:gap-4"}>
-      <button type="button" aria-label={liked ? "Unlike post" : "Like post"} aria-pressed={liked} disabled={busy} onClick={() => void toggleLike()} className="inline-flex items-center gap-1.5 transition-transform duration-200 hover:scale-105 active:scale-90">
-        <Heart size={26} strokeWidth={1.9} className={liked ? "fill-[#ff325a] text-[#ff325a] goon-feed-liked" : "text-white"}/>{!detail&&<span className="text-[13px] font-semibold tabular-nums">{compact(likes)}</span>}
+    <div className={detail?"flex min-h-14 items-center gap-3 border-b border-white/10 py-2":"flex items-center gap-2 px-2 pt-1 min-[400px]:gap-3 min-[400px]:px-3"}>
+      <button type="button" aria-label={liked?"Unlike post":"Like post"} aria-pressed={liked} disabled={busy} onClick={()=>void toggleLike()} className={action}>
+        <Heart strokeWidth={2} className={liked?"fill-[#ff325a] text-[#ff325a] goon-feed-liked":""}/>{!detail&&compact(likes)}
       </button>
-      <button type="button" aria-label="Comments" onClick={() => setCommentsOpen(true)} className="transition-transform hover:scale-110 active:scale-90"><MessageCircle size={26} strokeWidth={1.9}/></button>
-      <button type="button" aria-label="Share and post options" onClick={() => {setOptionsMode(detail?"share":"options");setOptionsOpen(true);}} className="transition-transform hover:scale-110 active:scale-90"><Send size={25} strokeWidth={1.9}/></button>
-      {post.type === "video" && (
-        <a href={videoPath(post.id,post)} onClick={()=>noteInterest(viewerId,post.id,"open")} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-white/20 bg-white/10 px-3 text-[12px] font-semibold text-white transition hover:bg-white/20" aria-label="Watch full video">
-          Watch full video <ArrowUpRight size={15} aria-hidden="true"/>
-        </a>
-      )}
-      {!detail&&post.type==="carousel"&&<a href={carouselWatchHref(post.id,carouselIndex,carouselSeconds)} onClick={()=>noteInterest(viewerId,post.id,"open")} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-white/20 bg-white/10 px-2.5 text-[11px] font-semibold text-white transition hover:bg-white/20 sm:text-xs" aria-label="Watch everything">Watch everything <ArrowUpRight size={14}/></a>}
-      {detail&&<button type="button" aria-label="Choose carousel items to download" title="Download carousel items" onClick={()=>setDownloadIndex(carouselIndex)} className="transition-transform hover:scale-110 active:scale-90"><Download size={24} strokeWidth={1.9}/></button>}
-      <div className="flex-1"/>
-      <button type="button" aria-label={bookmarked ? "Remove bookmark" : "Bookmark"} aria-pressed={bookmarked} disabled={bookmarkBusy} onClick={() => void toggleBookmark()} className="transition-transform hover:scale-110 active:scale-90">
-        <Bookmark size={26} strokeWidth={1.9} className={bookmarked ? "fill-white" : ""}/>
+      <button type="button" aria-label="Comments" onClick={()=>setCommentsOpen(true)} className={action}><MessageCircle className="-scale-x-100"/>{!detail&&stats&&compact(stats.comments)}</button>
+      <button type="button" aria-label={stats?.reposted?"Undo repost":"Repost"} aria-pressed={!!stats?.reposted} disabled={reposting} onClick={repost} className={action+(stats?.reposted?" text-emerald-400":"")}><Repeat2/>{!detail&&stats&&compact(stats.reposts)}</button>
+      <button type="button" aria-label="Share" onClick={()=>{setOptionsMode("share");setOptionsOpen(true)}} className={action}><Send className="rotate-12"/>{!detail&&stats&&compact(stats.shares)}</button>
+      {detail&&<button type="button" aria-label="Choose carousel items to download" title="Download carousel items" onClick={()=>setDownloadIndex(carouselIndex)}><Download size={24}/></button>}
+      <button type="button" aria-label={bookmarked?"Remove bookmark":"Bookmark"} aria-pressed={bookmarked} disabled={bookmarkBusy} onClick={()=>void toggleBookmark()} className={action+" ml-auto"}>
+        <Bookmark className={bookmarked?"fill-white":""}/>
       </button>
     </div>
-    <div className={detail?"flex flex-wrap items-center gap-4 pt-4 text-sm":"flex items-center gap-4 px-1 pt-2 text-[13px]"}>
-      {detail&&<span className="font-semibold">{compact(likes)} {likes === 1 ? "like" : "likes"}</span>}
+    {notice&&<p className="px-3 text-xs text-blue-200" role="status">{notice}</p>}
+    {detail&&<div className="flex flex-wrap items-center gap-4 pt-4 text-sm">
+      <span className="font-semibold">{compact(likes)} {likes===1?"like":"likes"}</span>
       <span className="inline-flex items-center gap-1.5 text-white/50"><Eye size={15}/> {compact(post.views)} views</span>
-    </div>
-    {(post.description || post.title) && <p className={detail?"break-words whitespace-pre-wrap pt-3 text-sm leading-6 text-white/90":"px-1 pt-1 text-[13px] leading-5 text-white/90"}>
-      <a href={"/" + encodeURIComponent(post.username)} className="mr-2 font-semibold">{post.username}</a>
-      {detail||expandedCaption?(post.description||post.title):(post.description||post.title).slice(0,140)}
-      {!detail&&(post.description||post.title).length>140&&<button type="button" className="ml-1 text-white/50" onClick={()=>setExpandedCaption(v=>!v)}>{expandedCaption?"less":"... more"}</button>}
+    </div>}
+    {caption&&<p className={detail?"break-words whitespace-pre-wrap pt-3 text-sm leading-6":"break-words px-3 pt-0.5 text-[13px] leading-5"}>
+      <a href={profile} className="mr-1.5 inline-flex items-center gap-1 font-bold">{post.username}{post.verified&&<FeedBadge caption/>}</a>
+      {detail||expandedCaption?caption:caption.slice(0,140)}
+      {!detail&&caption.length>140&&<button type="button" className="ml-1 text-white/60" onClick={()=>setExpandedCaption(v=>!v)}>{expandedCaption?"less":"… more"}</button>}
     </p>}
+    {(detail||expandedCaption)&&<>
     {post.hashtags.length > 0 && <div className={detail?"break-words pt-2 text-sm text-[#9bbcff]":"px-1 pt-1 text-[13px] text-[#8da8d2]"}>{post.hashtags.slice(0,8).map((tag,index) => {
       const label = tag.replace(/^#/, "").trim();
       return <a key={tag + index} href={`/explore/niches/${encodeURIComponent(label.toLowerCase().replace(/\s+/g, "-"))}`} className="mr-2 inline-block transition hover:text-white">#{label}</a>;
     })}</div>}
     <button type="button" onClick={() => setCommentsOpen(true)} className={detail?"block py-4 text-left text-sm font-medium text-white/65 hover:text-white":"px-1 pt-2 text-left text-[13px] text-white/50"}>View comments</button>
     <button type="button" onClick={() => setCommentsOpen(true)} className={detail?"flex min-h-12 w-full items-center gap-3 rounded-lg border border-white/15 bg-white/[.035] px-3 text-left text-sm text-white/65 hover:bg-white/5":"block px-1 pt-2 text-left text-[12px] text-white/40"}>{detail&&<MessageCircle size={18}/>}Add a comment...</button>
+    </>}
     </div>
 
 
@@ -450,7 +451,7 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
     </Dialog>}
 
     {detail&&downloadIndex!==null&&<CarouselDownloadDialog items={post.carouselItems||[]} id={post.id} username={post.username} initialIndex={downloadIndex} open onClose={()=>setDownloadIndex(null)}/>}
-    {optionsOpen && <VideoOptionsModal open={optionsOpen} onClose={() => setOptionsOpen(false)} mediaId={post.id} videoUrl={post.src} initialMode={optionsMode} presentation={detail?"carousel":"default"} sharePath={post.type === "video" ? videoPath(post.id,post) : post.type==="carousel"?`/carousel/${post.id}`:`/image/${post.id}`} allowEmbed={post.type === "video"} allowDownload={post.type === "image"} extraActions={detail?<button type="button" onClick={()=>{setOptionsOpen(false);setDownloadIndex(carouselIndex);}} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-4 text-sm hover:bg-white/10"><Download size={23}/>Download carousel items</button>:undefined}/>}
+    {optionsOpen && <VideoOptionsModal onShared={shared} open={optionsOpen} onClose={() => setOptionsOpen(false)} mediaId={post.id} videoUrl={post.src} initialMode={optionsMode} presentation={detail?"carousel":"default"} sharePath={post.type === "video" ? videoPath(post.id,post) : post.type==="carousel"?`/carousel/${post.id}`:`/image/${post.id}`} allowEmbed={post.type === "video"} allowDownload={post.type === "image"} extraActions={detail?<button type="button" onClick={()=>{setOptionsOpen(false);setDownloadIndex(carouselIndex);}} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-4 text-sm hover:bg-white/10"><Download size={23}/>Download carousel items</button>:<a className="flex min-h-12 items-center gap-2 rounded-xl border border-white/10 px-3 text-sm hover:bg-white/5" href={fullPath} onClick={()=>noteInterest(viewerId,post.id,"open")}><ArrowUpRight size={20}/>{post.type==="video"?"Watch full video":post.type==="carousel"?"Watch everything":"View full photo"}<span className="ml-auto text-xs text-white/60">{compact(post.views)} views</span></a>}/>}
   </article>;
 }
 

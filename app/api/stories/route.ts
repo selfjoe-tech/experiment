@@ -1,3 +1,4 @@
+import { cleanHighlightFiles } from "@/lib/server/highlightCleanup";
 import {NextRequest,NextResponse} from "next/server";
 import {createClient} from "@/lib/supabase/server";
 import {getSupabaseAdmin} from "@/lib/supabaseAdmin";
@@ -47,7 +48,7 @@ export async function GET(req:NextRequest){
  if(reference!==null)return storyReference(reference);
  try{const {db,user}=await auth();if(!user)return response({error:"Sign in to view stories."},401);
  const mode=req.nextUrl.searchParams.get("mode");
- if(mode==="rings"){await removeExpired();const {data,error}=await db.rpc("story_rings_v1");if(error)throw error;return response({rings:data||[],viewer:user.id});}
+ if(mode==="rings"){await Promise.allSettled([removeExpired(),cleanHighlightFiles()]);const {data,error}=await db.rpc("story_rings_v1");if(error)throw error;return response({rings:data||[],viewer:user.id});}
  const username=req.nextUrl.searchParams.get("username");const {data:follows,error:fe}=mode==="profile"?{data:[],error:null}:await db.from("follows").select("followee_id").eq("follower_id",user.id).limit(500);if(fe)throw fe;
  const ids=new Set<string>([user.id,...(follows||[]).map(f=>String(f.followee_id))]);
  let selectedId:string|null=null;if(username&&username.length<=100){const {data}=await db.from("profiles").select("id").eq("username",username).maybeSingle();if(data){selectedId=data.id;ids.add(data.id);}}

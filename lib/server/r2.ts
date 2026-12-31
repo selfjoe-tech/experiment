@@ -65,9 +65,9 @@ export function r2KeyFromPublicUrl(value: string): string | null {
 }
 /** AWS Signature V4 for Cloudflare R2's S3 API; no extra runtime packages. */
 export function presignR2({
-  key, method, contentType, expires = 300, isPrivate = false,
+  key, method, contentType, expires = 300, isPrivate = false, copySource,
 }: {
-  key: string; method: R2Method; contentType?: string; expires?: number; isPrivate?: boolean;
+  key: string; method: R2Method; contentType?: string; expires?: number; isPrivate?: boolean; copySource?: string;
 }): string {
   const { account, access, secret, bucket } = credentials(isPrivate);
   if (!Number.isInteger(expires) || expires < 1 || expires > 3600) {
@@ -78,10 +78,14 @@ export function presignR2({
   const scope = date + "/auto/s3/aws4_request";
   const host = account + ".r2.cloudflarestorage.com";
   const uri = "/" + bucket + "/" + checkedKey(key);
-  const headers = contentType
+  let headers = contentType
     ? "content-type:" + contentType + "\nhost:" + host + "\n"
     : "host:" + host + "\n";
-  const signedHeaders = contentType ? "content-type;host" : "host";
+  let signedHeaders = contentType ? "content-type;host" : "host";
+  if (copySource) {
+    headers += "x-amz-copy-source:" + copySource + "\n";
+    signedHeaders += ";x-amz-copy-source";
+  }
   const params: Record<string, string> = {
     "X-Amz-Algorithm": "AWS4-HMAC-SHA256",
     "X-Amz-Credential": access + "/" + scope,
@@ -120,4 +124,13 @@ export async function getR2Object(key: string, isPrivate = false) {
   const result = await fetch(signed, { cache: "no-store" });
   if (!result.ok) throw new Error("R2 read failed: HTTP " + result.status);
   return result;
+}
+
+/** Copy inside the private bucket without routing the media through the app server. */
+export async function copyHighlightMedia(source: string, destination: string) {
+  if (!source.startsWith("stories/") || !destination.startsWith("highlights/")) throw Error("Invalid highlight key");
+  const copySource = "/" + credentials(true).bucket + "/" + checkedKey(source);
+  const url = presignR2({key:destination, method:"PUT", isPrivate:true, copySource});
+  const result = await fetch(url, {method:"PUT", headers:{"x-amz-copy-source":copySource}, cache:"no-store"});
+  if (!result.ok || !(await result.text()).includes("CopyObjectResult")) throw Error("Highlight copy failed");
 }

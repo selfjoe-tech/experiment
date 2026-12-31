@@ -66,7 +66,7 @@ export default function ExploreStream({id, src, schedule, renderTile}: Props) {
       }
       setServing(true);
       return mountWatchAd(target, "explorePreroll", () => {
-        schedule.complete(id, !!playback.started);
+        schedule.complete(id);
         setReleased(true);
       }, playback, () => { playback.started = true; }, true);
     });

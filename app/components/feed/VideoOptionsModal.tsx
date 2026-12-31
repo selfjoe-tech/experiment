@@ -31,6 +31,7 @@ type Props = {
   mediaId: number | string;
   videoUrl?: string; // Used for image downloads; videos have their own download page.
   sharePath?: string;
+  onShared?: () => void;
   allowEmbed?: boolean;
   /** Disable download actions on discovery/feed cards; watch pages remain enabled. */
   allowDownload?: boolean;
@@ -84,6 +85,7 @@ export default function VideoOptionsModal({
   mediaId,
   videoUrl,
   sharePath,
+  onShared,
   allowEmbed = true,
   allowDownload = true,
   initialMode = "options",
@@ -147,6 +149,7 @@ export default function VideoOptionsModal({
   const copyText = async (text: string, kind: "embed" | "share") => {
     try {
       await navigator.clipboard.writeText(text);
+      if (kind === "share") onShared?.();
       setCopied(kind);
       setTimeout(() => setCopied(null), 1500);
     } catch (err) {
@@ -157,6 +160,7 @@ export default function VideoOptionsModal({
   const openExternal = (url: string) => {
     try {
       window.open(url, "_blank", "noopener,noreferrer");
+      onShared?.();
     } catch (e) {
       console.error("openExternal error", e);
     }

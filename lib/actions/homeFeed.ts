@@ -3,7 +3,7 @@
 import { homeViewerState } from "@/lib/homeViewerState";
 import { createClient } from "@/lib/supabase/client";
 import { getUserPreferencesFromCookies } from "@/lib/actions/auth";
-import { randomFeed } from "@/lib/randomFeed";
+import { randomFeed, type PostStats } from "@/lib/randomFeed";
 import { parseCarouselItems, type CarouselItem } from "@/lib/carousels";
 import { normalizePreferences } from "@/lib/actions/mediaFeed";
 
@@ -12,6 +12,8 @@ const supabase = createClient();
 export type HomeFeedMode = "forYou" | "following";
 
 export type HomePost = {
+  stats?: PostStats;
+  repostedBy?: string | null;
   id: number;
   type: "video" | "image" | "carousel";
   carouselItems?: CarouselItem[];
@@ -94,7 +96,7 @@ export async function fetchHomeFeedBatch(options: {
       verified: Boolean(row.owner?.verified),
       likes: Number(row.like_count ?? 0),
       views: Number(row.view_count ?? 0),
-      ...flags(Number(row.id), row.owner?.id),
+      stats:row.stats, repostedBy:row.reposted_by, ...flags(Number(row.id), row.owner?.id),
       createdAt: row.created_at,
       durationSeconds: row.duration_seconds == null ? null : Number(row.duration_seconds),
       hashtags: row.tags ?? [],

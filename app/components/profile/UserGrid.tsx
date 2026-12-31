@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Copy, Loader2, Play } from "lucide-react";
+import { Copy, Loader2, Play, Repeat2 } from "lucide-react";
 import { FullscreenImageOverlay } from "@/app/components/feed/FullscreenImageOverlay";
 import FullscreenVideoOverlay from "@/app/components/feed/FullscreenVideoOverlay";
 import VirtualizedSquareGrid from "@/app/components/media/VirtualizedSquareGrid";
@@ -10,13 +10,14 @@ import { useInView } from "@/app/components/media/useInView";
 import type { SortKey } from "@/app/components/explore/SortDropdown";
 import type { PublicProfile } from "@/lib/seo/public";
 import type { ProfileTab } from "@/lib/profileTopics";
+import { setRepost } from "@/lib/actions/reposts";
 import { profileBatch, type ProfilePost } from "./profileMedia";
 
 type Props = {
   profile: PublicProfile;
   tab: ProfileTab;
   sortBy: SortKey;
-  topic: string;
+  own: boolean;
 };
 function VideoCover({
   src,
@@ -118,9 +119,28 @@ function Tile({ post, open }: { post: ProfilePost; open: () => void }) {
   );
 }
 
-// The parent keys this component by profile, tab, sort and topic. Each instance owns its own cursor.
-export default function UserGrid({ profile, tab, sortBy, topic }: Props) {
-  const [posts, setPosts] = useState<ProfilePost[]>([]);
+// The parent keys this component by profile, tab and sort. Each instance owns its own cursor.
+export default function UserGrid({ profile, tab, sortBy, own }: Props) {
+  const [posts, setPosts] = useState<(ProfilePost & { original?: string })[]>(
+    [],
+  );
+  const [removing, setRemoving] = useState("");
+  const [notice, setNotice] = useState("");
+  async function undo(id: string) {
+    if (removing || !own || !confirm("Remove this repost from your profile?"))
+      return;
+    setRemoving(id);
+    setNotice("");
+    try {
+      await setRepost(Number(id), profile.id, false);
+      setPosts((prev) => prev.filter((p) => p.id !== id));
+      offset.current = Math.max(0, offset.current - 1);
+    } catch {
+      setNotice("Couldn’t remove repost. Try again.");
+    } finally {
+      setRemoving("");
+    }
+  }
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   const [more, setMore] = useState(true);
@@ -143,13 +163,7 @@ export default function UserGrid({ profile, tab, sortBy, topic }: Props) {
     setLoading(true);
     setError(false);
     try {
-      const next = await profileBatch(
-        profile,
-        tab,
-        sortBy,
-        topic,
-        offset.current,
-      );
+      const next = await profileBatch(profile, tab, sortBy, offset.current);
       offset.current = next.offset;
       setMore(next.more);
       setPosts((prev) =>
@@ -163,13 +177,18 @@ export default function UserGrid({ profile, tab, sortBy, topic }: Props) {
       busy.current = false;
       setLoading(false);
     }
-  }, [profile, tab, sortBy, topic, more]);
+  }, [profile, tab, sortBy, more]);
   useEffect(() => {
     if (!selected && !error && !loading && (inView || posts.length === 0))
       void load();
   }, [inView, error, selected, loading, load, posts.length]);
   return (
     <>
+      {notice && (
+        <p role="alert" className="p-2 text-center text-sm">
+          {notice}
+        </p>
+      )}
       {posts.length ? (
         <VirtualizedSquareGrid
           items={posts}
@@ -178,9 +197,36 @@ export default function UserGrid({ profile, tab, sortBy, topic }: Props) {
           aspectRatio={3 / 4}
           getKey={(p) => p.id}
           gridClassName="w-full"
-          renderItem={(post) => (
-            <Tile post={post} open={() => setSelected(post)} />
-          )}
+          renderItem={(post) =>
+            tab !== "repost" ? (
+              <Tile post={post} open={() => setSelected(post)} />
+            ) : (
+              <div className="relative h-full min-w-0">
+                <Tile post={post} open={() => setSelected(post)} />
+                <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/80 to-transparent px-1.5 pb-1 pt-5 text-[11px] sm:px-3 sm:pb-2 sm:text-sm">
+                  {post.original && (
+                    <a
+                      className="truncate font-semibold hover:underline"
+                      href={"/" + encodeURIComponent(post.original)}
+                    >
+                      @{post.original}
+                    </a>
+                  )}
+                  {own && (
+                    <button
+                      type="button"
+                      aria-label="Undo repost"
+                      disabled={!!removing}
+                      onClick={() => undo(post.id)}
+                      className="grid size-8 shrink-0 place-items-center rounded-full bg-black/50 text-emerald-300"
+                    >
+                      <Repeat2 size={18} />
+                    </button>
+                  )}
+                </div>
+              </div>
+            )
+          }
         />
       ) : error ? null : more ? (
         <div className="grid grid-cols-3 gap-px">

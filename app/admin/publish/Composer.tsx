@@ -1,5 +1,6 @@
 "use client";
 
+import ProfileHighlights from "@/app/components/profile/ProfileHighlights";
 import {publishTextStory} from "./actions";
 import {useEffect,useRef,useState} from "react";
 import {CircleDashed,ArrowLeft,ArrowRight,CloudUpload,Layers,Images,Trash2} from "lucide-react";
@@ -168,6 +169,10 @@ export default function Composer({owners,defaultOwner=""}:{owners:Publisher[];de
     }finally{setBusy(false);}
   }
   return <div className="space-y-4">
+    {owners.filter(o=>o.id===defaults.owner).map(o=><section key={o.id} className="rounded-2xl bg-[#0d1013] p-4">
+      <h2 className="font-semibold">Highlights for @{o.username}</h2>
+      <ProfileHighlights username={o.username} admin />
+    </section>)}
     <fieldset disabled={locked||busy} className="min-w-0 space-y-4">
       <section className="space-y-4 rounded-2xl border border-white/10 bg-[#13161c] p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2">
