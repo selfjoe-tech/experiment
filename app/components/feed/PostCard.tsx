@@ -21,7 +21,8 @@ import { useRecommendationWatchTime } from "@/app/hooks/useRecommendationWatchTi
 import { useNearVideoPoster } from "@/app/hooks/useNearVideoPoster";
 import { addCommentForMedia, fetchCommentsForMedia, toggleCommentLikeForMedia, type CommentNode } from "@/lib/actions/comments";
 import { checkMediaBookmarked, toggleMediaBookmark } from "@/lib/actions/bookmarks";
-import {carouselWatchHref,carouselStartIndex} from "@/lib/carouselDownloads";
+import {useHomePreviewLimit} from "./useHomePreviewLimit";
+import {carouselWatchHref,carouselStartIndex,HOME_PREVIEW_SECONDS} from "@/lib/carouselDownloads";
 import CarouselDownloadDialog from "@/app/components/feed/CarouselDownloadDialog";
 import HomeCarousel from "@/app/components/feed/HomeCarousel";
 import VideoOptionsModal from "@/app/components/feed/VideoOptionsModal";
@@ -51,7 +52,8 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
   const {poster,nearby}=useNearVideoPoster(mediaRef,post.type==="video"?post.src:null,post.poster);
   const [muted, setMuted] = useState(true);
   const [playing, setPlaying] = useState(false);
-  const [videoDuration, setVideoDuration] = useState(post.durationSeconds ?? 0);
+  const [videoDuration, setVideoDuration] = useState(0);
+  const [previewSecond, setPreviewSecond] = useState(0);
   const [stats,setStats]=useState(post.stats);
   const [reposting,setReposting]=useState(false);
   const [notice,setNotice]=useState("");
@@ -85,7 +87,8 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
   const [previewEnded, setPreviewEnded] = useState(false);
   const videoAd = useHomeVideoAds(post.id, visible && post.type === "video" && !previewEnded);
   const showVideo = visible && !videoAd.preroll;
-  useRecommendationWatchTime(videoRef,viewerId,post.id,showVideo&&post.type==="video",true);
+  useHomePreviewLimit(videoRef,showVideo&&post.type==="video",post.id,previewEnded,setPreviewEnded);
+  useRecommendationWatchTime(videoRef,viewerId,post.id,showVideo&&!previewEnded&&post.type==="video",true);
   const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [liked, setLiked] = useState(post.likedByMe);
   const [likes, setLikes] = useState(post.likes);
@@ -231,20 +234,6 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
     clickTimer.current = null;
     void toggleLike(true);
   };
-  const timeUpdate = () => {
-    const video = videoRef.current;
-    if (!video) return;
-    const current = Number.isFinite(video.currentTime) ? video.currentTime : 0;
-    const duration = Number.isFinite(video.duration) && video.duration > 0
-      ? video.duration
-      : post.durationSeconds ?? 0;
-    if (duration > 30 && current >= 30) {
-      video.currentTime = 30;
-      video.pause();
-      setPreviewEnded(true);
-    }
-  };
-
   const toggleBookmark = async () => {
     if (!viewerId) { router.push("/auth/login"); return; }
     if (bookmarkBusy) return;
@@ -316,6 +305,9 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
   const ratio=post.width&&post.height?Math.max(.8,Math.min(1.91,post.width/post.height)):post.type==="video"?.8:4/3;
   const profile="/"+encodeURIComponent(post.username);
   const fullPath=post.type==="video"?videoPath(post.id,post):post.type==="carousel"?carouselWatchHref(post.id,carouselIndex,carouselSeconds):"/image/"+post.id;
+  const hasVideo = post.type==="video" || (post.type==="carousel" && post.carouselItems?.[carouselIndex]?.type==="video");
+  const resumeAt = previewEnded ? HOME_PREVIEW_SECONDS : previewSecond;
+  const watchHref = post.type==="video" && resumeAt > 0 ? fullPath+"?s="+resumeAt : fullPath;
   const action="inline-flex h-10 shrink-0 items-center gap-1 text-[12px] font-semibold tabular-nums transition-transform hover:opacity-80 active:scale-95 min-[400px]:gap-1.5 min-[400px]:text-[13px] [&>svg]:size-5 min-[400px]:[&>svg]:size-[23px]";
   const caption=post.description||post.title||"";
   const creator=<header className={detail?"carousel-detail-creator flex min-h-[72px] items-center gap-3 px-4":"absolute inset-x-0 top-0 z-10 flex items-center gap-2 bg-gradient-to-b from-black/60 via-black/25 to-transparent px-3 pb-7 pt-2.5 text-white sm:px-4"}>
@@ -337,12 +329,12 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
     <div ref={mediaRef} className={detail?"carousel-detail-media relative flex w-full items-center justify-center overflow-hidden bg-black":"relative flex max-h-[650px] w-full items-center justify-center overflow-hidden bg-black sm:rounded-t-md"} style={detail?undefined:{aspectRatio:ratio}} onDoubleClick={post.type==="image"?doubleClickVideo:undefined}>
       {!detail&&!videoAd.preroll&&creator}
       {post.type === "carousel" ? <HomeCarousel onVideoPlaying={recordView} items={post.carouselItems||[]} visible={visible} viewerId={viewerId} id={post.id} onLike={()=>void toggleLike(true)} detail={detail} initialIndex={initialCarouselIndex} initialSeconds={initialCarouselSeconds} onIndexChange={setCarouselIndex} onPlaybackChange={detail?undefined:(index,seconds)=>{setCarouselIndex(index);setCarouselSeconds(seconds);}} onDownload={detail?setDownloadIndex:undefined}/> : post.type === "video" ?
-        ((nearby || visible) ? <video ref={videoRef} src={showVideo ? post.src : undefined} poster={poster} loop playsInline muted={muted} preload={showVideo ? "metadata" : "none"}
-          onLoadedMetadata={event => {
-            const duration = event.currentTarget.duration;
-            if (Number.isFinite(duration) && duration > 0) setVideoDuration(duration);
+        ((nearby || visible) ? <video ref={videoRef} src={showVideo ? post.src : undefined} poster={poster} loop={videoDuration>0&&videoDuration<=HOME_PREVIEW_SECONDS} playsInline muted={muted} preload={showVideo ? "metadata" : "none"}
+          onDurationChange={event => setVideoDuration(event.currentTarget.duration)}
+          onTimeUpdate={event => {
+            const time=event.currentTarget.currentTime;
+            if (showVideo && Number.isFinite(time)) setPreviewSecond(Math.min(HOME_PREVIEW_SECONDS, Math.floor(time)));
           }}
-          onTimeUpdate={timeUpdate}
           onPlay={() => { setPlaying(true); }} onPlaying={recordView} onPause={() => setPlaying(false)}
           className="absolute inset-0 h-full w-full cursor-pointer object-cover" aria-label={post.title || "Video post"} /> : <div aria-hidden="true" className="absolute inset-0 bg-[#101114]"/>) :
         <Image src={post.src} alt={post.title || "Image post"} fill sizes="(max-width: 640px) 100vw, 520px" priority={prioritizeImage} className="object-cover" />}
@@ -358,9 +350,9 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
           {muted ? <VolumeX size={14}/> : <Volume2 size={14}/>}
         </button>
       </>}
-      {previewEnded && post.type === "video" && videoDuration > 30 && <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 bg-black/75 px-5 text-center backdrop-blur-sm">
+      {previewEnded && post.type === "video" && <div className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 bg-black/75 px-5 text-center backdrop-blur-sm">
         <h3 className="text-xl font-semibold text-white">Keep watching</h3>
-        <a href={videoPath(post.id,post)+"?s=30"} onClick={()=>noteInterest(viewerId,post.id,"open")} className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-3 text-sm font-semibold text-black transition hover:bg-white/90">
+        <a href={watchHref} onClick={()=>noteInterest(viewerId,post.id,"open")} className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-3 text-sm font-semibold text-black transition hover:bg-white/90">
           Watch full video <ArrowUpRight size={18}/>
         </a>
       </div>}
@@ -377,6 +369,11 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
       </div>}
     </div>
 
+    {!detail && hasVideo && <a href={watchHref} onClick={()=>noteInterest(viewerId,post.id,"open")}
+      className="flex min-h-10 w-full items-center gap-2 bg-[#202940] px-3.5 text-[13px] font-semibold text-[#e1e8ff] transition-colors hover:bg-[#2b3859] focus-visible:outline-2 focus-visible:outline-blue-400">
+      <Play size={14} fill="currentColor" aria-hidden="true"/> Watch full video
+      <ArrowUpRight size={17} className="ml-auto" aria-hidden="true"/>
+    </a>}
     <div className={detail?"carousel-detail-info min-w-0 px-4 pb-5":"contents"}>
     <div className={detail?"flex min-h-14 items-center gap-3 border-b border-white/10 py-2":"flex items-center gap-2 px-2 pt-1 min-[400px]:gap-3 min-[400px]:px-3"}>
       <button type="button" aria-label={liked?"Unlike post":"Like post"} aria-pressed={liked} disabled={busy} onClick={()=>void toggleLike()} className={action}>
@@ -451,7 +448,7 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
     </Dialog>}
 
     {detail&&downloadIndex!==null&&<CarouselDownloadDialog items={post.carouselItems||[]} id={post.id} username={post.username} initialIndex={downloadIndex} open onClose={()=>setDownloadIndex(null)}/>}
-    {optionsOpen && <VideoOptionsModal onShared={shared} open={optionsOpen} onClose={() => setOptionsOpen(false)} mediaId={post.id} videoUrl={post.src} initialMode={optionsMode} presentation={detail?"carousel":"default"} sharePath={post.type === "video" ? videoPath(post.id,post) : post.type==="carousel"?`/carousel/${post.id}`:`/image/${post.id}`} allowEmbed={post.type === "video"} allowDownload={post.type === "image"} extraActions={detail?<button type="button" onClick={()=>{setOptionsOpen(false);setDownloadIndex(carouselIndex);}} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-4 text-sm hover:bg-white/10"><Download size={23}/>Download carousel items</button>:<a className="flex min-h-12 items-center gap-2 rounded-xl border border-white/10 px-3 text-sm hover:bg-white/5" href={fullPath} onClick={()=>noteInterest(viewerId,post.id,"open")}><ArrowUpRight size={20}/>{post.type==="video"?"Watch full video":post.type==="carousel"?"Watch everything":"View full photo"}<span className="ml-auto text-xs text-white/60">{compact(post.views)} views</span></a>}/>}
+    {optionsOpen && <VideoOptionsModal onShared={shared} open={optionsOpen} onClose={() => setOptionsOpen(false)} mediaId={post.id} videoUrl={post.src} initialMode={optionsMode} presentation={detail?"carousel":"default"} sharePath={post.type === "video" ? videoPath(post.id,post) : post.type==="carousel"?`/carousel/${post.id}`:`/image/${post.id}`} allowEmbed={post.type === "video"} allowDownload={post.type === "image"} extraActions={detail?<button type="button" onClick={()=>{setOptionsOpen(false);setDownloadIndex(carouselIndex);}} className="flex min-h-12 w-full items-center gap-3 rounded-lg px-4 text-sm hover:bg-white/10"><Download size={23}/>Download carousel items</button>:<a className="flex min-h-12 items-center gap-2 rounded-xl border border-white/10 px-3 text-sm hover:bg-white/5" href={watchHref} onClick={()=>noteInterest(viewerId,post.id,"open")}><ArrowUpRight size={20}/>{post.type==="video"?"Watch full video":post.type==="carousel"?"Watch everything":"View full photo"}<span className="ml-auto text-xs text-white/60">{compact(post.views)} views</span></a>}/>}
   </article>;
 }
 

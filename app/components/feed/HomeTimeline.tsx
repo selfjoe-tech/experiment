@@ -138,7 +138,7 @@ export default function HomeTimeline({ initial }: { initial?: { posts: HomePost[
               <h2 className="text-lg font-semibold">See posts from people you follow</h2><p className="mt-2 text-sm text-white/50">Log in to view your following feed.</p>
               <a href="/auth/login" className="mt-6 inline-block rounded-lg bg-[#8ea4ff] px-5 py-2.5 text-sm font-semibold text-black">Log in</a>
             </div> : null}
-            <div className="home-post-list" hidden={mode === "following" && !viewerId && viewerLoaded}>
+            <div className="home-post-list [&>article]:mb-5 sm:[&>article]:mb-7" hidden={mode === "following" && !viewerId && viewerLoaded}>
               <HomeAdContext.Provider value={adFree?null:adSession}>
                 <HomeFeedRows posts={posts} viewerId={viewerId}/>
               </HomeAdContext.Provider>
