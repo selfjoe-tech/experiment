@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { getRoom, roomUrl } from "@/lib/communities";
+import { artUrl, getRoom, roomUrl } from "@/lib/communities";
 import { SITE, BRAND, DEFAULT_IMAGE } from "@/lib/seo/metadata";
 import Room from "../Room";
 
@@ -16,7 +16,11 @@ export async function generateMetadata({ params }: Params) {
   const { room } = await loadRoom((await params).slug);
   const description = room.description.slice(0, 180) || "Browse community posts and join members in chat.";
   const url = SITE + roomUrl(room.slug);
-  const preview = { title: room.name + " | " + BRAND, description, images: [DEFAULT_IMAGE] };
+  const preview = {
+    title: room.name + " | " + BRAND,
+    description,
+    images: [artUrl(room.slug, "icon", room.icon_id) ?? DEFAULT_IMAGE],
+  };
   return {
     title: room.name,
     description,

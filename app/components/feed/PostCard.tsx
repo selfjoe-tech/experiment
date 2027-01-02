@@ -42,7 +42,7 @@ function commentTotal(comments: CommentNode[]): number {
   return comments.reduce((count, node) => count + 1 + commentTotal(node.replies ?? []), 0);
 }
 
-function PostCard({ post, viewerId, prioritizeImage = false, presentation = "feed", initialCarouselIndex=0, initialCarouselSeconds=0 }: { post: HomePost; viewerId: string | null; prioritizeImage?: boolean; presentation?: "feed" | "carousel-detail"; initialCarouselIndex?:number; initialCarouselSeconds?:number }) {
+function PostCard({ post, viewerId, forum, prioritizeImage = false, presentation = "feed", initialCarouselIndex=0, initialCarouselSeconds=0 }: { post: HomePost; forum?:{votes: React.ReactNode; labels:React.ReactNode}; viewerId: string | null; prioritizeImage?: boolean; presentation?: "feed" | "carousel-detail"; initialCarouselIndex?:number; initialCarouselSeconds?:number }) {
   const router = useRouter();
   const detail = presentation === "carousel-detail" && post.type === "carousel";
   const mediaRef = useRef<HTMLDivElement>(null);
@@ -311,7 +311,7 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
   const watchHref = post.type==="video" && resumeAt > 0 ? fullPath+"?s="+resumeAt : fullPath;
   const action="inline-flex h-10 shrink-0 items-center gap-1 text-[12px] font-semibold tabular-nums transition-transform hover:opacity-80 active:scale-95 min-[400px]:gap-1.5 min-[400px]:text-[13px] [&>svg]:size-5 min-[400px]:[&>svg]:size-[23px]";
   const caption=post.description||post.title||"";
-  const creator=<header className={detail?"carousel-detail-creator flex min-h-[72px] items-center gap-3 px-4":"absolute inset-x-0 top-0 z-10 flex items-center gap-2 bg-gradient-to-b from-black/60 via-black/25 to-transparent px-3 pb-7 pt-2.5 text-white sm:px-4"}>
+  const creator=<header className={forum?"post-author":detail?"carousel-detail-creator flex min-h-[72px] items-center gap-3 px-4":"absolute inset-x-0 top-0 z-10 flex items-center gap-2 bg-gradient-to-b from-black/60 via-black/25 to-transparent px-3 pb-7 pt-2.5 text-white sm:px-4"}>
     <StoryAvatar username={post.username} src={post.avatar} ownerId={post.ownerId} size={detail?44:32}/>
     <div className="min-w-0 flex-1 text-[13px] leading-4 drop-shadow">
       <div className="flex items-center gap-1">
@@ -325,11 +325,16 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
     <button type="button" aria-label="Post options" onClick={()=>{setOptionsMode("options");setOptionsOpen(true)}} className="grid size-8 place-items-center"><Ellipsis size={20}/></button>
   </header>;
 
-  return <article className={detail?"carousel-detail-post mx-auto w-full max-w-[1050px] text-white":"w-full border-b border-white/10 bg-[#0d1013] pb-3 pt-2 text-white"}>
+  return <article className={forum?"community-post":detail?"carousel-detail-post mx-auto w-full max-w-[1050px] text-white":"w-full border-b border-white/10 bg-[#0d1013] pb-3 pt-2 text-white"}>
     {post.community&&<CommunityLink room={post.community}/>}
-    {detail&&creator}
-    <div ref={mediaRef} className={detail?"carousel-detail-media relative flex w-full items-center justify-center overflow-hidden bg-black":"relative flex max-h-[650px] w-full items-center justify-center overflow-hidden bg-black sm:rounded-t-md"} style={detail?undefined:{aspectRatio:ratio}} onDoubleClick={post.type==="image"?doubleClickVideo:undefined}>
-      {!detail&&!videoAd.preroll&&creator}
+    {(detail||forum)&&creator}
+    {forum&&<>
+      {caption&&<div className="post-heading">{expandedCaption?caption:caption.slice(0,180)}
+      {caption.length>180&&<button className="ml-1 text-sm text-blue-300" onClick={()=>setExpandedCaption(v=>!v)}>{expandedCaption?"Show less":"… more"}</button>}</div>}
+      {forum.labels}
+    </>}
+    <div ref={mediaRef} className={forum?"forum-media relative flex w-full max-h-[620px] items-center justify-center overflow-hidden rounded-2xl bg-black":detail?"carousel-detail-media relative flex w-full items-center justify-center overflow-hidden bg-black":"relative flex max-h-[650px] w-full items-center justify-center overflow-hidden bg-black sm:rounded-t-md"} style={detail?undefined:{aspectRatio:ratio}} onDoubleClick={post.type==="image"?doubleClickVideo:undefined}>
+      {!forum&&!detail&&!videoAd.preroll&&creator}
       {post.type === "carousel" ? <HomeCarousel onVideoPlaying={recordView} items={post.carouselItems||[]} visible={visible} viewerId={viewerId} id={post.id} onLike={()=>void toggleLike(true)} detail={detail} initialIndex={initialCarouselIndex} initialSeconds={initialCarouselSeconds} onIndexChange={setCarouselIndex} onPlaybackChange={detail?undefined:(index,seconds)=>{setCarouselIndex(index);setCarouselSeconds(seconds);}} onDownload={detail?setDownloadIndex:undefined}/> : post.type === "video" ?
         ((nearby || visible) ? <video ref={videoRef} src={showVideo ? post.src : undefined} poster={poster} loop={videoDuration>0&&videoDuration<=HOME_PREVIEW_SECONDS} playsInline muted={muted} preload={showVideo ? "metadata" : "none"}
           onDurationChange={event => setVideoDuration(event.currentTarget.duration)}
@@ -338,8 +343,8 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
             if (showVideo && Number.isFinite(time)) setPreviewSecond(Math.min(HOME_PREVIEW_SECONDS, Math.floor(time)));
           }}
           onPlay={() => { setPlaying(true); }} onPlaying={recordView} onPause={() => setPlaying(false)}
-          className="absolute inset-0 h-full w-full cursor-pointer object-cover" aria-label={post.title || "Video post"} /> : <div aria-hidden="true" className="absolute inset-0 bg-[#101114]"/>) :
-        <Image src={post.src} alt={post.title || "Image post"} fill sizes="(max-width: 640px) 100vw, 520px" priority={prioritizeImage} className="object-cover" />}
+          className={"absolute inset-0 h-full w-full cursor-pointer "+(forum?"object-contain":"object-cover")} aria-label={post.title || "Video post"} /> : <div aria-hidden="true" className="absolute inset-0 bg-[#101114]"/>) :
+        <Image src={post.src} alt={post.title || "Image post"} fill sizes="(max-width: 640px) 100vw, 520px" priority={prioritizeImage} className={forum?"object-contain":"object-cover"} />}
       {videoAd.overlay}
       {post.type === "video" && !videoAd.preroll && <>
         <button type="button" onClick={clickVideo} aria-label={playing ? "Pause video; double click to like" : "Play video; double click to like"} className="absolute inset-0 z-[5] touch-manipulation cursor-pointer bg-transparent focus-visible:outline-2 focus-visible:outline-white"/>
@@ -377,7 +382,8 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
       <ArrowUpRight size={17} className="ml-auto" aria-hidden="true"/>
     </a>}
     <div className={detail?"carousel-detail-info min-w-0 px-4 pb-5":"contents"}>
-    <div className={detail?"flex min-h-14 items-center gap-3 border-b border-white/10 py-2":"flex items-center gap-2 px-2 pt-1 min-[400px]:gap-3 min-[400px]:px-3"}>
+    <div className={forum?"forum-actions":detail?"flex min-h-14 items-center gap-3 border-b border-white/10 py-2":"flex items-center gap-2 px-2 pt-1 min-[400px]:gap-3 min-[400px]:px-3"}>
+      {forum?.votes}
       <button type="button" aria-label={liked?"Unlike post":"Like post"} aria-pressed={liked} disabled={busy} onClick={()=>void toggleLike()} className={action}>
         <Heart strokeWidth={2} className={liked?"fill-[#ff325a] text-[#ff325a] goon-feed-liked":""}/>{!detail&&compact(likes)}
       </button>
@@ -394,7 +400,7 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
       <span className="font-semibold">{compact(likes)} {likes===1?"like":"likes"}</span>
       <span className="inline-flex items-center gap-1.5 text-white/50"><Eye size={15}/> {compact(post.views)} views</span>
     </div>}
-    {caption&&<p className={detail?"break-words whitespace-pre-wrap pt-3 text-sm leading-6":"break-words px-3 pt-0.5 text-[13px] leading-5"}>
+    {!forum&&caption&&<p className={detail?"break-words whitespace-pre-wrap pt-3 text-sm leading-6":"break-words px-3 pt-0.5 text-[13px] leading-5"}>
       <a href={profile} className="mr-1.5 inline-flex items-center gap-1 font-bold">{post.username}{post.verified&&<FeedBadge caption/>}</a>
       {detail||expandedCaption?caption:caption.slice(0,140)}
       {!detail&&caption.length>140&&<button type="button" className="ml-1 text-white/60" onClick={()=>setExpandedCaption(v=>!v)}>{expandedCaption?"less":"… more"}</button>}

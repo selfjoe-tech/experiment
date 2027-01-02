@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { ArrowUp, ArrowDown, Flag, Pin, Trash2 } from "lucide-react";
+import { ArrowUp, ArrowDown, Flag, Pin, Trash2, ChevronDown, ListFilter } from "lucide-react";
 import { active, staff, canPost } from "@/lib/communities";
 import { createClient } from "@/lib/supabase/client";
 import { homeViewerState } from "@/lib/homeViewerState";
@@ -76,30 +76,35 @@ async function fetchPosts(slug: string, viewer: string | null, top: boolean, fla
     }),
   };
 }
-export default function Posts(props: RoomProps) {
+export default function Posts(props: RoomProps & { flair: string; filter: (value: string) => void }) {
   const [top, sort] = useState(false);
-  const [flair, filter] = useState("");
+  const { flair, filter } = props;
   const [version, refresh] = useState(0);
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        {["New", "Top"].map((name, i) => (
-          <button key={name} className={"btn " + (top === !!i ? "selected" : "")} onClick={() => sort(!!i)}>
-            {name}
-          </button>
-        ))}
-        {!!props.room.flairs.length && (
+      <div className="feed-sort">
+        <label>
           <select
-            className="btn ml-auto max-w-[49%] truncate"
-            aria-label="Filter by flair"
-            value={flair}
-            onChange={(e) => filter(e.target.value)}
+            aria-label="Sort posts"
+            value={top ? "top" : "new"}
+            onChange={(e) => sort(e.target.value === "top")}
           >
-            <option value="">All flair</option>
-            {props.room.flairs.map((label) => (
-              <option key={label}>{label}</option>
-            ))}
+            <option value="new">New</option>
+            <option value="top">Top</option>
           </select>
+          <ChevronDown size={16} />
+        </label>
+        {!!props.room.flairs.length && (
+          <label>
+            <ListFilter size={16} />
+            <select aria-label="Filter by flair" value={flair} onChange={(e) => filter(e.target.value)}>
+              <option value="">All flair</option>
+              {props.room.flairs.map((label) => (
+                <option key={label}>{label}</option>
+              ))}
+            </select>
+            <ChevronDown size={16} />
+          </label>
         )}
       </div>
       <Timeline
@@ -148,13 +153,30 @@ function Timeline({
   return (
     <>
       {entries.map((entry) => (
-        <section
+        <PostCard
           key={entry.post.id}
-          className="mb-5 overflow-hidden rounded-xl border border-white/10 bg-[#0d1013]"
-        >
-          <Controls entry={entry} slug={room.slug} role={role} refresh={refresh} filter={filter} />
-          <PostCard post={entry.post} viewerId={viewerId} />
-        </section>
+          post={entry.post}
+          viewerId={viewerId}
+          forum={{
+            labels: (
+              <div className="post-labels">
+                {entry.pinned && (
+                  <span className="pinned">
+                    <Pin size={13} />
+                    Pinned
+                  </span>
+                )}
+                {entry.flair && (
+                  <button className="flair" onClick={() => filter(entry.flair!)}>
+                    {entry.flair}
+                  </button>
+                )}
+                <Controls entry={entry} slug={room.slug} role={role} refresh={refresh} />
+              </div>
+            ),
+            votes: <Votes entry={entry} slug={room.slug} role={role} />,
+          }}
+        />
       ))}
       {status === "error" ? (
         <button className="btn" onClick={refresh}>
@@ -163,7 +185,7 @@ function Timeline({
       ) : status === "loading" ? (
         <p role="status">Loading posts…</p>
       ) : !entries.length ? (
-        <div className="panel text-center">
+        <div className="empty">
           <h2 className="font-semibold">{flair ? "No posts with this flair" : "No posts yet"}</h2>
           {canPost(role, room) && (
             <a className="btn primary mt-3" href={"/upload?community=" + room.slug}>
@@ -192,20 +214,80 @@ function Controls({
   slug,
   role,
   refresh,
-  filter,
 }: {
   entry: Entry;
   slug: string;
   role: RoomProps["role"];
   refresh: () => void;
-  filter: (s: string) => void;
 }) {
-  const { run, busy, feedback } = useAction();
-  const [vote, set] = useState(entry.vote);
+  const { run, busy, feedback, confirmAction } = useAction();
+
   const [reported, report] = useState(false);
   const id = entry.post.id;
   return (
-    <div className="tools px-2 pt-2">
+    <div className="tools ml-auto">
+      {staff(role) ? (
+        <>
+          <button
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                await act(slug, entry.pinned ? "unpin" : "pin", { id });
+                refresh();
+              })
+            }
+          >
+            {entry.pinned ? "Unpin" : "Pin"}
+          </button>
+          <button
+            disabled={busy}
+            aria-label="Remove from community"
+            onClick={async () => {
+              if (
+                await confirmAction(
+                  "Remove this post from the community? The creator’s original will stay public.",
+                  "Remove post",
+                )
+              )
+                void run(async () => {
+                  await act(slug, "remove", { id });
+                  refresh();
+                });
+            }}
+          >
+            <Trash2 size={15} />
+          </button>
+        </>
+      ) : (
+        active(role) && (
+          <button
+            disabled={busy || reported}
+            aria-label="Report to moderators"
+            onClick={async () => {
+              const body = await confirmAction("Which community rule does this break?", "Send report", true);
+              if (body)
+                void run(async () => {
+                  await act(slug, "report_post", { id, body: body.slice(0, 300) });
+                  report(true);
+                });
+            }}
+          >
+            {reported ? "Reported" : <Flag size={15} />}
+          </button>
+        )
+      )}
+      {feedback}
+    </div>
+  );
+}
+
+function Votes({ entry, slug, role }: { entry: Entry; slug: string; role: RoomProps["role"] }) {
+  const { run, busy, feedback } = useAction();
+  const id = entry.post.id;
+  const [vote, set] = useState(entry.vote);
+  return (
+    <div className="votes" data-vote={vote}>
+      {" "}
       {active(role) ? (
         <>
           {[1, -1].map((value) => (
@@ -235,58 +317,6 @@ function Controls({
         </>
       ) : (
         <span className="px-2">{entry.score} points</span>
-      )}
-      {entry.pinned && <Pin size={15} aria-label="Pinned" className="text-blue-300" />}
-      {entry.flair && (
-        <button className="max-w-full bg-blue-400/10 text-blue-200" onClick={() => filter(entry.flair!)}>
-          {entry.flair}
-        </button>
-      )}
-      <span className="grow" />
-      {staff(role) ? (
-        <>
-          <button
-            disabled={busy}
-            onClick={() =>
-              void run(async () => {
-                await act(slug, entry.pinned ? "unpin" : "pin", { id });
-                refresh();
-              })
-            }
-          >
-            {entry.pinned ? "Unpin" : "Pin"}
-          </button>
-          <button
-            disabled={busy}
-            aria-label="Remove from community"
-            onClick={() => {
-              if (confirm("Remove this post from the community? The creator’s original will stay public."))
-                void run(async () => {
-                  await act(slug, "remove", { id });
-                  refresh();
-                });
-            }}
-          >
-            <Trash2 size={15} />
-          </button>
-        </>
-      ) : (
-        active(role) && (
-          <button
-            disabled={busy || reported}
-            aria-label="Report to moderators"
-            onClick={() => {
-              const body = prompt("Which community rule does this break?")?.trim();
-              if (body)
-                void run(async () => {
-                  await act(slug, "report_post", { id, body: body.slice(0, 300) });
-                  report(true);
-                });
-            }}
-          >
-            {reported ? "Reported" : <Flag size={15} />}
-          </button>
-        )
       )}
       {feedback}
     </div>

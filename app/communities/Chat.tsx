@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, useRef, useCallback } from "react";
+import Image from "next/image";
 import { Hash, Send, Trash2, Flag } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { staff } from "@/lib/communities";
@@ -12,7 +13,7 @@ type Message = {
   author_id: string;
   body: string | null;
   created_at: string;
-  author: { username: string } | null;
+  author: { username: string; avatar_url: string | null } | null;
 };
 export default function Chat(props: Props) {
   const [channel, switchTo] = useState("general");
@@ -50,7 +51,7 @@ function Channel({ room, viewerId, role, channel }: Props & { channel: string })
   const [error, fail] = useState(false);
   const [limit, more] = useState(50);
   const [older, hasOlder] = useState(false);
-  const { run, busy, feedback } = useAction();
+  const { run, busy, feedback, confirmAction } = useAction();
   const log = useRef<HTMLDivElement>(null);
   const scroll = useRef(true);
   const sequence = useRef(0);
@@ -58,7 +59,7 @@ function Channel({ room, viewerId, role, channel }: Props & { channel: string })
     const version = ++sequence.current;
     const { data, error } = await createClient()
       .from("community_messages")
-      .select("id,body,author_id,created_at,author:profiles(username)")
+      .select("id,body,author_id,created_at,author:profiles(username,avatar_url)")
       .eq("slug", slug)
       .eq("channel", channel)
       .order("id", { ascending: false })
@@ -137,7 +138,15 @@ function Channel({ room, viewerId, role, channel }: Props & { channel: string })
           </button>
         )}
         {rows?.map((row) => (
-          <div key={row.id} className="line flex items-start gap-2">
+          <div key={row.id} className="message flex items-start gap-3">
+            <Image
+              src={row.author?.avatar_url || "/avatar-placeholder.png"}
+              unoptimized
+              alt=""
+              className="size-8 shrink-0 rounded-full object-cover"
+              width={32}
+              height={32}
+            />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <a
@@ -169,8 +178,8 @@ function Channel({ room, viewerId, role, channel }: Props & { channel: string })
                   <button
                     aria-label="Delete message"
                     disabled={busy}
-                    onClick={() => {
-                      if (confirm("Remove this message for everyone?"))
+                    onClick={async () => {
+                      if (await confirmAction("Remove this message for everyone?", "Delete message"))
                         void run(async () => {
                           await act(slug, "delete_message", { id: row.id });
                           await load();
@@ -183,8 +192,12 @@ function Channel({ room, viewerId, role, channel }: Props & { channel: string })
                   <button
                     disabled={busy || reported.includes(row.id)}
                     aria-label="Report message"
-                    onClick={() => {
-                      const body = prompt("Why are you reporting this message?")?.trim();
+                    onClick={async () => {
+                      const body = await confirmAction(
+                        "Why are you reporting this message?",
+                        "Send report",
+                        true,
+                      );
                       if (body)
                         void run(async () => {
                           await act(slug, "report_message", { id: row.id, body: body.slice(0, 300) });

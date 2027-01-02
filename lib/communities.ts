@@ -2,6 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type Community = {
   slug: string;
+  icon_id: string | null;
+  banner_id: string | null;
   name: string;
   description: string;
   rules: string;
@@ -10,7 +12,10 @@ export type Community = {
   restricted: boolean;
   created_at: string;
 };
-export type CommunityRef = Pick<Community, "slug" | "name"> & { flair: string | null; pinned: boolean };
+export type CommunityRef = Pick<Community, "slug" | "name" | "icon_id"> & {
+  flair: string | null;
+  pinned: boolean;
+};
 export type Role = "owner" | "moderator" | "member" | "banned" | null;
 export type Destination = { slug: string; flair: string | null };
 export const staff = (role: Role) => role === "owner" || role === "moderator";
@@ -35,4 +40,12 @@ export async function getRoom(db: SupabaseClient, slug: string) {
     : null;
   if (membership?.error) throw membership.error;
   return { room: result.data, viewerId, role: (membership?.data?.role ?? null) as Role };
+}
+
+export type Artwork = "icon" | "banner";
+export const artSize = { icon: [384, 384], banner: [1920, 320] } as const;
+export const artKey = (slug: string, kind: Artwork, id: string) => `communities/${slug}/${kind}/${id}.webp`;
+export function artUrl(slug: string, kind: Artwork, id?: string | null) {
+  const base = process.env.NEXT_PUBLIC_R2_PUBLIC_URL?.replace(/\/$/, "") || "https://media.goongram.com";
+  return id ? base + "/" + artKey(slug, kind, id) : undefined;
 }

@@ -37,6 +37,7 @@ type PostFlow =
   | { kind: "images"; images: ImageSelection }
   | null;
 
+import CommunityAvatar from "@/app/components/feed/CommunityAvatar";
 import {roomUrl,type Community} from "@/lib/communities";
 export default function UploadPage({room}:{room?:Community}) {
   const [flair,setFlair]=useState("");
@@ -389,10 +390,10 @@ export default function UploadPage({room}:{room?:Community}) {
       </header>
 
       <div className="mx-auto max-w-[680px] px-4 py-6">
-        {room?<section className="mb-6 space-y-3 rounded-xl border border-blue-400/20 bg-blue-500/10 p-4">
-          <h2 className="break-words font-bold">Posting to {room.name}</h2>
+        {room?<section className="mb-6 space-y-3 border-b border-white/15 pb-5">
+          <h2 className="flex items-center gap-2 break-words font-bold"><CommunityAvatar room={room}/>Posting to {room.name}</h2>
           <p className="text-sm text-white/75">Public post. Videos may also appear in Reels.</p>
-          {room.rules&&<p className="whitespace-pre-wrap break-words text-sm">{room.rules}</p>}
+          {room.rules&&<details><summary className="cursor-pointer text-sm font-semibold">Community rules</summary><p className="mt-2 whitespace-pre-wrap break-words text-sm text-white/75">{room.rules}</p></details>}
           {!!room.flairs.length&&<select aria-label="Post flair" value={flair} onChange={e=>setFlair(e.target.value)} className="w-full rounded-lg bg-zinc-900 p-3"><option value="">No flair</option>{room.flairs.map(label=><option key={label}>{label}</option>)}</select>}
         </section>:<div className="mb-6 grid grid-cols-2 gap-2 rounded-xl border border-white/10 p-1 text-sm font-semibold"><button className="rounded-lg bg-white/10 py-2.5" type="button">Post</button><button type="button" onClick={()=>setStoryMode(true)} className="rounded-lg py-2.5 hover:bg-white/10">Story</button></div>}
         <p className="text-center text-white/90 text-base mb-6">
