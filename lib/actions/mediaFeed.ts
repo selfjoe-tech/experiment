@@ -104,10 +104,10 @@ export function buildPublicUrl(path: string): string {
 export async function fetchRandomReels(limit: number, excludeIds: number[], following: boolean): Promise<Video[]> {
   const preferences = following ? [] : await getEffectivePreferences();
   const rows = await randomFeed(supabase, preferences, following, true, excludeIds, limit);
-  return rows.map(row => {
+  return rows.filter(row => row.media_type === "video").map(row => {
     const owner = row.owner;
     return {
-      id: String(row.id), mediaId: Number(row.id), createdAt: row.created_at, src: buildPublicUrl(row.storage_path),
+      community:row.community, id: String(row.id), mediaId: Number(row.id), createdAt: row.created_at, src: buildPublicUrl(row.storage_path),
       title: row.title ?? "", description: row.description ?? "", username: owner?.username ?? "unknown",
       avatar: owner?.avatar_url ?? "/avatar-placeholder.png", likes: Number(row.like_count ?? 0),
       views: Number(row.view_count ?? 0), hashtags: row.tags ?? [], verified: Boolean(owner?.verified),

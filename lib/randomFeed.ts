@@ -4,6 +4,7 @@ export type PostStats = {comments:number; reposts:number; reposted:boolean; shar
 type FeedRows = Array<{
   id: number;
   media_type: string;
+  community?: import("@/lib/communities").CommunityRef | null;
   stats?: PostStats;
   reposted_by?: string | null;
   carousel_items: unknown;

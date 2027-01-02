@@ -5,6 +5,7 @@ export type FeedTab = "trending" | "following" | "new" | "forYou";
 export type Video = {
   id: string;
   mediaId: number;
+  community?: import("@/lib/communities").CommunityRef | null;
   createdAt?: string | null;
   src: string;
   poster?: string;

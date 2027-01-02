@@ -1,4 +1,5 @@
 "use client";
+import CommunityLink from "./CommunityLink";
 import RotateVideo from "./RotateVideo";
 import {videoPath} from "../../../lib/videoPath";
 import {AdFullscreenButton} from "../ads/AdFullscreenButton";
@@ -845,6 +846,7 @@ useEffect(() => {
 
       {/* Creator and caption remain readable above the media gradient. */}
       <div className={`goongram-video-caption reels-caption pointer-events-none absolute inset-x-3 z-30 space-y-3 pr-[72px] text-white sm:left-6 ${fillContainer ? "bottom-[calc(72px+env(safe-area-inset-bottom))] lg:bottom-3" : "bottom-3"}`}>
+        {!isSponsored && video.community && <CommunityLink room={video.community} reel/>}
         <div className="reels-creator flex flex-wrap items-center gap-2">
           <div className="flex min-w-0 max-w-full items-center gap-2">
           <StoryAvatar username={video.username} src={video.avatar} ownerId={video.ownerId} size={40}/>
