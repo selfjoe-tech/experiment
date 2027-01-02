@@ -16,8 +16,14 @@ type Message = {
 };
 export default function Chat(props: Props) {
   const [channel, switchTo] = useState("general");
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (window.matchMedia("(max-width: 1023px)").matches) {
+      panel.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, []);
   return (
-    <div className="panel">
+    <div className="panel group-chat" ref={panel}>
       <nav aria-label="Chat channels" className="mb-3 flex flex-wrap gap-1">
         {["general", "media", "off-topic"].map((name) => (
           <button
@@ -209,7 +215,7 @@ function Channel({ room, viewerId, role, channel }: Props & { channel: string })
       )}
       {feedback}
       <form
-        className="mt-3 flex items-center gap-2"
+        className="chat-composer mt-3 flex items-center gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           if (!draft.trim()) return;
