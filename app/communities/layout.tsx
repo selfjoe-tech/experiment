@@ -7,10 +7,10 @@ export const metadata = {
 };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-dvh bg-[#090b0e] text-white">
+    <div className="min-h-dvh bg-[#0e1113] text-white">
       <DesktopNavigation />
       <MobileNavigation />
-      <main className="groups-page mx-auto max-w-[1120px] px-3 pb-28 pt-[74px] sm:px-6 lg:pl-28 lg:pt-9">
+      <main className="groups-page mx-auto max-w-[1180px] px-3 pb-28 pt-[74px] sm:px-6 lg:pl-28 lg:pt-5">
         {children}
       </main>
     </div>

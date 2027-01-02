@@ -22,7 +22,7 @@ export default function Moderation({ room, role }: RoomProps) {
   const [version, refresh] = useState(0);
   const [page, next] = useState(0);
   const [status, update] = useState("loading");
-  const { run, feedback, busy } = useAction();
+  const { run, feedback, busy, confirmAction } = useAction();
   const router = useRouter();
   const slug = room.slug;
   useEffect(() => {
@@ -58,8 +58,25 @@ export default function Moderation({ room, role }: RoomProps) {
       current = false;
     };
   }, [slug, page, version]);
-  function handle(action: string, payload: object, warning?: string) {
-    if (warning && !confirm(warning)) return;
+  async function handle(action: string, payload: object, warning?: string) {
+    if (
+      warning &&
+      !(await confirmAction(
+        warning,
+        action === "delete_message"
+          ? "Delete message"
+          : action === "remove"
+            ? "Remove post"
+            : action === "promote"
+              ? "Make moderator"
+              : action === "demote"
+                ? "Remove moderator"
+                : action === "ban"
+                  ? "Ban member"
+                  : "Unban member",
+      ))
+    )
+      return;
     void run(async () => {
       await act(slug, action, payload);
       refresh((n) => n + 1);
@@ -74,10 +91,10 @@ export default function Moderation({ room, role }: RoomProps) {
       </button>
     );
   return (
-    <div className="space-y-4">
+    <div className="mod-view">
       {feedback}
-      <section className="panel">
-        <h2 className="mb-2 font-bold">Reports</h2>
+      <section className="mod-group">
+        <h2 className="mb-2 font-bold">Mod queue</h2>
         {!queue.length && <p className="quiet">No outstanding reports.</p>}
         {queue.map((r) => (
           <div key={r.id} className="line text-sm">
@@ -123,7 +140,7 @@ export default function Moderation({ room, role }: RoomProps) {
           </div>
         ))}
       </section>
-      <section className="panel">
+      <section className="mod-group">
         <h2 className="font-bold">Members & bans</h2>
         {members.slice(0, 25).map((m) => (
           <div className="line flex flex-wrap items-center justify-between gap-1" key={m.user_id}>
