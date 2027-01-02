@@ -13,6 +13,7 @@ export type HomeFeedMode = "forYou" | "following";
 
 export type HomePost = {
   stats?: PostStats;
+  community?: import("@/lib/communities").CommunityRef | null;
   repostedBy?: string | null;
   id: number;
   type: "video" | "image" | "carousel";
@@ -96,7 +97,7 @@ export async function fetchHomeFeedBatch(options: {
       verified: Boolean(row.owner?.verified),
       likes: Number(row.like_count ?? 0),
       views: Number(row.view_count ?? 0),
-      stats:row.stats, repostedBy:row.reposted_by, ...flags(Number(row.id), row.owner?.id),
+      community:row.community, stats:row.stats, repostedBy:row.reposted_by, ...flags(Number(row.id), row.owner?.id),
       createdAt: row.created_at,
       durationSeconds: row.duration_seconds == null ? null : Number(row.duration_seconds),
       hashtags: row.tags ?? [],

@@ -1,4 +1,5 @@
 "use client";
+import CommunityLink from "./CommunityLink";
 import {videoPath} from "../../../lib/videoPath";
 import {useHomeVideoAds} from "@/app/components/ads/useHomeVideoAds";
 import {postStats,recordPostShare,setRepost} from "@/lib/actions/reposts";
@@ -325,6 +326,7 @@ function PostCard({ post, viewerId, prioritizeImage = false, presentation = "fee
   </header>;
 
   return <article className={detail?"carousel-detail-post mx-auto w-full max-w-[1050px] text-white":"w-full border-b border-white/10 bg-[#0d1013] pb-3 pt-2 text-white"}>
+    {post.community&&<CommunityLink room={post.community}/>}
     {detail&&creator}
     <div ref={mediaRef} className={detail?"carousel-detail-media relative flex w-full items-center justify-center overflow-hidden bg-black":"relative flex max-h-[650px] w-full items-center justify-center overflow-hidden bg-black sm:rounded-t-md"} style={detail?undefined:{aspectRatio:ratio}} onDoubleClick={post.type==="image"?doubleClickVideo:undefined}>
       {!detail&&!videoAd.preroll&&creator}

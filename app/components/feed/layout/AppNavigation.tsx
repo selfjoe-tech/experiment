@@ -4,7 +4,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  Gift, TrendingUp, Compass, Heart, Home, LogIn, Menu, PlusSquare, Search, MessageCircle,
+  UsersRound, Gift, TrendingUp, Compass, Heart, Home, LogIn, Menu, PlusSquare, Search, MessageCircle,
   Clapperboard, CircleDollarSign, Bookmark, X, ChevronRight, Download, FileDown, Megaphone, type LucideIcon,
 } from "lucide-react";
 import { getUserProfileFromCookies } from "@/lib/actions/auth";
@@ -38,6 +38,7 @@ const NAV: Array<{ label: string; href: string; icon: LucideIcon }> = [
   { label: "Search", href: "#search", icon: Search },
   { label: "Notifications", href: "#activity", icon: Heart },
   { label: "Explore", href: "/explore/videos", icon: Compass },
+  { label: "Communities", href: "/communities", icon: UsersRound },
   { label: "Reels", href: "/reels", icon: Clapperboard },
   {label:"Messages",href:"https://messages.goongram.com/",icon:MessageCircle},
   { label: "Downloader", href: "/download", icon: FileDown },
@@ -165,6 +166,7 @@ export function MobileNavigation({ hidden = false }: { hidden?: boolean }) {
         <Image unoptimized src="/icons/goon.png" width={119} height={50} alt="Goon Gram" className="h-auto max-h-10 w-[90px] object-contain object-left sm:w-[119px]"/>
       </a>
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+        <a href="/communities" aria-label="Communities" className="grid h-9 w-8 place-items-center"><UsersRound size={22}/></a>
         <button type="button" aria-label="Search" onClick={() => setSearchOpen(true)} className="grid h-9 w-8 place-items-center"><Search size={23} strokeWidth={1.8}/></button>
         <ActivityButton/>
 
@@ -245,6 +247,7 @@ export function MobileNavigation({ hidden = false }: { hidden?: boolean }) {
             
             <MobileMenuGroup title="" pathname={pathname} onNavigate={() => setMenuOpen(false)}
               items={[
+                {href:"/communities",icon:UsersRound,label:"Communities",detail:"Discover groups, posts and live chat"},
                 {href:"/rewards",icon:Gift,label:"Rewards",detail:"GoonCoins, gifts and leaderboard"},
                 {href:"/trending",icon:TrendingUp,label:"Trending"},
                 { href: "/monetization", icon: CircleDollarSign, label: "Earn" },

@@ -37,7 +37,10 @@ type PostFlow =
   | { kind: "images"; images: ImageSelection }
   | null;
 
-export default function UploadPage() {
+import {roomUrl,type Community} from "@/lib/communities";
+export default function UploadPage({room}:{room?:Community}) {
+  const [flair,setFlair]=useState("");
+  const community=room?{slug:room.slug,flair:flair||null}:undefined;
   const [storyMode,setStoryMode]=useState(false);
   useEffect(()=>{if(new URLSearchParams(window.location.search).get("story")==="1")setStoryMode(true);},[]);
   const router = useRouter();
@@ -45,7 +48,7 @@ export default function UploadPage() {
 
   // Only accept same-site destinations, never external post-upload redirects.
   const requestedRedirect = sp.get("redirect");
-  const redirect =
+  const redirect = room ? roomUrl(room.slug) :
     requestedRedirect?.startsWith("/") &&
     !requestedRedirect.startsWith("//") &&
     !requestedRedirect.includes("\\")
@@ -249,7 +252,7 @@ export default function UploadPage() {
     setPostFlow(null);setVideoFile(null);setVideoUrl(null);setImageFiles([]);setCarouselFiles(files);
   }
 
-  if(storyMode)return <StoryComposer close={()=>{setStoryMode(false);window.history.replaceState(null,"","/upload");}}/>;
+  if(!room && storyMode)return <StoryComposer close={()=>{setStoryMode(false);window.history.replaceState(null,"","/upload");}}/>;
   if(carouselFiles.length>0 && !postFlow){
     return <CarouselUploadPreview files={carouselFiles} onChange={setCarouselFiles} onBack={()=>setCarouselFiles([])} onNext={ordered=>{
       if(ordered.length===1&&ordered[0].type.startsWith("video/")){void handlePickVideo(ordered[0]);return;}
@@ -322,7 +325,7 @@ export default function UploadPage() {
   // ============================================================
 
   if (postFlow?.kind === "video") {
-    return <UploadFlow
+    return <UploadFlow communityName={room?.name}
       variant="video"
       clip={postFlow.clip}
       processing={processing}
@@ -338,7 +341,7 @@ export default function UploadPage() {
             description: formValues.description ?? "",
             audience: formValues.audience,
             tags: formValues.tags ?? [],
-          }, controls);
+          }, {...controls,community});
         });
       }}
     />;
@@ -346,7 +349,7 @@ export default function UploadPage() {
 
   // Images remain on /upload while the full batch transfers and saves.
   if (postFlow?.kind === "images") {
-    return <UploadFlow
+    return <UploadFlow communityName={room?.name}
       variant="images"
       images={postFlow.images}
       onCancel={() => setPostFlow(null)}
@@ -358,8 +361,8 @@ export default function UploadPage() {
         const files = [...postFlow.images.files];
         await runUploadOnPage(files.length>1?"carousel":"images", async (controls) => {
           const form={description:formValues.description,audience:formValues.audience,tags:formValues.tags??[]};
-          if(files.length>1)await uploadCarousel(files,form,controls);
-          else await uploadSingleImage(files[0],form,controls);
+          if(files.length>1)await uploadCarousel(files,form,{...controls,community});
+          else await uploadSingleImage(files[0],form,{...controls,community});
         });
       }}
     />;
@@ -386,16 +389,21 @@ export default function UploadPage() {
       </header>
 
       <div className="mx-auto max-w-[680px] px-4 py-6">
-        <div className="mb-6 grid grid-cols-2 gap-2 rounded-xl border border-white/10 p-1 text-sm font-semibold"><button className="rounded-lg bg-white/10 py-2.5" type="button">Post</button><button type="button" onClick={()=>setStoryMode(true)} className="rounded-lg py-2.5 hover:bg-white/10">Story</button></div>
+        {room?<section className="mb-6 space-y-3 rounded-xl border border-blue-400/20 bg-blue-500/10 p-4">
+          <h2 className="break-words font-bold">Posting to {room.name}</h2>
+          <p className="text-sm text-white/75">Public post. Videos may also appear in Reels.</p>
+          {room.rules&&<p className="whitespace-pre-wrap break-words text-sm">{room.rules}</p>}
+          {!!room.flairs.length&&<select aria-label="Post flair" value={flair} onChange={e=>setFlair(e.target.value)} className="w-full rounded-lg bg-zinc-900 p-3"><option value="">No flair</option>{room.flairs.map(label=><option key={label}>{label}</option>)}</select>}
+        </section>:<div className="mb-6 grid grid-cols-2 gap-2 rounded-xl border border-white/10 p-1 text-sm font-semibold"><button className="rounded-lg bg-white/10 py-2.5" type="button">Post</button><button type="button" onClick={()=>setStoryMode(true)} className="rounded-lg py-2.5 hover:bg-white/10">Story</button></div>}
         <p className="text-center text-white/90 text-base mb-6">
           Select one photo or video, or choose multiple files to create a carousel.
         </p>
 
         <Card className="bg-[#101010] border-white/15 rounded-3xl px-4 sm:px-6 py-6 space-y-4">
-          <a href="/upload/import/x" className="flex items-center justify-center gap-2 rounded-xl border border-white/15 px-4 py-3 text-center text-sm font-semibold hover:bg-white/10">
+          {!room&&<a href="/upload/import/x" className="flex items-center justify-center gap-2 rounded-xl border border-white/15 px-4 py-3 text-center text-sm font-semibold hover:bg-white/10">
             <span aria-hidden="true" className="shrink-0"><XIcon /></span>
             Import videos from X links
-          </a>
+          </a>}
           <MediaDropzone
             kind="media"
             disabled={isPreparing || processing}

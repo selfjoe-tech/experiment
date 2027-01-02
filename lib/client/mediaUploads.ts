@@ -70,6 +70,7 @@ async function requireCurrentUserId(): Promise<string> {
 }
 
 type ProgressOptions = {
+  community?: import("@/lib/communities").Destination;
   onUploadProgress?: (pct: number) => void;
   onStageChange?: (stage: "preparing" | "uploading" | "saving") => void;
 };
@@ -84,6 +85,7 @@ async function uploadToStorage(file: File, opts: ProgressOptions = {}): Promise<
 }
 
 async function insertMediaRow(params: {
+  community?: ProgressOptions["community"];
   ownerId: string;
   mediaType: "video" | "image";
   audience: AudienceType;
@@ -96,6 +98,7 @@ async function insertMediaRow(params: {
   const { data, error } = await supabase
     .from("media")
     .insert({
+      ...(params.community && {community_slug:params.community.slug, community_flair:params.community.flair}),
       owner_id: params.ownerId,
       media_type: params.mediaType,
       audience: params.audience,
@@ -139,6 +142,7 @@ export async function uploadTrimmedVideo(
       : Math.max(0, clip.end - clip.start);
 
   const row = await insertMediaRow({
+    community:opts?.community,
     ownerId,
     mediaType: "video",
     audience: form.audience,
@@ -171,6 +175,7 @@ export async function uploadSingleImage(
   const storagePath = await uploadToStorage(file, opts);
 
   const row = await insertMediaRow({
+    community:opts?.community,
     ownerId,
     mediaType: "image",
     audience: form.audience,
@@ -263,7 +268,7 @@ export async function uploadCarousel(files:File[],form:ImageUploadFormValues,opt
   done+=file.size;opts.onUploadProgress?.(Math.min(99,Math.floor(done/total*99)));
  }
  opts.onStageChange?.("saving");
- const response=await fetch("/api/carousels",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({items,description:form.description??"",audience:form.audience,tags:form.tags??[]})});
+ const response=await fetch("/api/carousels",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({items,community:opts.community,description:form.description??"",audience:form.audience,tags:form.tags??[]})});
  const data=await response.json();
  if(!response.ok||!Number.isSafeInteger(Number(data.id)))throw new Error(data.error||"Could not publish carousel.");
  opts.onUploadProgress?.(100);return {id:Number(data.id),storage_path:items[0].src};

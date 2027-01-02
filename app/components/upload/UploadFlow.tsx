@@ -44,6 +44,7 @@ export type UploadFlowSubmitPayload = {
 // app/components/upload/UploadFlow.tsx
 
 type BaseHandlers = {
+  communityName?:string;
   onCancel: () => void;
   onSubmit: (payload: UploadFlowSubmitPayload) => Promise<void>;
 
@@ -308,7 +309,7 @@ export default function UploadFlow(props: Props) {
   return (
     <div className="mx-auto max-w-[880px] px-4 py-6 space-y-6 mb-20">
       <div className="space-y-3">
-        <h1 className="text-2xl font-semibold">Upload Content</h1>
+        <h1 className="text-2xl font-semibold">{props.communityName ? "Posting to "+props.communityName : "Upload Content"}</h1>
         <Stepper step={step} />
       </div>
 
